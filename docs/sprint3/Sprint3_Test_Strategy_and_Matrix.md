@@ -1,6 +1,6 @@
 # Sprint 3 Test Strategy and Test Matrix
 
-**Version:** Draft 0.1 (category A preparation: test design only; no test code written or run)
+**Version:** Draft 0.2, 2026-11-29 (category A preparation: test design only; no test code written for the SIS features). Changes since Draft 0.1 are listed in §13.
 **Owner (suggested):** Ahmet (`ahmetserdar41`), QA / Testing; assignment pending Mert's confirmation
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#67](https://github.com/mert494/student-information-system/issues/67) (S3-16); depends on [#52](https://github.com/mert494/student-information-system/issues/52) (S3-01), [#53](https://github.com/mert494/student-information-system/issues/53) (S3-02), [#54](https://github.com/mert494/student-information-system/issues/54) (S3-03)
 **Status:** Draft for team review. Not approved by Arda (technical) or Nurefşan (product). Expected results that depend on an open decision are marked **Blocked** and are not guessed.
@@ -22,10 +22,11 @@ Sources, all at Sprint 2 release `sprint-2` / `main` `409049b`:
 
 | Level | What it proves | Tooling (proposal, pending G1) | Counts toward the 50% unit coverage? |
 | --- | --- | --- | --- |
-| Unit | Business rules and validation in isolation (services, validators, UI components) | JUnit 5 + Mockito; Vitest + Testing Library | **Yes**, the only level that counts |
+| Unit | Business rules and validation in isolation (services, validators, UI components) | Backend: `spring-boot-starter-test` (resolves JUnit Jupiter 6.1.3), Mockito, JaCoCo 0.8.16. Frontend: Vitest 5.1.2, Testing Library, happy-dom, V8 coverage. These are the PR #69 candidate versions, not approved choices. | **Yes**, the only level that counts |
 | Integration (database) | Constraints, transactions and rollback on a real PostgreSQL | Spring Boot Test + Testcontainers, or a CI PostgreSQL service | No; reported separately |
 | API / security / contract | HTTP status, body and authorization per role; responses match OpenAPI | Spring MockMvc or REST-assured; an OpenAPI response validator | No; reported separately |
-| UI accessibility | Keyboard, focus, labels, errors, contrast on the built UI | axe-core (automated) plus a manual checklist | No |
+| UI accessibility | Keyboard, focus, labels, errors, contrast on the built UI | axe-core (automated, see §11) plus a manual checklist and screen reader | No |
+| End-to-end acceptance | A complete MVP flow through the built UI, real API and PostgreSQL | Browser automation (tool pending G1) plus a scripted manual run (§12) | No |
 | Usability | First-time users complete the core flows | Moderated sessions, ≥5 testers per core flow (#67) | No |
 
 Performance tests (NFR-PERF-01/02) run only after the workload and targets in OQ-10 are approved.
@@ -43,20 +44,36 @@ These rules make sure that the "at least 50% unit test coverage" requirement is 
    - the percentage;
    - the list of exclusions.
    - The reports are uploaded as CI artifacts.
-4. **Threshold enforced by CI.** A drop below the agreed threshold (≥50% unless the team agrees a higher one) fails the build. The threshold metric (line or branch) is decided in G1.
-5. **Scaffold is not MVP.** Coverage of the initial scaffold (reported locally as 69.23% backend and 90.32% frontend) is not evidence for the MVP. Coverage is re-measured once real SIS features exist.
+4. **Threshold enforced by CI.** A drop below the agreed threshold (≥50% unless the team agrees a higher one) fails the build.
+   - PR #69 gates **line** coverage per component, as #54 requires. Branch coverage is reported but not gated.
+   - The metric is still subject to G1.
+5. **Scaffold is not MVP.** Scaffold coverage is not evidence for the MVP. Coverage is re-measured once real SIS features exist.
+   - PR #69 at `27f7d6e`: backend 9/13 lines (69.23%), frontend 28/31 (90.32%). Hosted run 46180923857, confirmed locally on 2026-11-29.
+6. **Entry points stay in the denominator.** Bootstrap files (`SisFoundationApplication`, `main.tsx`, preview entries) are counted, even though unit tests do not start them.
+7. **Development-only review pages are reported separately.** Synthetic preview pages (for example `frontend/src/dev/` in PR #70) stay in the gated figure, because they are handwritten source. The PR also reports the product-only figure, so preview code cannot raise the product number unnoticed.
 
 ## 4. CI failure exercises
 
-Before the team relies on CI, these exercises run once on a throwaway branch. Results are recorded with the run link.
+The hosted plan is Barış's N1–N7 on [#54](https://github.com/mert494/student-information-system/issues/54#issuecomment-7244709340). This document uses those IDs instead of its own.
 
-| ID | Exercise | Expected result |
-| --- | --- | --- |
-| CI-01 | A unit test assertion is made to fail | Run is red; the failing test is named in the log |
-| CI-02 | Coverage is pushed below the threshold | Run is red with a coverage message |
-| CI-03 | The coverage report is not produced | Run is red, not silently green |
-| CI-04 | A normal passing change | Run is green; test and coverage reports are downloadable as artifacts |
-| CI-05 | An integration test fails against PostgreSQL | Run is red; reported separately from unit results |
+**Local and hosted results are reported separately.** A local run shows that the tools fail closed on one machine. Only a hosted GitHub Actions run, with its URL and head SHA, satisfies #54. A local result never replaces a hosted one.
+
+| ID | Exercise | Expected hosted result | Status (2026-11-29) |
+| --- | --- | --- | --- |
+| N1 | Backend assertion broken | `Backend unit` red at the Maven step; `CI result` red | Hosted: pending authorization. Local: reported by Mert, evidence table not yet posted |
+| N2 | Frontend assertion broken | `Frontend unit` red at the test step; `CI result` red | Same as N1 |
+| N3 | Untested backend code drops lines below 50% | JaCoCo `check` fails | Same as N1 |
+| N4 | Untested frontend code drops lines below 50% | Vitest threshold fails | Same as N1 |
+| N5 | Expected report missing while tests pass | `verify_coverage.py` fails | Same as N1 |
+| N6 | Run cancelled during a component job | `CI result` red | Hosted only |
+| N7 | Everything reverted | Green; diff to the base is empty | Positive runs exist: 46047276557, 46180923857 |
+| CI-INT | An integration test fails against PostgreSQL | Red, reported separately from unit results | Not possible yet: no database integration (S3-04/#55) |
+
+For every run, record:
+- the run URL and head SHA;
+- the failing job and step;
+- the artifact name and digest;
+- the expected and actual result.
 
 ## 5. Test environment and data
 
@@ -85,6 +102,10 @@ IDs are stable; new cases are added, never renumbered.
 | T-01-06 | Unit | Password storage | Only an adaptive hash with a per-credential salt is stored; the password is never logged or returned | NFR-SEC-04 | Blocked: algorithm/cost (OQ-02) |
 | T-01-07 | API | Inactive student logs in | Login is **not** blocked | #33 decision | Ready |
 | T-01-08 | API | Repeated failed logins | Attempts are limited | NFR-SEC-06 | Blocked: lockout/rate limit (OQ-02) |
+| T-01-09 | API | Token with `alg: none`, or signed with a different key | 401; never treated as a valid user | NFR-SEC-01 | Ready |
+| T-01-10 | API | Validly signed token without a `sid`, or with an unknown `sid` | 401 | PD-01, NFR-SEC-01 | Ready |
+| T-01-11 | API | Failed login and other error responses | No stack trace, SQL text, password or token echoed in the body or logs | NFR-SEC-03, NFR-PRIV-01 | Ready |
+| T-01-12 | API | Same user with two sessions; one logs out | Only the behaviour the approved session policy defines | PD-01 | Blocked: multi-session policy (OQ-02) |
 
 ### FR-02 — Enforce role and record authorization (PB-02)
 
@@ -94,6 +115,8 @@ IDs are stable; new cases are added, never renumbered.
 | T-02-02 | API | Each protected operation for each role (operation × role matrix) | Allowed or 403 exactly as the approved matrix says | FR-02, BR-08, NFR-SEC-01 | Blocked: role matrix (OQ-01) |
 | T-02-03 | API | Student A requests Student B's registrations, grades or record directly through the API | 403; no data of B in the body | NFR-SEC-02, BR-07 | Ready |
 | T-02-04 | API | 401 and 403 cases side by side | 401 and 403 are distinct outcomes | FR-02 | Ready |
+| T-02-05 | API | Role claim edited in the token (Student → Staff) without re-signing | 401; no Staff operation runs | NFR-SEC-01 | Ready |
+| T-02-06 | API | Student requests a non-existent ID and another student's existing ID | Same outcome, so record existence is not revealed | NFR-SEC-02 | Blocked: 403/404 policy (OQ-08) |
 
 ### FR-03 — Create, list and update student records (PB-03)
 
@@ -158,8 +181,41 @@ IDs are stable; new cases are added, never renumbered.
 | T-X-02 | Integration | Any rejected create/update/enrollment/grade request | Database unchanged (row counts and values before = after) | BR-09, NFR-DATA-01 | Ready |
 | T-X-03 | Review | Repository and fixtures | No real personal data; no committed secrets or `.env` files | NFR-PRIV-01 | Ready |
 | T-X-04 | Integration | Audit records for grade and record changes | As per the approved audit scope | NFR-AUD-01 | Blocked: audit scope (OQ-09) |
+| T-X-05 | Integration | Migrations applied to an empty PostgreSQL database, then the app restarts | Schema created once; data kept after restart; a rerun does not fail or duplicate | NFR-DATA-01 | Ready (tool: G1) |
+| T-X-06 | Contract | Frontend adapters run against real API responses, not mocks | Each screen maps the real body; a malformed body shows the error state | NFR-MAINT-01, NFR-USE-02 | Blocked: OpenAPI reconciliation (S3-01) |
 
-**Matrix summary (Draft 0.1):** 46 cases; 25 Ready, 21 Blocked. The Blocked cases depend on OQ-01–OQ-09, OQ-12/13 and the S3-01 OpenAPI reconciliation.
+### UI — Course List (PR #70) and shared UI checks
+
+| ID | Level | Scenario | Expected result | Trace | Status / blocking decision |
+| --- | --- | --- | --- | --- | --- |
+| T-UI-01 | UI unit | Course List in loading, empty, error and success states | Each state is distinct; no stale list while loading or failing | NFR-USE-02 | Ready |
+| T-UI-02 | Accessibility (automated) | axe-core scan of each state on the built page | 0 violations for WCAG 2.2 A/AA tags | NFR-ACCESS-01 | Ready |
+| T-UI-03 | Accessibility (manual) | NVDA + Chrome: switch states and retry | The count, empty message and error are announced once each | NFR-ACCESS-01, NFR-USE-02 | Ready |
+| T-UI-04 | Accessibility (manual) | Keyboard only: reach every control, retry, return | Visible focus; focus is never lost to the page body after retry | NFR-ACCESS-01 | Ready |
+| T-UI-05 | Accessibility (manual) | 320 CSS px width and 200% zoom | No horizontal scrolling; no clipped or hidden text (WCAG 1.4.10, 1.4.4) | NFR-ACCESS-01 | Ready |
+| T-UI-06 | Accessibility (manual) | Text and focus-indicator contrast | Text ≥4.5:1; UI components and focus ≥3:1 | NFR-ACCESS-01 | Ready |
+| T-UI-07 | UI integration | Course List fed by the real `GET /courses` adapter | Real fields shown; API errors map to the error state | FR-04 | Blocked: Course fields and lookup (S3-01, OQ-04) |
+
+### End-to-end MVP acceptance
+
+Run through the built UI, real API and PostgreSQL with synthetic accounts (§5). The detailed scripts are in §12.
+
+| ID | Level | Scenario | Expected result | Trace | Status / blocking decision |
+| --- | --- | --- | --- | --- | --- |
+| AT-01 | E2E | Each role logs in, then logs out and retries a protected page | Correct landing page per role; after logout, access is denied | FR-01, FR-02 | Blocked: role matrix (OQ-01) |
+| AT-02 | E2E | Staff creates a course, which then appears in the Course List | Visible in the list; still there after an app restart | FR-04 | Blocked: fields (OQ-04) |
+| AT-03 | E2E | Student enrolls in an open offering, then tries again | First attempt listed under own registrations; second gets a clear 409 message | FR-05, BR-03 | Blocked: request identifier (S3-01) |
+| AT-04 | E2E | Instructor enters a grade; Student checks before and after publication | Hidden before publication, visible after | FR-06, FR-07 | Blocked: grade scale and publication (OQ-07) |
+| AT-05 | E2E | Student A edits URLs or IDs to reach Student B's data | Denied; none of B's data shown | NFR-SEC-02 | Ready |
+| AT-06 | E2E | Restart the app and database between steps | All created data is still there | NFR-DATA-01, S3-14 | Ready |
+
+**Matrix summary (Draft 0.2):** 67 cases; 38 Ready, 29 Blocked.
+- **Added since Draft 0.1:** 21 cases.
+  - 6 security cases: T-01-09…12 and T-02-05/06;
+  - 2 cross-cutting cases: T-X-05/06;
+  - 7 UI cases: T-UI-01…07;
+  - 6 acceptance cases: AT-01…06.
+- **Blocked cases** depend on OQ-01–OQ-09, OQ-12/13 and the S3-01 OpenAPI reconciliation.
 
 ## 7. Usability and accessibility (#67)
 
@@ -198,19 +254,82 @@ The detailed protocol will be a separate document. It is outlined here so that t
 
 | Decision | Owner | Cases blocked |
 | --- | --- | --- |
-| G1: test frameworks, PostgreSQL in CI, coverage metric (line or branch) | Arda, with Barış | All integration and contract levels; §3 threshold metric |
-| OQ-01 role/operation matrix | Nurefşan + Arda | T-02-02, T-03-04, T-04-03 |
-| OQ-02 token expiry, credentials, rate limiting | Arda | T-01-05, T-01-06, T-01-08 |
-| OQ-03 / OQ-04 student and course fields, uniqueness | Nurefşan | T-03-01, T-03-02, T-04-01, T-04-02 |
+| G1: test frameworks, PostgreSQL in CI, coverage metric, E2E and axe tooling | Arda, with Barış | All integration, contract and E2E levels; §3 threshold metric; tool for T-X-05 |
+| OQ-01 role/operation matrix | Nurefşan + Arda | T-02-02, T-03-04, T-04-03, AT-01 |
+| OQ-02 token expiry, credentials, rate limiting, multi-session | Arda | T-01-05, T-01-06, T-01-08, T-01-12 |
+| OQ-03 / OQ-04 student and course fields, uniqueness | Nurefşan | T-03-01, T-03-02, T-04-01, T-04-02, T-UI-07, AT-02 |
 | OQ-05 / OQ-06 period, prerequisites, concurrency | Nurefşan + Arda | T-05-04, T-05-06, T-05-07 |
-| OQ-07 grade scale and publication | Nurefşan + Arda | T-06-01, T-06-03, T-07-02 |
-| OQ-08 error schema and codes | Arda | Exact codes in many Ready cases (the status is fixed; the `code` value is not) |
+| OQ-07 grade scale and publication | Nurefşan + Arda | T-06-01, T-06-03, T-07-02, AT-04 |
+| OQ-08 error schema and codes, 403/404 policy | Arda | T-02-06; exact codes in many Ready cases (the status is fixed; the `code` value is not) |
 | OQ-09 audit scope | Team | T-X-04 |
 | OQ-12 / OQ-13 PATCH policy | Arda + Nurefşan | T-03-05, T-04-04 |
-| S3-01 OpenAPI reconciliation (`courseOfferingId`) | Arda | T-05-01, T-X-01 |
+| S3-01 OpenAPI reconciliation (`courseOfferingId`, Course fields) | Arda | T-05-01, T-X-01, T-X-06, T-UI-07, AT-03 |
 
 ## 10. Boundaries
 
-- This is a design document. No test has been written or run, and no result is claimed.
+- This is a design document. No SIS feature test has been written or run, and no feature result is claimed.
+- The only results quoted are the scaffold checks in §3 and §11, each with its revision.
 - It does not approve any NFR target or decide any open question.
-- The tool choices in §2 are proposals for G1.
+- The tool choices in §2 and §11 are proposals for G1.
+
+## 11. UI accessibility test plan
+
+This applies to every built screen. The Course List (PR #70) is the first one.
+
+**Automated (axe-core)**
+- **Unit-level scan:** axe-core on each rendered state in the unit tests. jsdom cannot compute contrast, so this scan reports `color-contrast` as incomplete, not passed.
+- **Built-page scan:** axe-core on the built page in a real browser, which also covers contrast.
+- The tool and its CI placement are G1 proposals.
+- **Local check, 2026-11-29 (not CI, not a browser):**
+  - Setup: PR #70 at `cf97468`, axe-core 4.10.3 under jsdom, tags WCAG 2.0/2.1/2.2 A/AA plus best practice.
+  - Result: 0 violations in all four Course List states and on the preview page. Contrast was not checked by axe.
+
+**Manual**
+
+| Check | How | Pass condition |
+| --- | --- | --- |
+| Screen reader | NVDA (latest) + Chrome on Windows; VoiceOver + Safari if available | Headings, list size and states are announced; a state change is announced without moving focus |
+| Keyboard | Tab, Shift+Tab, Enter and Space only | Logical order; visible focus; no trap; focus is kept or moved deliberately after actions |
+| Responsive / zoom | 320, 768 and 1280 CSS px; browser zoom 200% and 400% | No horizontal scrolling at 320 px; text not clipped |
+| Error states | Loading, empty, error, unauthorized (when built), validation errors | Distinct text; an error is announced and explains what to do; no raw server message |
+| Contrast | Computed from the CSS or measured in the browser | Text ≥4.5:1 (large text ≥3:1); components and focus ≥3:1 |
+
+**Recording**
+- Each result records the UI commit SHA, browser, screen reader and versions, the screen and state, the result, and a screenshot or note.
+- A defect goes to Azra with a WCAG reference and is rechecked on the fixed SHA.
+
+## 12. Tests after PostgreSQL and real API integration
+
+**When PostgreSQL arrives (S3-04/#55, with G1):**
+- **Run first:**
+  - T-X-05 (migrations and restart);
+  - the constraint cases T-03-03, T-04-02, T-05-02 and T-06-05;
+  - the no-change-on-rejection case T-X-02.
+- **Then the concurrency cases** T-05-07 and T-05-08. These need a real database, not a mock.
+- **Reporting:** integration results are a separate CI report (CI-INT in §4), never counted as unit coverage.
+
+**When each API slice is real:**
+- the API and security cases for that FR (T-01…T-07);
+- the contract checks T-X-01 and T-X-06;
+- the UI integration case for that screen (for example T-UI-07).
+
+**First end-to-end MVP run (AT-01…AT-06):**
+- **Preconditions:**
+  - all slices in the flow are merged to `develop`;
+  - the demo environment starts from the documented commands (S3-14);
+  - the synthetic seed is loaded;
+  - CI is green on that SHA.
+- **Each script states:** start state, account, steps, expected screen and data, and the database check after the step.
+- **Results:**
+  - recorded per release-candidate SHA, with screenshots;
+  - a failed step is a defect with a reproduction;
+  - Blocked cases are listed with their owner rather than skipped silently.
+
+## 13. Changes since Draft 0.1
+
+- §2 now names the PR #69 candidate tools and versions (JUnit Jupiter 6.1.3 through `spring-boot-starter-test`, not JUnit 5) and adds an E2E level.
+- §3 now gives the line-gate metric, measured scaffold figures, the entry-point rule and the preview-code rule.
+- §4 now uses Barış's N1–N7 plan from #54, separates local from hosted evidence, and moves the PostgreSQL exercise to CI-INT.
+- Six security cases were added: T-01-09…12 and T-02-05/06.
+- Seven UI cases (T-UI) and six acceptance cases (AT) were added.
+- New sections: §11 accessibility plan, §12 post-integration tests.
