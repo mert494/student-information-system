@@ -15,7 +15,7 @@ Proposed acceptance criteria:
 - PR workflow targets develop/main, uses least privilege, preserves error exits and retains diagnostic reports. Existing checker tests execute separately.
 - Setup, exact candidate paths, validation exits, limitations and pending architecture/product approvals are reviewable.
 - Existing repository identity, legacy documents, API, release refs and individual contribution history are preserved.
-- Before this Issue/PR can be accepted, Arda/PO scope decisions, independent review and revision-specific GitHub Actions evidence must be recorded. The historical original run passed; updated-head checks and remaining #54 failure/artifact evidence are still needed.
+- Before this Issue/PR can be accepted, Arda/PO scope decisions, independent review and revision-specific GitHub Actions evidence must be recorded. Passing hosted runs are attributed to their revisions in [Test_Report.md](Test_Report.md#publication-and-hosted-ci-history); remaining #54 failure/artifact evidence is still needed.
 
 ## Exact mapping
 
@@ -23,7 +23,7 @@ Proposed acceptance criteria:
 | --- | --- | --- | --- |
 | S3-01 | Approve architecture/scope slices and reconcile OpenAPI | Records assumptions and pending gates only | No approvals or contract changes; remains pending. |
 | [S3-02 / #53](https://github.com/mert494/student-information-system/issues/53) | Backend/frontend scaffold and unit-test harness | Entry point, health/connectivity, pinned builds, wrappers/lockfile and sample unit tests | **Partial delivery slice**: original proposed session-revocation test/first functional slice is deliberately absent until FR-01/02 decisions. Do not mark all S3-02 AC complete. |
-| [S3-03 / #54](https://github.com/mert494/student-information-system/issues/54) | PR CI, coverage gates and artifacts | Workflow, separate ≥50% line gates, report validation and local failure-safety tests | **Partial delivery slice**: Original hosted run and upload steps passed; updated-head validation, artifact downloads/contents and deliberate hosted failure cases remain unverified; required-check settings are not changed. |
+| [S3-03 / #54](https://github.com/mert494/student-information-system/issues/54) | PR CI, coverage gates and artifacts | Workflow, separate ≥50% line gates, report validation and local failure-safety tests | **Partial delivery slice**: Hosted positive runs and upload steps passed for the revisions recorded in [Test_Report.md](Test_Report.md#publication-and-hosted-ci-history); artifact downloads/contents and deliberate hosted failure cases remain unverified; required-check settings are not changed. |
 | S3-04 | Schema migrations and synthetic fixtures | Optional untested PostgreSQL compose/example only | No schema, FK/unique implementation, session store or fixtures. Not complete. |
 | S3-05 | Login/revocation/role-record authorization | None | Blocked by approved security/contract slice. |
 | S3-06 | Student create/list/PATCH | None | Fields/status/PATCH/permission decisions and auth required. |

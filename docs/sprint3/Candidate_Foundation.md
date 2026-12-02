@@ -2,11 +2,9 @@
 
 Status: **DRAFT PR #69 / APPROVALS PENDING**. Original preparation: 25 November 2026; DevOps review update: 28 November 2026. Related Issues: [#53 — S3-02 scaffold/test harness](https://github.com/mert494/student-information-system/issues/53) and [#54 — S3-03 CI/coverage](https://github.com/mert494/student-information-system/issues/54). Sprint deadline: 14 December 2026, 23:59 Europe/Istanbul.
 
-## Current publication and review boundary
+## Publication and review boundary
 
-[Draft PR #69](https://github.com/mert494/student-information-system/pull/69) was published from commit `11d6291a8c7b134d0f15e8ebf28a33c563b522ac` on 27 November 2026. The reviewed baseline is now `a9f4014c939635773778b8fbb6586e1b94b59c1e`; Arda's follow-up changes only the backend test dependencies to Spring Boot management. This local DevOps correction preserves that change. Architecture/product acceptance and independent review remain pending.
-
-[SIS foundation CI run #1](https://github.com/mert494/student-information-system/actions/runs/46047276557) completed successfully for the original `11d6291a8c7b134d0f15e8ebf28a33c563b522ac` revision. GitHub reports Backend unit, Frontend unit and CI result successful, including both diagnostic-upload steps. This is historical hosted evidence, not a run of the newer baseline or this local patch. Artifact contents/downloads and deliberate hosted failure cases remain unverified.
+The foundation is published in [Draft PR #69](https://github.com/mert494/student-information-system/pull/69). Its revision-specific publication, hosted CI and dependency history is recorded in [Test_Report.md](Test_Report.md#publication-and-hosted-ci-history). Architecture/product acceptance and required independent approvals remain pending; successful CI does not establish them.
 
 ## Historical preparation boundary (25 November 2026)
 
@@ -42,9 +40,9 @@ No previously tracked file is modified except README and .gitignore. The origina
 | Nurefşan / `nsnkcc` | Accept this limited technical foundation in Sprint 3, confirm MVP priorities and first functional slice; approve product fields, permissions, enrollment and grading/publication behavior before implementation. |
 | Barış / `baryyss-001` | Review workflow/cache/artifacts, local setup, optional database configuration and operational limits. No repository Settings change is included. |
 | Ahmet / `ahmetserdar41` | Review test value, complete coverage denominator, failure propagation and local evidence; review implementation separately from formal acceptance. |
-| Mert / `mert494` | Coordinate decisions/actual Issue linkage; the original foundation was published as Draft PR #69; this review authorizes local corrections only. Further Git/publication/merge actions need applicable separate authorization. Use the actual contributor's identity. |
+| Mert / `mert494` | Coordinate decisions and actual Issue linkage. Git/publication/merge actions need applicable separate authorization. Use the actual contributor's identity. |
 
-Suggested independent PR reviewers: **Arda (architecture), Barış (CI), Ahmet (tests)**. No review was requested or approval recorded. Satisfy live rules even if a suggested reviewer is the author/latest pusher.
+Independent review areas: **Arda (architecture), Barış (CI), Ahmet (tests)**. The COMMENT reviews linked in [Test_Report.md](Test_Report.md#review-findings-and-remaining-verification) are review evidence, not approvals. Satisfy live rules even if a suggested reviewer is the author/latest pusher.
 
 Active rules observed: develop needs one approval; main two. Both require PRs, stale-approval dismissal, last-push approval and resolved conversations, allow merge commits only, block deletion/force push and have empty bypass lists. Neither currently requires status checks. Select actual observed check contexts only after authorized CI execution and separate settings approval.
 
@@ -58,6 +56,6 @@ The provisional OpenAPI still needs token/session mapping, offering references, 
 
 Use [Test_Report.md](Test_Report.md) for results from this integration checkout. Coverage percentages concern this tiny scaffold only. The 24 submission-checker tests and seven coverage-tool tests are reported separately from backend/frontend metrics.
 
-Historical Windows troubleshooting and Mockito warnings are preserved in [Test_Report.md](Test_Report.md#windows-troubleshooting-historical-environment). Hosted Ubuntu execution succeeded for the original revision; artifact contents, hosted failure cases, Docker/PostgreSQL, shared hosting and formal MVP/NFR acceptance remain unverified. This correction selects no new dependency version.
+Historical Windows troubleshooting and Mockito warnings are preserved in [Test_Report.md](Test_Report.md#windows-troubleshooting-historical-environment); hosted results are attributed to their revisions in its CI history. Artifact contents, hosted failure cases, Docker/PostgreSQL, shared hosting and formal MVP/NFR acceptance remain unverified. The POM uses Spring Boot managed test dependencies.
 
 Before the first real feature PR: approve relevant slices, reconcile Arda-owned OpenAPI, confirm provisioning and role/record security, attach real test/CI evidence and follow the [next sequence](Next_Development_Sequence.md). No mocked product endpoints or superficial security layer should be introduced to bridge missing decisions.

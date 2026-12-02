@@ -30,7 +30,7 @@ The explicitly authorized scope is an isolated scaffold while Arda and Nurefşan
 | DOM test environment | happy-dom 21.0.4, compatible with the available Node version |
 | Optional PostgreSQL | 18.7 container candidate; not connected or runtime-tested |
 
-Versions were checked against official release metadata and registry engine/peer requirements. The current POM uses Spring Boot managed test dependencies through `spring-boot-starter-test`; the former explicit JUnit 5 override was removed in `a9f4014`. Historical test versions are recorded in the technical report. Maven distribution SHA-256 is pinned and the bootstrap archive was checked against its published SHA-512.
+Versions were checked against official release metadata and registry engine/peer requirements. The POM uses Spring Boot managed test dependencies through `spring-boot-starter-test`, with no project-level JUnit version override. Resolved versions and historical changes are recorded in the [technical report](docs/sprint3/Test_Report.md#backend-test-dependency-configuration). Maven distribution SHA-256 is pinned and the bootstrap archive was checked against its published SHA-512.
 
 ### Verify on Windows
 
@@ -44,7 +44,7 @@ The verifier runs Maven clean/verify, locked frontend installation, production b
 
 ### Standard build commands on Linux/macOS
 
-Prerequisites: JDK 21, Node 24.x/npm, Python 3, and network access for the first dependency download. The historical hosted Ubuntu run is linked below; this local review runs on Windows.
+Prerequisites: JDK 21, Node 24.x/npm, Python 3, and network access for the first dependency download. Run these commands from the checkout root; platform-specific validation evidence is recorded in the [technical report](docs/sprint3/Test_Report.md).
 
 ~~~bash
 cd backend
@@ -110,7 +110,7 @@ Report formats and recorded local results are described in the tracked [integrat
 
 The [workflow](.github/workflows/ci.yml) handles PRs to develop/main and pushes to both branches, uses a read-only repository token and pinned actions, fails on builds/tests/gates and retains diagnostics for 30 days. It rejects missing reports, zero executed tests and empty denominators. No database integration job is claimed. PR runs may cancel older runs for the same PR; each branch push has its own concurrency group and cannot displace another push run.
 
-[SIS foundation CI run #1](https://github.com/mert494/student-information-system/actions/runs/46047276557) completed successfully for the original `11d6291a8c7b134d0f15e8ebf28a33c563b522ac` revision. GitHub reports Backend unit, Frontend unit and CI result successful, including both diagnostic-upload steps. This is historical hosted evidence, not a run of the newer baseline or this local patch. Artifact contents/downloads and deliberate hosted failure cases remain unverified.
+Revision-specific hosted results and remaining failure/artifact checks are recorded in the [CI evidence history](docs/sprint3/Test_Report.md#publication-and-hosted-ci-history). A passing run establishes behavior for its recorded revision; local or static checks do not replace hosted negative evidence.
 
 ### Integration boundary
 
@@ -118,6 +118,6 @@ Do not copy `_local`, node_modules, target, dist, coverage, reports, logs, downl
 
 Arda must approve stack, package/health-contract/proxy choices and CI tooling; Nurefşan must accept scope and confirm the feature decisions before real MVP work. Preserve JWT `sid`/server revocation, Registration→Student/CourseOffering, unique pair, Grade→Registration, separate Instructor GET and inactive-login/enrollment behavior when those features are implemented.
 
-[Draft PR #69](https://github.com/mert494/student-information-system/pull/69) was published from commit `11d6291a8c7b134d0f15e8ebf28a33c563b522ac` on 27 November 2026. The reviewed baseline is now `a9f4014c939635773778b8fbb6586e1b94b59c1e`; Arda's follow-up changes only the backend test dependencies to Spring Boot management. This local DevOps correction preserves that change. Architecture/product acceptance and independent review remain pending.
+Publication history, reviewed revisions and pending acceptance decisions are recorded in the [Sprint 3 technical report](docs/sprint3/Test_Report.md#publication-and-hosted-ci-history). Build success does not establish architecture/product approval or completion of Issues #53 and #54.
 
-Further staging, commits, pushes, PR metadata edits, review requests, merge, settings and release actions require separate applicable authorization. This review prepares a local patch only; it does not complete either Issue.
+Follow the repository working rules for Git operations, publication, review, merge, settings and releases; obtain the applicable separate authorization.

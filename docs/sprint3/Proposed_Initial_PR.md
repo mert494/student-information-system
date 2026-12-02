@@ -1,10 +1,6 @@
 # Historical first Sprint 3 PR preparation
 
-Updated 28 November 2026: [Draft PR #69](https://github.com/mert494/student-information-system/pull/69) was published from commit `11d6291a8c7b134d0f15e8ebf28a33c563b522ac` on 27 November 2026. The reviewed baseline is now `a9f4014c939635773778b8fbb6586e1b94b59c1e`; Arda's follow-up changes only the backend test dependencies to Spring Boot management. This local DevOps correction preserves that change. Architecture/product acceptance and independent review remain pending.
-
-[SIS foundation CI run #1](https://github.com/mert494/student-information-system/actions/runs/46047276557) completed successfully for the original `11d6291a8c7b134d0f15e8ebf28a33c563b522ac` revision. GitHub reports Backend unit, Frontend unit and CI result successful, including both diagnostic-upload steps. This is historical hosted evidence, not a run of the newer baseline or this local patch. Artifact contents/downloads and deliberate hosted failure cases remain unverified.
-
-The draft text below preserves the pre-publication review snapshot. Its staged/uncommitted state, old JUnit dependency description and authorization wording describe that earlier checkpoint, not the current PR or this local correction. Current setup is in [README.md](../../README.md); evidence is in [Test_Report.md](Test_Report.md).
+Historical snapshot: **25 November 2026, before publication**. The staged/uncommitted state and authorization wording below describe that checkpoint, not the published PR. The original JUnit selection is explicitly marked as superseded. Current setup is in [README.md](../../README.md); publication, dependency and CI history is in [Test_Report.md](Test_Report.md#publication-and-hosted-ci-history).
 
 **Title:** `chore(sprint3): initialize MVP and CI foundation`
 
@@ -26,7 +22,7 @@ Related to [#53 — S3-02 scaffold/test harness](https://github.com/mert494/stud
 ## Changes Made
 
 - Java 21/Spring Boot 4.2.0 candidate entry point, loopback-only configuration and GET /health with current process uptime.
-- Maven 3.9.16 / Wrapper 3.3.4 with checksum validation; JUnit Jupiter 5.14.4, Mockito 5.24.0 and JaCoCo 0.8.16.
+- Maven 3.9.16 / Wrapper 3.3.4 with checksum validation; JaCoCo 0.8.16. **Historical dependency selection:** JUnit Jupiter 5.14.4 and Mockito 5.24.0. The explicit JUnit override was later removed; the POM now uses Boot-managed `spring-boot-starter-test` (see [dependency history](Test_Report.md#backend-test-dependency-configuration)).
 - React 19.3.1, TypeScript 7.0.2 and Vite 8.3.8 frontend with same-origin dev proxy, validated health payloads, loading/failure/retry/cancellation/timeout states and pinned lockfile.
 - Workflow for PRs to develop/main and pushes to both, read-only repository permissions, pinned actions and 30-day coverage/diagnostic artifacts.
 - Independent backend/frontend line gates and a report checker that rejects missing/empty results, zero executed tests and test failures. Its safety tests and the legacy 24-test checker suite execute outside application coverage.
@@ -52,11 +48,11 @@ These are **historical local results from the integration validation run before 
 
 Backend coverage includes its uncovered application entry/configuration. Frontend coverage includes its uncovered bootstrap. No handwritten production class/module is excluded and no combined percentage is claimed. The percentages cover this small scaffold, not a future expanded MVP.
 
-Commands, report paths, environment limits and final diff/inventory/preservation checks are recorded in `docs/sprint3/Test_Report.md`. Historical original run: [SIS foundation CI run #1](https://github.com/mert494/student-information-system/actions/runs/46047276557). Its success is verified; tested merge-SHA capture and artifact content/download validation remain pending. No hosted run of this local patch is claimed.
+Commands, report paths, environment limits and final diff/inventory/preservation checks are recorded in [Test_Report.md](Test_Report.md). Its [CI evidence history](Test_Report.md#publication-and-hosted-ci-history) distinguishes the original and subsequent hosted revisions from this pre-publication snapshot; artifact content/download validation and hosted negative evidence remain pending.
 
 ## Architecture assumptions awaiting Arda
 
-Approve the candidate stack/versions, namespace, module layout, health route, dev proxy, runtime config and test/CI tools. Spring Boot 4.2 defaults to JUnit 6; this candidate explicitly pins its JUnit BOM property to 5.14.4 and uses plain unit tests without Spring Test. Future Spring integration tests need a compatibility review.
+Approve the candidate stack/versions, namespace, module layout, health route, dev proxy, runtime config and test/CI tools. **Historical preparation choice, since superseded:** an explicit JUnit 5.14.4 BOM override with plain JUnit/Mockito tests. Since `a9f4014`, the POM uses `spring-boot-starter-test` without a JUnit override; Boot manages JUnit Jupiter 6.1.3. Existing tests remain plain unit tests; future Spring integration tests need separate review and reporting outside unit coverage.
 
 The provisional shared OpenAPI is unchanged. Token/session response, logout/`sid` mapping, roles/record relationships, offering lookup/reference, instructor GET, publication, errors and PATCH behavior still need Arda-owned reconciliation.
 
