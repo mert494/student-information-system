@@ -1,6 +1,6 @@
 # Sprint 3 Test Strategy and Test Matrix
 
-**Version:** Draft 0.2, 2026-11-29 (category A preparation: test design only; no test code written for the SIS features). Changes since Draft 0.1 are listed in §13.
+**Version:** Draft 0.3, 2026-12-02 (category A preparation: test design only; no test code written for the SIS features). Changes are listed in §13.
 **Owner (suggested):** Ahmet (`ahmetserdar41`), QA / Testing; assignment pending Mert's confirmation
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#67](https://github.com/mert494/student-information-system/issues/67) (S3-16); depends on [#52](https://github.com/mert494/student-information-system/issues/52) (S3-01), [#53](https://github.com/mert494/student-information-system/issues/53) (S3-02), [#54](https://github.com/mert494/student-information-system/issues/54) (S3-03)
 **Status:** Draft for team review. Not approved by Arda (technical) or Nurefşan (product). Expected results that depend on an open decision are marked **Blocked** and are not guessed.
@@ -23,6 +23,7 @@ Sources, all at Sprint 2 release `sprint-2` / `main` `409049b`:
 | Level | What it proves | Tooling (proposal, pending G1) | Counts toward the 50% unit coverage? |
 | --- | --- | --- | --- |
 | Unit | Business rules and validation in isolation (services, validators, UI components) | Backend: `spring-boot-starter-test` (resolves JUnit Jupiter 6.1.3), Mockito, JaCoCo 0.8.16. Frontend: Vitest 5.1.2, Testing Library, happy-dom, V8 coverage. These are the PR #69 candidate versions, not approved choices. | **Yes**, the only level that counts |
+| HTTP contract (MVC slice) | Routing, status codes, headers and JSON shape with the real controller and a mocked service | MockMvc standalone, run in Surefire's `integration-test` phase with its own report guard (PR #71 candidate) | No; separate HTTP coverage figure, no threshold |
 | Integration (database) | Constraints, transactions and rollback on a real PostgreSQL | Spring Boot Test + Testcontainers, or a CI PostgreSQL service | No; reported separately |
 | API / security / contract | HTTP status, body and authorization per role; responses match OpenAPI | Spring MockMvc or REST-assured; an OpenAPI response validator | No; reported separately |
 | UI accessibility | Keyboard, focus, labels, errors, contrast on the built UI | axe-core (automated, see §11) plus a manual checklist and screen reader | No |
@@ -205,16 +206,18 @@ Run through the built UI, real API and PostgreSQL with synthetic accounts (§5).
 | AT-01 | E2E | Each role logs in, then logs out and retries a protected page | Correct landing page per role; after logout, access is denied | FR-01, FR-02 | Blocked: role matrix (OQ-01) |
 | AT-02 | E2E | Staff creates a course, which then appears in the Course List | Visible in the list; still there after an app restart | FR-04 | Blocked: fields (OQ-04) |
 | AT-03 | E2E | Student enrolls in an open offering, then tries again | First attempt listed under own registrations; second gets a clear 409 message | FR-05, BR-03 | Blocked: request identifier (S3-01) |
-| AT-04 | E2E | Instructor enters a grade; Student checks before and after publication | Hidden before publication, visible after | FR-06, FR-07 | Blocked: grade scale and publication (OQ-07) |
+| AT-04 | E2E | Instructor enters a grade; Student checks before and after publication | Hidden before publication, visible after | FR-06, FR-07 | Blocked: grade scale and publication (OQ-07); P2, deferred together with FR-06/07 if they are cut |
 | AT-05 | E2E | Student A edits URLs or IDs to reach Student B's data | Denied; none of B's data shown | NFR-SEC-02 | Ready |
 | AT-06 | E2E | Restart the app and database between steps | All created data is still there | NFR-DATA-01, S3-14 | Ready |
+| AT-07 | E2E | Staff creates a student, then edits them | Student listed with the entered values; student number cannot be changed | FR-03 | Blocked: fields and PATCH policy (OQ-03, OQ-12; PO proposal of 2026-11-29 awaits Arda) |
+| AT-08 | E2E | An Inactive student logs in and tries to enroll | Login succeeds; enrollment shows a clear 409 message; no registration is created | FR-05, BR-01, #33 decision | Ready |
 
-**Matrix summary (Draft 0.2):** 67 cases; 38 Ready, 29 Blocked.
-- **Added since Draft 0.1:** 21 cases.
+**Matrix summary (Draft 0.3):** 69 cases; 39 Ready, 30 Blocked.
+- **Added since Draft 0.1:** 23 cases.
   - 6 security cases: T-01-09…12 and T-02-05/06;
   - 2 cross-cutting cases: T-X-05/06;
   - 7 UI cases: T-UI-01…07;
-  - 6 acceptance cases: AT-01…06.
+  - 8 acceptance cases: AT-01…08 (AT-07/08 added in Draft 0.3).
 - **Blocked cases** depend on OQ-01–OQ-09, OQ-12/13 and the S3-01 OpenAPI reconciliation.
 
 ## 7. Usability and accessibility (#67)
@@ -257,12 +260,12 @@ The detailed protocol will be a separate document. It is outlined here so that t
 | G1: test frameworks, PostgreSQL in CI, coverage metric, E2E and axe tooling | Arda, with Barış | All integration, contract and E2E levels; §3 threshold metric; tool for T-X-05 |
 | OQ-01 role/operation matrix | Nurefşan + Arda | T-02-02, T-03-04, T-04-03, AT-01 |
 | OQ-02 token expiry, credentials, rate limiting, multi-session | Arda | T-01-05, T-01-06, T-01-08, T-01-12 |
-| OQ-03 / OQ-04 student and course fields, uniqueness | Nurefşan | T-03-01, T-03-02, T-04-01, T-04-02, T-UI-07, AT-02 |
+| OQ-03 / OQ-04 student and course fields, uniqueness | Nurefşan | T-03-01, T-03-02, T-04-01, T-04-02, T-UI-07, AT-02, AT-07 |
 | OQ-05 / OQ-06 period, prerequisites, concurrency | Nurefşan + Arda | T-05-04, T-05-06, T-05-07 |
 | OQ-07 grade scale and publication | Nurefşan + Arda | T-06-01, T-06-03, T-07-02, AT-04 |
 | OQ-08 error schema and codes, 403/404 policy | Arda | T-02-06; exact codes in many Ready cases (the status is fixed; the `code` value is not) |
 | OQ-09 audit scope | Team | T-X-04 |
-| OQ-12 / OQ-13 PATCH policy | Arda + Nurefşan | T-03-05, T-04-04 |
+| OQ-12 / OQ-13 PATCH policy | Arda + Nurefşan | T-03-05, T-04-04, AT-07 |
 | S3-01 OpenAPI reconciliation (`courseOfferingId`, Course fields) | Arda | T-05-01, T-X-01, T-X-06, T-UI-07, AT-03 |
 
 ## 10. Boundaries
@@ -325,11 +328,105 @@ This applies to every built screen. The Course List (PR #70) is the first one.
   - a failed step is a defect with a reproduction;
   - Blocked cases are listed with their owner rather than skipped silently.
 
-## 13. Changes since Draft 0.1
+## 13. Change history
 
+**Draft 0.3 (2026-12-02):**
+- §2 adds the HTTP contract (MockMvc) level from PR #71.
+- AT-04 is marked P2. AT-07 (staff creates a student) and AT-08 (inactive student) are added.
+- New §14 gives the P1 test priority order, based on the Product Owner's MVP scope proposal of 2026-11-29.
+- New §15 gives detailed scripts for duplicate enrollment, inactive students and record-level authorization.
+- New §16 gives the P1 end-to-end acceptance run.
+- No Blocked case was moved to Ready. The Product Owner's 29 November rules are still proposals awaiting Arda's review (#52).
+
+**Draft 0.2 (2026-11-29):**
 - §2 now names the PR #69 candidate tools and versions (JUnit Jupiter 6.1.3 through `spring-boot-starter-test`, not JUnit 5) and adds an E2E level.
 - §3 now gives the line-gate metric, measured scaffold figures, the entry-point rule and the preview-code rule.
 - §4 now uses Barış's N1–N7 plan from #54, separates local from hosted evidence, and moves the PostgreSQL exercise to CI-INT.
 - Six security cases were added: T-01-09…12 and T-02-05/06.
 - Seven UI cases (T-UI) and six acceptance cases (AT) were added.
 - New sections: §11 accessibility plan, §12 post-integration tests.
+
+## 14. P1 test priority
+
+**Source:** the Product Owner's [MVP scope proposal of 2026-11-29](https://github.com/mert494/student-information-system/issues/52#issuecomment-7259777231). P1 is FR-01–FR-05; FR-06/07 are P2 and are delivered or deferred together. The order below is a QA proposal. It decides no product rule.
+
+Tests are written in this order as each slice arrives. A slice is not reported as done until its **Critical** cases pass on its PR head.
+
+| Order | Area | Critical (must pass for the slice) | High (before the release candidate) |
+| --- | --- | --- | --- |
+| 1 | Authentication (FR-01) | T-01-01, T-01-02, T-01-03, T-01-04, T-01-09, T-01-10 | T-01-05, T-01-06, T-01-07, T-01-11 |
+| 2 | Authorization (FR-02) | T-02-01, T-02-03, T-02-04, T-02-05 | T-02-02 (once OQ-01 is decided), T-02-06 |
+| 3 | Student (FR-03) | T-03-02, T-03-03, T-03-04 | T-03-01, T-03-05, T-03-06 |
+| 4 | Course (FR-04) | T-04-02, T-04-03 | T-04-01, T-04-04, T-UI-01…07 |
+| 5 | Enrollment (FR-05) | T-05-02, T-05-03, T-05-05, T-05-08, T-05-09 | T-05-01, T-05-04, T-05-06, T-05-07 |
+| — | Cross-cutting | T-X-02, T-X-03, T-X-05 | T-X-01, T-X-06 |
+
+**Why this order:**
+- Authentication and authorization come first because every other API test needs a token and a role.
+- In each area, the Critical cases are the ones where a defect would leak data or corrupt records: wrong user identity, cross-student access, duplicate rows and rejected requests that still write.
+- Usability and accessibility (#67) follow the same slices, using the protocol in `Sprint3_Usability_Accessibility_Protocol.md`.
+
+## 15. Detailed scenarios: duplicate enrollment, inactive student, record-level authorization
+
+Every scenario uses the synthetic accounts in §5 and records the API status, the response body and a database check.
+
+### 15.1 Duplicate enrollment (BR-03, PD-03; T-05-02, T-05-08)
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| 0 | Seed: Active Student A; offering O1 open with ≥2 free seats; no registration for (A, O1) | `count(registrations where student=A and offering=O1) = 0` |
+| 1 | A enrolls in O1 | 201 (or the agreed success code); count = 1 |
+| 2 | A enrolls in O1 again | 409; count still 1; seat count unchanged |
+| 3 | A sends the same request 10 times in parallel (fresh seed) | Exactly one success, the rest 409; count = 1 |
+| 4 | Insert a duplicate (A, O1) directly in SQL | The unique constraint rejects it (the database, not only the service, enforces the rule) |
+| 5 | UI: the student tries to enroll twice | A clear "already enrolled" message, not a generic error (NFR-USE-02) |
+
+### 15.2 Inactive student (BR-01, #33 decision; T-01-07, T-05-03, AT-08)
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| 0 | Seed: Student I with status Inactive; offering O1 open with free seats | — |
+| 1 | I logs in | Login succeeds (not blocked) |
+| 2 | I enrolls in O1 | 409 with a clear message; no registration row; seat count unchanged |
+| 3 | Staff sets I to Active; I enrolls in O1 | Success; count = 1 |
+| 4 | Staff sets I to Inactive again; I lists own registrations | Behaviour as per the approved rule; existing registrations are **not** silently deleted (Blocked: not decided) |
+| 5 | A non-staff role tries to change I's status | 403; status unchanged (also needs OQ-01) |
+
+### 15.3 Record-level authorization (NFR-SEC-02, BR-07; T-02-03, T-02-06, T-05-09, AT-05)
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| 0 | Seed: Students A and B, each with one registration | — |
+| 1 | A lists own registrations | Only A's registration |
+| 2 | A requests B's student record, registrations and grades by ID | 403 (or the agreed 403/404 outcome, OQ-08); none of B's data in the body |
+| 3 | A sends a request with B's `studentId` in the body or query (for example, enroll B) | Rejected; nothing created for B |
+| 4 | A changes the ID in the browser URL | The UI shows the not-allowed state; the network response has no B data |
+| 5 | Repeat steps 2–3 as an Instructor not assigned to B's offering | Denied |
+| 6 | Repeat with no token and with a revoked token | 401 (not 403) |
+
+## 16. P1 MVP end-to-end acceptance run
+
+This follows the Product Owner's proposed first flow (#52, §6): login → role check → staff maintains records → an eligible student enrolls → the system checks eligibility, period, capacity and duplicates.
+
+**Preconditions:**
+- the P1 slices are merged to `develop`;
+- the demo environment starts from the documented commands (S3-14);
+- the synthetic seed is loaded;
+- CI is green on that SHA.
+
+| # | Step | Account | Expected result | Case |
+| --- | --- | --- | --- | --- |
+| 1 | Log in as each role, then log out and reuse the old session | All roles | Correct landing page per role; the old session is rejected | AT-01 |
+| 2 | Staff creates a student, then edits them | Staff | Listed with the entered values; student number not editable | AT-07 |
+| 3 | Staff creates a course | Staff | Listed in the Course List | AT-02 |
+| 4 | Student enrolls in an open offering, then tries again | Active Student A | Enrolled once; the second attempt gets 409 with a clear message | AT-03 |
+| 5 | Inactive student logs in and tries to enroll | Inactive Student I | Login works; enrollment rejected with 409; nothing created | AT-08 |
+| 6 | Student A tries to reach Student B's data | Student A | Denied | AT-05 |
+| 7 | Restart the app and the database, then check steps 2–4 | Staff, Student A | All data is still there | AT-06 |
+
+**Recording:**
+- per step: pass/fail, a screenshot and the database check;
+- one run record per release-candidate SHA;
+- Blocked steps are listed with their owner, not skipped.
+
+**P2:** AT-04 (grades) is added to this run only if FR-06/07 are in scope.
