@@ -39,10 +39,65 @@
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-clean-plugin</artifactId>
+        <version>3.5.0</version>
+        <executions>
+          <execution>
+            <id>clear-http-contract-reports</id>
+            <phase>pre-integration-test</phase>
+            <goals><goal>clean</goal></goals>
+            <configuration>
+              <excludeDefaultDirectories>true</excludeDefaultDirectories>
+              <failOnError>true</failOnError>
+              <fast>false</fast>
+              <skip>false</skip>
+              <filesets>
+                <fileset>
+                  <directory>${project.build.directory}/http-contract-reports</directory>
+                </fileset>
+              </filesets>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <failIfNoTests>true</failIfNoTests>
         </configuration>
+        <executions>
+          <!-- MVC contract tests are separate from the default unit execution (#53). -->
+          <execution>
+            <id>http-contract-tests</id>
+            <phase>integration-test</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <includes><include>**/*HttpIT.java</include></includes>
+              <reportsDirectory>${project.build.directory}/http-contract-reports</reportsDirectory>
+              <argLine>@{httpContractArgLine}</argLine>
+            </configuration>
+          </execution>
+          <execution>
+            <id>http-contract-report-guard</id>
+            <phase>verify</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <test>HttpContractReportGuard</test>
+              <reportsDirectory>${project.build.directory}/http-contract-guard-reports</reportsDirectory>
+              <!-- Override JaCoCo's unit argLine: this verification check is not application coverage. -->
+              <argLine>-Dhttp.contract.report.guard=true</argLine>
+              <failIfNoTests>true</failIfNoTests>
+              <failIfNoSpecifiedTests>true</failIfNoSpecifiedTests>
+              <testFailureIgnore>false</testFailureIgnore>
+              <skipTests>false</skipTests>
+              <skip>false</skip>
+              <systemPropertyVariables>
+                <http.contract.reportsDirectory>${project.build.directory}/http-contract-reports</http.contract.reportsDirectory>
+              </systemPropertyVariables>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.jacoco</groupId>
@@ -84,6 +139,26 @@
                   </limits>
                 </rule>
               </rules>
+            </configuration>
+          </execution>
+          <execution>
+            <id>http-contract-agent</id>
+            <phase>pre-integration-test</phase>
+            <goals><goal>prepare-agent</goal></goals>
+            <configuration>
+              <propertyName>httpContractArgLine</propertyName>
+              <!-- Derive from the unit path to preserve the Windows verifier's ASCII alias. -->
+              <destFile>${unit.coverage.data-file}.http-contract</destFile>
+            </configuration>
+          </execution>
+          <execution>
+            <id>http-contract-report</id>
+            <phase>post-integration-test</phase>
+            <goals><goal>report</goal></goals>
+            <configuration>
+              <dataFile>${unit.coverage.data-file}.http-contract</dataFile>
+              <outputDirectory>${project.reporting.outputDirectory}/jacoco-http-contract</outputDirectory>
+              <formats><format>HTML</format><format>XML</format><format>CSV</format></formats>
             </configuration>
           </execution>
         </executions>
