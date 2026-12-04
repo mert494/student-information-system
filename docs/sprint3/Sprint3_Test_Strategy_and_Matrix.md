@@ -1,6 +1,6 @@
 # Sprint 3 Test Strategy and Test Matrix
 
-**Version:** Draft 0.3, 2026-12-02 (category A preparation: test design only; no test code written for the SIS features). Changes are listed in §13.
+**Version:** Draft 0.4, 2026-12-04 (category A preparation: test design only; no test code written for the SIS features). Changes are listed in §13.
 **Owner (suggested):** Ahmet (`ahmetserdar41`), QA / Testing; assignment pending Mert's confirmation
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#67](https://github.com/mert494/student-information-system/issues/67) (S3-16); depends on [#52](https://github.com/mert494/student-information-system/issues/52) (S3-01), [#53](https://github.com/mert494/student-information-system/issues/53) (S3-02), [#54](https://github.com/mert494/student-information-system/issues/54) (S3-03)
 **Status:** Draft for team review. Not approved by Arda (technical) or Nurefşan (product). Expected results that depend on an open decision are marked **Blocked** and are not guessed.
@@ -88,6 +88,9 @@ For every run, record:
 Status values:
 - **Ready**: the expected result is fixed by an approved requirement.
 - **Blocked**: the result depends on an open decision, named in the last column.
+- **Deferred**: excluded from the Sprint 3 MVP by a Product Owner decision. Not run and not counted as failed.
+
+A product rule fixes the expected behaviour. Where only a technical detail is still open (exact error `code`, request schema, response status chosen by Arda), the case is Ready and the open detail is named in brackets. Technical decisions (role matrix, error schema, API contract) stay Blocked until Arda confirms them; a Product Owner decision is not treated as technical approval.
 
 IDs are stable; new cases are added, never renumbered.
 
@@ -123,21 +126,27 @@ IDs are stable; new cases are added, never renumbered.
 
 | ID | Level | Scenario | Expected result | Trace | Status / blocking decision |
 | --- | --- | --- | --- | --- | --- |
-| T-03-01 | API | Staff creates a valid student | Created; appears in the list | FR-03 | Blocked: required fields (OQ-03) |
-| T-03-02 | Unit + API | Missing or invalid required field | Rejected; nothing stored | FR-03, BR-09, NFR-DATA-01 | Blocked: required fields (OQ-03) |
+| T-03-01 | API | Staff creates a valid student: Student Number, First Name, Last Name (stored separately), Email, Status | Created; appears in the list with the same values | FR-03, [#52 PO decision 2026-12-03](https://github.com/mert494/student-information-system/issues/52#issuecomment-7394762239) | Ready (request schema and field lengths: S3-01) |
+| T-03-02 | Unit + API | Missing Student Number or Email; Email not in standard format; Status other than Active/Inactive | Rejected; nothing stored | FR-03, BR-09, NFR-DATA-01, #52 | Ready (exact format pattern, lengths and error code: Arda) |
 | T-03-03 | Integration | Duplicate student number | Rejected by validation and by the unique constraint; nothing stored | FR-03, NFR-DATA-01 | Ready (error code: OQ-08) |
 | T-03-04 | API | Non-staff role creates or updates a student | 403; nothing stored | FR-03, BR-08 | Blocked: role matrix (OQ-01) |
-| T-03-05 | API | PATCH with omitted, null, immutable and unknown fields | Behaviour as per the approved PATCH policy | FR-03 | Blocked: PATCH policy (OQ-12) |
+| T-03-05 | API | PATCH with omitted, null, immutable and unknown fields | Student Number never changes (decided); everything else as per the approved PATCH policy | FR-03, #52 | Blocked: PATCH policy (OQ-12) |
 | T-03-06 | API | PATCH of a non-existent student | 404 | FR-03, OpenAPI `updateStudent` | Ready |
+| T-03-07 | Integration | Create or update a student with an email already used by another student | Rejected; nothing stored | FR-03, #52 | Ready (error code: OQ-08) |
+| T-03-08 | API | Staff changes a student's email to a new unique valid value | Saved; the new value is returned in the list | FR-03, #52 | Ready (PATCH shape: OQ-12) |
 
 ### FR-04 — Create and update course records (PB-04)
 
 | ID | Level | Scenario | Expected result | Trace | Status / blocking decision |
 | --- | --- | --- | --- | --- | --- |
-| T-04-01 | API | Staff creates a valid course | Created; appears in the course list | FR-04 | Blocked: fields (OQ-04) |
-| T-04-02 | Integration | Duplicate course code within the uniqueness scope | Rejected; nothing stored | FR-04, NFR-DATA-01 | Blocked: uniqueness scope (OQ-04) |
+| T-04-01 | API | Staff creates a valid course: Code, Name, Credits, Department, Status; Description optional | Created; appears in the course list; also created without Description | FR-04, [#52 PO decision 2026-12-03](https://github.com/mert494/student-information-system/issues/52#issuecomment-7394762239) | Ready (request schema: S3-01) |
+| T-04-02 | Integration | Duplicate Course Code anywhere in the catalog, including an inactive course | Rejected; nothing stored | FR-04, NFR-DATA-01, #52 | Ready (error code: OQ-08) |
 | T-04-03 | API | Unauthorized role changes a course | 403; nothing stored | FR-04, BR-08 | Blocked: role matrix (OQ-01) |
 | T-04-04 | API | PATCH field policy | As per the approved policy | FR-04 | Blocked: PATCH policy (OQ-13) |
+| T-04-05 | API | Attempt to change the Course Code after creation | Course Code unchanged | FR-04, #52 | Ready (reject vs ignore and status: OQ-13, Arda) |
+| T-04-06 | Unit + API | Credits zero, negative or non-numeric; a required field missing | Rejected; nothing stored | FR-04, #52 | Ready (error code: OQ-08) |
+| T-04-07 | Unit + API | Course Code / Name at and above the maximum length; Credits above the maximum or with too many decimals | Boundary values accepted, values above rejected | FR-04 | Blocked: maximum lengths, maximum credits and precision (Nurefşan, academic catalog) |
+| T-04-08 | API | A course is deactivated | Its offerings no longer appear as available for new enrollment; existing registrations stay readable | FR-04, FR-05, #52 | Ready (offering lookup: S3-01) |
 
 ### FR-05 — Enroll in a course and view enrollments (PB-05)
 
@@ -146,12 +155,13 @@ IDs are stable; new cases are added, never renumbered.
 | T-05-01 | API | Eligible student enrolls in an open offering | Exactly one Registration for `(studentId, courseOfferingId)`; visible in own list | FR-05, PD-02 | Blocked: request identifier (`courseId` vs `courseOfferingId`, S3-01) |
 | T-05-02 | Integration | Same student enrolls twice in the same offering | Second request rejected with 409; still one Registration | BR-03, PD-03 | Ready (error code: OQ-08) |
 | T-05-03 | API | Inactive student enrolls | 409 with a clear message; no Registration created | BR-01, #33 decision | Ready |
-| T-05-04 | API | Enrollment outside the open period | 409; nothing created | BR-02 | Blocked: period/timezone (OQ-05) |
-| T-05-05 | API | Offering is full | 409; nothing created | BR-04 | Ready |
-| T-05-06 | API | Prerequisite not met | 409; nothing created | BR-05 | Blocked: prerequisite rules (OQ-06) |
-| T-05-07 | Integration | Several students request the last seat at the same moment | Active registrations never exceed capacity | NFR-DATA-02 | Blocked: concurrency behaviour (OQ-06) |
+| T-05-04 | API | Enrollment one second before the start, exactly at the start, and exactly at the end (Europe/Istanbul) | Before start: rejected; at start: accepted; at end: rejected (start inclusive, end exclusive); nothing created when rejected | BR-02, [#52 PO decision 2026-12-03](https://github.com/mert494/student-information-system/issues/52#issuecomment-7394762239) | Ready (timezone is the PO proposal; who configures the period: team; rejection status: Arda) |
+| T-05-05 | API | Active registrations equal the configured capacity, then one more request | 409; nothing created | BR-04, #52 | Ready |
+| T-05-06 | API | Prerequisite not met | Not tested in Sprint 3 | BR-05, #52 | Deferred: prerequisites excluded from the Sprint 3 MVP (PO, 2026-12-03) |
+| T-05-07 | Integration | Several students request the last seat at the same moment | Active registrations never exceed capacity; exactly one request succeeds, the others get 409 | NFR-DATA-02, #52 | Ready (locking/transaction approach: Arda; test needs real PostgreSQL) |
 | T-05-08 | Integration | Same student sends the same request several times at once | At most one Registration | NFR-DATA-02, BR-03 | Ready |
 | T-05-09 | API | Student lists registrations | Only their own are returned | FR-05, NFR-SEC-02 | Ready |
+| T-05-10 | Integration | A student with a registration becomes Inactive | The registration is not deleted and still counts toward the offering's capacity | BR-04, #52 | Ready |
 
 ### FR-06 — Enter or update grades for assigned courses (PB-06)
 
@@ -184,6 +194,7 @@ IDs are stable; new cases are added, never renumbered.
 | T-X-04 | Integration | Audit records for grade and record changes | As per the approved audit scope | NFR-AUD-01 | Blocked: audit scope (OQ-09) |
 | T-X-05 | Integration | Migrations applied to an empty PostgreSQL database, then the app restarts | Schema created once; data kept after restart; a rerun does not fail or duplicate | NFR-DATA-01 | Ready (tool: G1) |
 | T-X-06 | Contract | Frontend adapters run against real API responses, not mocks | Each screen maps the real body; a malformed body shows the error state | NFR-MAINT-01, NFR-USE-02 | Blocked: OpenAPI reconciliation (S3-01) |
+| T-X-07 | API | DELETE on a Student or Course | Rejected; data unchanged | #52 | Ready (404 or 405: Arda) |
 
 ### UI — Course List (PR #70) and shared UI checks
 
@@ -204,16 +215,20 @@ Run through the built UI, real API and PostgreSQL with synthetic accounts (§5).
 | ID | Level | Scenario | Expected result | Trace | Status / blocking decision |
 | --- | --- | --- | --- | --- | --- |
 | AT-01 | E2E | Each role logs in, then logs out and retries a protected page | Correct landing page per role; after logout, access is denied | FR-01, FR-02 | Blocked: role matrix (OQ-01) |
-| AT-02 | E2E | Staff creates a course, which then appears in the Course List | Visible in the list; still there after an app restart | FR-04 | Blocked: fields (OQ-04) |
+| AT-02 | E2E | Staff creates a course, which then appears in the Course List | Visible in the list; still there after an app restart | FR-04, #52 | Ready (API contract: S3-01) |
 | AT-03 | E2E | Student enrolls in an open offering, then tries again | First attempt listed under own registrations; second gets a clear 409 message | FR-05, BR-03 | Blocked: request identifier (S3-01) |
 | AT-04 | E2E | Instructor enters a grade; Student checks before and after publication | Hidden before publication, visible after | FR-06, FR-07 | Blocked: grade scale and publication (OQ-07); P2, deferred together with FR-06/07 if they are cut |
 | AT-05 | E2E | Student A edits URLs or IDs to reach Student B's data | Denied; none of B's data shown | NFR-SEC-02 | Ready |
 | AT-06 | E2E | Restart the app and database between steps | All created data is still there | NFR-DATA-01, S3-14 | Ready |
-| AT-07 | E2E | Staff creates a student, then edits them | Student listed with the entered values; student number cannot be changed | FR-03 | Blocked: fields and PATCH policy (OQ-03, OQ-12; PO proposal of 2026-11-29 awaits Arda) |
+| AT-07 | E2E | Staff creates a student, then edits them | Student listed with the entered values; student number cannot be changed | FR-03, #52 | Blocked: PATCH policy (OQ-12); fields decided 2026-12-03 |
 | AT-08 | E2E | An Inactive student logs in and tries to enroll | Login succeeds; enrollment shows a clear 409 message; no registration is created | FR-05, BR-01, #33 decision | Ready |
 
-**Matrix summary (Draft 0.3):** 69 cases; 39 Ready, 30 Blocked.
-- **Added since Draft 0.1:** 23 cases.
+**Matrix summary (Draft 0.4):** 77 cases; 53 Ready, 23 Blocked, 1 Deferred.
+- **Draft 0.4 (PO decisions of 2026-12-03 in #52):**
+  - 7 cases moved from Blocked to Ready: T-03-01, T-03-02, T-04-01, T-04-02, T-05-04, T-05-07, AT-02.
+  - T-05-06 (prerequisites) is Deferred.
+  - 8 cases added: T-03-07/08, T-04-05…08, T-05-10, T-X-07. T-04-07 is Blocked.
+- **Added from Draft 0.1 to Draft 0.3:** 23 cases.
   - 6 security cases: T-01-09…12 and T-02-05/06;
   - 2 cross-cutting cases: T-X-05/06;
   - 7 UI cases: T-UI-01…07;
@@ -260,13 +275,13 @@ The detailed protocol will be a separate document. It is outlined here so that t
 | G1: test frameworks, PostgreSQL in CI, coverage metric, E2E and axe tooling | Arda, with Barış | All integration, contract and E2E levels; §3 threshold metric; tool for T-X-05 |
 | OQ-01 role/operation matrix | Nurefşan + Arda | T-02-02, T-03-04, T-04-03, AT-01 |
 | OQ-02 token expiry, credentials, rate limiting, multi-session | Arda | T-01-05, T-01-06, T-01-08, T-01-12 |
-| OQ-03 / OQ-04 student and course fields, uniqueness | Nurefşan | T-03-01, T-03-02, T-04-01, T-04-02, T-UI-07, AT-02, AT-07 |
-| OQ-05 / OQ-06 period, prerequisites, concurrency | Nurefşan + Arda | T-05-04, T-05-06, T-05-07 |
+| OQ-03 / OQ-04 student and course fields, uniqueness | Nurefşan | **Decided 2026-12-03** (fields, email, Course Code scope and immutability). Still open: maximum lengths, maximum credits and precision → T-04-07 |
+| OQ-05 / OQ-06 period, prerequisites, concurrency | Nurefşan + Arda | **Product rules decided 2026-12-03.** Prerequisites deferred (T-05-06). Still open: who configures the period; Arda's locking approach (does not change T-05-07's expected result) |
 | OQ-07 grade scale and publication | Nurefşan + Arda | T-06-01, T-06-03, T-07-02, AT-04 |
 | OQ-08 error schema and codes, 403/404 policy | Arda | T-02-06; exact codes in many Ready cases (the status is fixed; the `code` value is not) |
 | OQ-09 audit scope | Team | T-X-04 |
 | OQ-12 / OQ-13 PATCH policy | Arda + Nurefşan | T-03-05, T-04-04, AT-07 |
-| S3-01 OpenAPI reconciliation (`courseOfferingId`, Course fields) | Arda | T-05-01, T-X-01, T-X-06, T-UI-07, AT-03 |
+| S3-01 OpenAPI reconciliation (`courseOfferingId`, Course fields) | Arda | T-05-01, T-X-01, T-X-06, T-UI-07, AT-03; request schemas in T-03-01, T-04-01, T-04-08 |
 
 ## 10. Boundaries
 
@@ -330,6 +345,18 @@ This applies to every built screen. The Course List (PR #70) is the first one.
 
 ## 13. Change history
 
+**Draft 0.4 (2026-12-04):**
+- Applies the Product Owner decisions of 2026-12-03 ([#52](https://github.com/mert494/student-information-system/issues/52#issuecomment-7394762239)) and Nurefşan's review request on PR #68.
+- Adds the **Deferred** status.
+- Student fields and email rules: T-03-01/02 are now Ready; T-03-07/08 are added.
+- Course fields: Course Code is unique across the whole catalog, including inactive courses, and cannot be changed. T-04-01/02 are now Ready; T-04-05…08 are added. Maximum lengths and credit precision stay Blocked (T-04-07).
+- Enrollment period: start inclusive, end exclusive, Europe/Istanbul as proposed (T-05-04).
+- Capacity and concurrency rule (T-05-05, T-05-07). New case T-05-10: an existing registration of a student who becomes Inactive still counts.
+- Prerequisites are Deferred (T-05-06).
+- DELETE: data must stay unchanged; the exact status is Arda's decision (T-X-07).
+- §15.2 step 4 is updated, and §15.4 adds a concurrent-registration scenario.
+- The role matrix, error schema, API contract and PATCH policy stay Blocked until Arda confirms them.
+
 **Draft 0.3 (2026-12-02):**
 - §2 adds the HTTP contract (MockMvc) level from PR #71.
 - AT-04 is marked P2. AT-07 (staff creates a student) and AT-08 (inactive student) are added.
@@ -356,10 +383,10 @@ Tests are written in this order as each slice arrives. A slice is not reported a
 | --- | --- | --- | --- |
 | 1 | Authentication (FR-01) | T-01-01, T-01-02, T-01-03, T-01-04, T-01-09, T-01-10 | T-01-05, T-01-06, T-01-07, T-01-11 |
 | 2 | Authorization (FR-02) | T-02-01, T-02-03, T-02-04, T-02-05 | T-02-02 (once OQ-01 is decided), T-02-06 |
-| 3 | Student (FR-03) | T-03-02, T-03-03, T-03-04 | T-03-01, T-03-05, T-03-06 |
-| 4 | Course (FR-04) | T-04-02, T-04-03 | T-04-01, T-04-04, T-UI-01…07 |
-| 5 | Enrollment (FR-05) | T-05-02, T-05-03, T-05-05, T-05-08, T-05-09 | T-05-01, T-05-04, T-05-06, T-05-07 |
-| — | Cross-cutting | T-X-02, T-X-03, T-X-05 | T-X-01, T-X-06 |
+| 3 | Student (FR-03) | T-03-02, T-03-03, T-03-04, T-03-07 | T-03-01, T-03-05, T-03-06, T-03-08 |
+| 4 | Course (FR-04) | T-04-02, T-04-03, T-04-05, T-04-06 | T-04-01, T-04-04, T-04-07, T-04-08, T-UI-01…07 |
+| 5 | Enrollment (FR-05) | T-05-02, T-05-03, T-05-05, T-05-07, T-05-08, T-05-09 | T-05-01, T-05-04, T-05-10 (T-05-06 Deferred) |
+| — | Cross-cutting | T-X-02, T-X-03, T-X-05, T-X-07 | T-X-01, T-X-06 |
 
 **Why this order:**
 - Authentication and authorization come first because every other API test needs a token and a role.
@@ -389,7 +416,7 @@ Every scenario uses the synthetic accounts in §5 and records the API status, th
 | 1 | I logs in | Login succeeds (not blocked) |
 | 2 | I enrolls in O1 | 409 with a clear message; no registration row; seat count unchanged |
 | 3 | Staff sets I to Active; I enrolls in O1 | Success; count = 1 |
-| 4 | Staff sets I to Inactive again; I lists own registrations | Behaviour as per the approved rule; existing registrations are **not** silently deleted (Blocked: not decided) |
+| 4 | Staff sets I to Inactive again; I lists own registrations; check O1's active count | The registration is **not** deleted and still counts toward O1's capacity, unless it is formally cancelled or withdrawn (PO, 2026-12-03; T-05-10) |
 | 5 | A non-staff role tries to change I's status | 403; status unchanged (also needs OQ-01) |
 
 ### 15.3 Record-level authorization (NFR-SEC-02, BR-07; T-02-03, T-02-06, T-05-09, AT-05)
@@ -403,6 +430,19 @@ Every scenario uses the synthetic accounts in §5 and records the API status, th
 | 4 | A changes the ID in the browser URL | The UI shows the not-allowed state; the network response has no B data |
 | 5 | Repeat steps 2–3 as an Instructor not assigned to B's offering | Denied |
 | 6 | Repeat with no token and with a revoked token | 401 (not 403) |
+
+### 15.4 Concurrent registration for the last seat (BR-04, NFR-DATA-02; T-05-07, T-05-08)
+
+Needs a real PostgreSQL database; a mocked repository cannot show a race.
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| 0 | Seed: offering O2 with capacity 3 and 2 active registrations; 10 Active students S1…S10 not enrolled | Active count = 2 |
+| 1 | S1…S10 send enrollment requests for O2 at the same moment (parallel threads, released together) | Exactly 1 success; 9 get 409 |
+| 2 | Count active registrations for O2 | Exactly 3, never more |
+| 3 | Repeat step 1 twenty times on a fresh seed | The same result every time (a flaky pass is a fail) |
+| 4 | With O2 full, one existing registered student is set to Inactive; another student enrolls | Still rejected with 409; the Inactive student's registration still counts (T-05-10) |
+| 5 | Check the logs and the database for partial rows | No orphan or half-written Registration |
 
 ## 16. P1 MVP end-to-end acceptance run
 
