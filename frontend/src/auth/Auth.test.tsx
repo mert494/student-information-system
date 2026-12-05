@@ -193,7 +193,8 @@ describe('Synthetic AuthDemo preview (#61)', () => {
       .toHaveTextContent(/gerçek kimlik doğrulama yapılmaz/i);
     await loginDemo(user);
     const heading = await screen.findByRole('heading', { name: 'Oturum bilgisi' });
-    expect(heading).toHaveFocus();
+    // Finding the heading does not wait for its passive focus effect.
+    await waitFor(() => expect(heading).toHaveFocus());
     await user.click(screen.getByRole('button', { name: /çıkış yap/i }));
     expect(screen.getByRole('heading', { name: /öğrenci bilgi sistemi giriş/i })).toHaveFocus();
     expect(screen.getByLabelText(/^şifre$/i)).toHaveValue('');
@@ -209,7 +210,9 @@ describe('Synthetic AuthDemo preview (#61)', () => {
     await user.clear(identifier);
     await user.type(identifier, 'sample.user');
     await user.click(screen.getByRole('button', { name: /giriş yap$/i }));
-    expect(await screen.findByRole('heading', { name: 'Oturum bilgisi' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Oturum bilgisi' })).toHaveFocus(),
+    );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -245,7 +248,9 @@ describe('Synthetic AuthDemo preview (#61)', () => {
     const button = screen.getByRole('button', { name: /giriş yap$/i });
     await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'false'));
     await user.click(button);
-    expect(await screen.findByRole('heading', { name: 'Oturum bilgisi' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Oturum bilgisi' })).toHaveFocus(),
+    );
   });
 
   it('cancels its pending timer when unmounted', async () => {
