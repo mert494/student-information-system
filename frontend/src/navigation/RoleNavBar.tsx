@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import type { UserRole } from '../auth/authTypes';
 import { NAV_ITEMS, getNavItemsForRole, type NavItem } from './navConfig';
 
@@ -22,7 +22,7 @@ export const RoleNavBar: React.FC<RoleNavBarProps> = ({
   }
 
   return (
-    <nav className="role-nav" aria-label="Rol bazlı navigasyon">
+    <nav className="role-nav" aria-label="Rol bazlı navigasyon" lang="tr">
       <ul className="role-nav__list">
         {visibleItems.map((item) => {
           const isActive = item.path === currentPath;

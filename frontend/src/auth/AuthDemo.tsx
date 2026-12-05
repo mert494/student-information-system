@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './auth.css';
 import {
   INITIAL_AUTH_STATE,
@@ -10,8 +10,32 @@ import { SessionPanel } from './SessionPanel';
 
 export const AuthDemo: React.FC = () => {
   const [authState, setAuthState] = useState<AuthState>(INITIAL_AUTH_STATE);
+  const attempt = useRef(0);
+  const pendingLogin = useRef<{ timer: number; resolve: () => void } | null>(null);
+
+  function cancelPendingLogin() {
+    const pending = pendingLogin.current;
+    pendingLogin.current = null;
+    if (pending) {
+      window.clearTimeout(pending.timer);
+      pending.resolve();
+    }
+  }
+
+  useEffect(() => () => {
+    attempt.current += 1;
+    cancelPendingLogin();
+  }, []);
+
+  const resetSession = () => {
+    attempt.current += 1;
+    cancelPendingLogin();
+    setAuthState(INITIAL_AUTH_STATE);
+  };
 
   const handleLogin = async ({ identifier }: LoginCredentials) => {
+    const currentAttempt = ++attempt.current;
+    cancelPendingLogin();
     setAuthState({
       status: 'submitting',
       user: null,
@@ -19,7 +43,14 @@ export const AuthDemo: React.FC = () => {
       sessionNotice: null,
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await new Promise<void>((resolve) => {
+      const timer = window.setTimeout(() => {
+        pendingLogin.current = null;
+        resolve();
+      }, 600);
+      pendingLogin.current = { timer, resolve };
+    });
+    if (currentAttempt !== attempt.current) return;
 
     if (identifier.toLowerCase().includes('hata')) {
       setAuthState({
@@ -43,11 +74,9 @@ export const AuthDemo: React.FC = () => {
     });
   };
 
-  const handleLogout = () => {
-    setAuthState(INITIAL_AUTH_STATE);
-  };
-
   const simulateExpired = () => {
+    attempt.current += 1;
+    cancelPendingLogin();
     setAuthState({
       status: 'session-expired',
       user: null,
@@ -57,13 +86,14 @@ export const AuthDemo: React.FC = () => {
     });
   };
 
-  const handleReLogin = () => {
-    setAuthState(INITIAL_AUTH_STATE);
-  };
-
   return (
-    <div className="auth-shell">
+    <main className="auth-shell" lang="tr">
       <div style={{ width: '100%', maxWidth: 520, display: 'grid', gap: 16 }}>
+        <aside className="auth-demo-notice" aria-label="Sentetik önizleme">
+          <strong>Yalnızca sentetik UI önizlemesi — gerçek kimlik doğrulama yapılmaz.</strong>
+          <p>Örnek değerler kullanın. Şifre doğrulanmaz; adında “hata” geçen örnekler hata durumunu gösterir.</p>
+          <p>Çıkış ve süre dolumu yalnızca bu sayfanın yerel durumunu değiştirir.</p>
+        </aside>
         <div
           style={{
             display: 'flex',
@@ -75,7 +105,7 @@ export const AuthDemo: React.FC = () => {
           <button
             type="button"
             className="auth-button auth-button--secondary"
-            onClick={() => setAuthState(INITIAL_AUTH_STATE)}
+            onClick={resetSession}
           >
             Giriş Ekranı
           </button>
@@ -104,11 +134,11 @@ export const AuthDemo: React.FC = () => {
             status={authState.status}
             user={authState.user}
             sessionNotice={authState.sessionNotice}
-            onLogout={handleLogout}
-            onReLogin={handleReLogin}
+            onLogout={resetSession}
+            onReLogin={resetSession}
           />
         )}
       </div>
-    </div>
+    </main>
   );
 };

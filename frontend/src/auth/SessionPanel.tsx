@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { AuthStatus, AuthUser } from './authTypes';
 
 export interface SessionPanelProps {
@@ -23,16 +23,24 @@ export const SessionPanel: React.FC<SessionPanelProps> = ({
   onLogout,
   onReLogin,
 }) => {
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, [status]);
+
   if (status === 'session-expired') {
     return (
       <section
         className="auth-card auth-card--expired"
         aria-labelledby="session-expired-heading"
+        lang="tr"
       >
-        <h1 id="session-expired-heading" className="auth-title">
+        <h1 id="session-expired-heading" className="auth-title" ref={heading}
+          tabIndex={-1} aria-describedby="session-expired-notice">
           Oturum Süresi Doldu
         </h1>
-        <p className="auth-subtitle" role="status">
+        <p id="session-expired-notice" className="auth-subtitle">
           {sessionNotice ??
             'Güvenliğiniz için oturumunuz sonlandırıldı. İşlemlerinize devam etmek için tekrar giriş yapın.'}
         </p>
@@ -53,8 +61,11 @@ export const SessionPanel: React.FC<SessionPanelProps> = ({
   }
 
   return (
-    <section className="session-bar" aria-label="Aktif oturum bilgisi">
+    <section className="session-bar" aria-labelledby="session-heading" lang="tr">
       <div className="session-bar__meta">
+        <h1 id="session-heading" className="auth-title" ref={heading} tabIndex={-1}>
+          Oturum bilgisi
+        </h1>
         <span className="session-bar__user">{user.displayName}</span>
         <span className="session-bar__role">{ROLE_LABELS[user.role]}</span>
       </div>

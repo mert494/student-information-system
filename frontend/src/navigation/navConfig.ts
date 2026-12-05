@@ -1,4 +1,4 @@
-﻿import type { UserRole } from '../auth/authTypes';
+import type { UserRole } from '../auth/authTypes';
 
 export interface NavItem {
   id: string;
@@ -24,6 +24,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     id: 'grading',
     label: 'Not Girişi',
     path: '/grading',
+    // Provisional UI visibility only; the final permission matrix belongs to #52.
     allowedRoles: ['instructor', 'staff', 'admin'],
   },
   {
@@ -50,6 +51,7 @@ export function getNavItemsForRole(
   return items.filter((item) => item.allowedRoles.includes(role));
 }
 
+/** UI navigation hint only. Every protected backend request still needs authorization. */
 export function canAccessRoute(
   role: UserRole | null,
   path: string,
@@ -60,7 +62,7 @@ export function canAccessRoute(
   }
   const matched = items.find((item) => item.path === path);
   if (!matched) {
-    return true;
+    return false;
   }
   return matched.allowedRoles.includes(role);
 }
