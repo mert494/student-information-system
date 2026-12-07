@@ -26,7 +26,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
   useEffect(() => {
     mounted.current = true;
     heading.current?.focus();
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   const isSubmitting = status === 'submitting' || pending;
@@ -55,8 +57,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
     }
   };
 
-  const activeError = validationError
-    ?? (submissionFailed || errorMessage ? GENERIC_LOGIN_ERROR : null);
+  const activeError =
+    validationError ?? (submissionFailed || errorMessage ? GENERIC_LOGIN_ERROR : null);
 
   return (
     <section className="auth-card" aria-labelledby="login-heading" lang="tr">
@@ -86,9 +88,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
             className="auth-input"
             value={identifier}
             readOnly={isSubmitting}
+            aria-disabled={isSubmitting}
             aria-invalid={Boolean(activeError)}
             aria-describedby={activeError ? 'login-error' : undefined}
-            onChange={(e) => setIdentifier(e.target.value)}
+            onChange={(e) => {
+              if (!isSubmitting) {
+                setIdentifier(e.target.value);
+              }
+            }}
             placeholder="ornek@universite.edu.tr"
           />
         </div>
@@ -105,9 +112,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
             className="auth-input"
             value={password}
             readOnly={isSubmitting}
+            aria-disabled={isSubmitting}
             aria-invalid={Boolean(activeError)}
             aria-describedby={activeError ? 'login-error' : undefined}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              if (!isSubmitting) {
+                setPassword(e.target.value);
+              }
+            }}
             placeholder="••••••••"
           />
         </div>

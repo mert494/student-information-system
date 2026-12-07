@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import type { AuthStatus, AuthUser } from './authTypes';
 
 export interface SessionPanelProps {
@@ -23,10 +23,13 @@ export const SessionPanel: React.FC<SessionPanelProps> = ({
   onLogout,
   onReLogin,
 }) => {
-  const heading = useRef<HTMLHeadingElement>(null);
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
-    heading.current?.focus();
+    if (status === 'session-expired' || status === 'authenticated') {
+      heading.current?.focus();
+    }
   }, [status]);
 
   if (status === 'session-expired') {
@@ -36,8 +39,13 @@ export const SessionPanel: React.FC<SessionPanelProps> = ({
         aria-labelledby="session-expired-heading"
         lang="tr"
       >
-        <h1 id="session-expired-heading" className="auth-title" ref={heading}
-          tabIndex={-1} aria-describedby="session-expired-notice">
+        <h1
+          id="session-expired-heading"
+          className="auth-title"
+          ref={heading}
+          tabIndex={-1}
+          aria-describedby="session-expired-notice"
+        >
           Oturum Süresi Doldu
         </h1>
         <p id="session-expired-notice" className="auth-subtitle">
@@ -60,6 +68,18 @@ export const SessionPanel: React.FC<SessionPanelProps> = ({
     return null;
   }
 
+  const handleLogoutClick = async () => {
+    if (isLoggingOut) {
+      return;
+    }
+    setIsLoggingOut(true);
+    try {
+      await onLogout();
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
   return (
     <section className="session-bar" aria-labelledby="session-heading" lang="tr">
       <div className="session-bar__meta">
@@ -73,9 +93,10 @@ export const SessionPanel: React.FC<SessionPanelProps> = ({
       <button
         type="button"
         className="auth-button auth-button--secondary"
-        onClick={onLogout}
+        aria-disabled={isLoggingOut}
+        onClick={handleLogoutClick}
       >
-        Çıkış Yap
+        {isLoggingOut ? 'Çıkış yapılıyor...' : 'Çıkış Yap'}
       </button>
     </section>
   );

@@ -8,6 +8,8 @@ import {
 import { LoginView } from './LoginView';
 import { SessionPanel } from './SessionPanel';
 
+const DEMO_LOGIN_DELAY_MS = 600;
+
 export const AuthDemo: React.FC = () => {
   const [authState, setAuthState] = useState<AuthState>(INITIAL_AUTH_STATE);
   const attempt = useRef(0);
@@ -36,6 +38,7 @@ export const AuthDemo: React.FC = () => {
   const handleLogin = async ({ identifier }: LoginCredentials) => {
     const currentAttempt = ++attempt.current;
     cancelPendingLogin();
+
     setAuthState({
       status: 'submitting',
       user: null,
@@ -47,7 +50,7 @@ export const AuthDemo: React.FC = () => {
       const timer = window.setTimeout(() => {
         pendingLogin.current = null;
         resolve();
-      }, 600);
+      }, DEMO_LOGIN_DELAY_MS);
       pendingLogin.current = { timer, resolve };
     });
     if (currentAttempt !== attempt.current) return;

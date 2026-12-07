@@ -48,6 +48,7 @@ describe('Role-based UI navigation (#63; final permission matrix remains with #5
     expect(canAccessRoute('staff', '/records')).toBe(true);
     expect(canAccessRoute('staff', '/admin/users')).toBe(false);
     expect(canAccessRoute('admin', '/admin/users')).toBe(true);
+    expect(canAccessRoute('admin', '/unknown-route')).toBe(false);
   });
 
   it.each(['student', 'instructor', 'staff', 'admin'] as const)(
