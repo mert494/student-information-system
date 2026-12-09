@@ -1,2 +1,2 @@
-﻿export * from './navConfig';
+export * from './navConfig';
 export * from './RoleNavBar';
