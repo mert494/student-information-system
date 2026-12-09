@@ -12,7 +12,7 @@ BM321 Software Engineering - Student Information System
 
 **Draft technical scaffold; architecture and product approval pending. Related Issues: [#53 — S3-02 scaffold/test harness](https://github.com/mert494/student-information-system/issues/53) and [#54 — S3-03 CI/coverage](https://github.com/mert494/student-information-system/issues/54).**
 
-This candidate contains a Java 21/Spring Boot process-health endpoint, a React/TypeScript connection screen, unit tests and a GitHub Actions workflow in Draft PR #69. It is **not a working SIS MVP**. Authentication, Students, Courses, registrations, grades and product database mappings are not implemented. The separate [#55 technical PostgreSQL/JPA/Flyway preparation](docs/sprint3/PostgreSQL_Implementation_Report.md) is local and unpublished; its database runtime validation is blocked by Docker availability. Sprint 2 source and its OpenAPI contract are unchanged.
+This candidate contains a Java 21/Spring Boot process-health endpoint, a React/TypeScript connection screen, unit tests and a GitHub Actions workflow in Draft PR #69. It is **not a working SIS MVP**. Authentication, Students, Courses, registrations, grades and product database mappings are not implemented. The separate [#55 technical PostgreSQL/JPA/Flyway preparation](docs/sprint3/PostgreSQL_Implementation_Report.md) is published as a Draft PR for review; its local Docker/JDK 21 database runtime validation passed and hosted CI is pending. Sprint 2 source and its OpenAPI contract are unchanged.
 
 The explicitly authorized scope is an isolated scaffold while Arda and Nurefşan review the stack and product scope. Nothing here records their approval. See [decision/integration notes](docs/sprint3/Candidate_Foundation.md), [measured test report](docs/sprint3/Test_Report.md), [file inventory](docs/sprint3/File_Inventory.md) and [historical PR preparation](docs/sprint3/Proposed_Initial_PR.md).
 
@@ -28,7 +28,7 @@ The explicitly authorized scope is an isolated scaffold while Arda and Nurefşan
 | React / TypeScript | 19.3.1 / 7.0.2 |
 | Vite / Vitest | 8.3.8 / 5.1.2; V8 provider 5.1.2 |
 | DOM test environment | happy-dom 21.0.4, compatible with the available Node version |
-| PostgreSQL (#55 D1) | 18.7, approved digest pinned; current runtime validation blocked |
+| PostgreSQL (#55 D1) | 18.7, approved digest pinned; local Docker runtime validation PASS |
 
 Versions were checked against official release metadata and registry engine/peer requirements. The POM uses Spring Boot managed test dependencies through `spring-boot-starter-test`, with no project-level JUnit version override. Resolved versions and historical changes are recorded in the [technical report](docs/sprint3/Test_Report.md#backend-test-dependency-configuration). Maven distribution SHA-256 is pinned and the bootstrap archive was checked against its published SHA-512.
 
@@ -99,7 +99,7 @@ $env:SPRING_DATASOURCE_USERNAME = 'sis_local'
 & "$env:JAVA_HOME\bin\java.exe" -jar .\backend\target\sis-foundation-0.0.1-SNAPSHOT.jar
 ~~~
 
-The database must already be running with matching local credentials. The [runbook for Barış](docs/sprint3/PostgreSQL_Validation_Runbook.md) provides complete isolated Docker/JDK 21 commands, two disposable volumes and expected checks. **Current migration lifecycle, JPA runtime, persistence/restart and fail-fast results are BLOCKED — Docker unavailable**, not PASS. See the [implementation report](docs/sprint3/PostgreSQL_Implementation_Report.md) for executed non-Docker tests and remaining evidence. No push or Draft PR is published for this preparation.
+The database must already be running with matching local credentials. The [runbook for Barış](docs/sprint3/PostgreSQL_Validation_Runbook.md) provides complete isolated Docker/JDK 21 commands, two disposable volumes and expected checks. Barış executed it on 9 December 2026 (Europe/Istanbul) with Temurin JDK 21.0.13.1 and PostgreSQL 18.7: **migration lifecycle, JPA runtime, Hibernate validation, persistence/restart and fail-fast all PASS locally**. Hosted CI for the Draft PR is **PENDING**, not PASS, because the workflow does not trigger for its base branch. See the [implementation report](docs/sprint3/PostgreSQL_Implementation_Report.md#local-postgresql-integration-and-lifecycle) for per-scenario results and evidence.
 
 Flyway owns schema creation; Hibernate uses `ddl-auto=validate`. V1 creates only a technical marker in `sis_technical`, without product tables. Never edit an applied/published migration; add a new version. No database health details are exposed over HTTP, and `/health` remains process-only.
 

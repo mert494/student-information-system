@@ -1,12 +1,12 @@
 # Issue #55 — PostgreSQL/JPA/Flyway validation runbook
 
-Status: **PREPARED, NOT EXECUTED** on 8 December 2026. All database scenarios below are **BLOCKED — Docker unavailable** in Mert's current environment. Commands are for Barış's existing Linux/WSL Docker environment. Do not install Docker/WSL, use an unknown remote engine, publish, or mark these checks PASS on the basis of this document.
+Status: prepared on 8 December 2026 by Mert (Docker unavailable in his environment); **EXECUTED by Barış — PASS** (run start 2026-12-08T21:21:23Z, Temurin JDK 21.0.13.1, PostgreSQL 18.7 at the approved digest, WSL2 Docker). Actual per-scenario results, evidence files and the line-ending note are recorded in the [implementation report](PostgreSQL_Implementation_Report.md#local-postgresql-integration-and-lifecycle). Commands are for an existing trusted Linux/WSL Docker environment. Do not install Docker/WSL or use an unknown remote engine; a new source revision needs its own run before its checks are marked PASS.
 
 Related: [#55 implementation](https://github.com/mert494/student-information-system/issues/55), [Arda's D1–D4 approval](https://github.com/mert494/student-information-system/issues/52#issuecomment-7464038276), [local preparation report](PostgreSQL_Implementation_Report.md). D5 remains undecided. The external database Maven profile is a local verification mechanism, not a Testcontainers/service-container CI decision.
 
 ## Preconditions and isolated inputs
 
-Use the prepared `feature/55-datasource-migration-baseline` worktree, including its uncommitted changes. Branch HEAD alone still identifies the foundation; it does not contain these prepared changes. No commit, push or Draft PR is authorized until independent PostgreSQL validation evidence is reviewed. JDK 21, Maven Wrapper network access, Python 3, Bash, curl, Docker Engine and Compose v2 must already be available. Do not reuse a shared database or volume. These commands create two uniquely named disposable projects and use dummy credentials only.
+The recorded run used a detached worktree at the foundation base `27befc73` with the 15 transferred files applied; that content is now committed on `feature/55-datasource-migration-baseline` (tree `09aca5f3dc5b863473a1de9ba39883bd4d440ac2`). To repeat the run, use a checkout of that branch revision. JDK 21, Maven Wrapper network access, Python 3, Bash, curl, Docker Engine and Compose v2 must already be available. Do not reuse a shared database or volume. These commands create two uniquely named disposable projects and use dummy credentials only.
 
 First follow the transfer ZIP root `ISSUE55_HANDOFF.md` to verify/extract outside any checkout and apply only to a new detached worktree at the exact authorized base. Never unzip over an existing checkout. The package root `ISSUE55_VALIDATE.sh` runs the five Bash blocks below in order; run it from that new worktree root. For manual execution, set `ISSUE55_TRANSFER_DIR` to the verified extraction directory and run all sections sequentially in the **same Bash shell at that worktree root**. Select an existing trusted local Unix-socket Docker context through `ISSUE55_TRUSTED_DOCKER_CONTEXT`; other endpoints are refused. Keep stdout/stderr evidence; `set -e` makes failed assertions stop the sequence. Do not use `set -x`, dump the environment, or run `docker compose config` without `--quiet`.
 
@@ -220,4 +220,4 @@ printf 'Retained test volumes: %s_candidate_postgres %s_candidate_postgres\n' "$
 printf 'Execution finished; independently review outcomes and artifacts in %s before recording PASS.\n' "$EVIDENCE"
 ```
 
-If any step fails, retain evidence, stop the app, and inspect only these project containers/volumes. Do not delete another project's database to recover. Review findings and rerun from new unique projects after fixes. Commit and publication remain withheld pending Barış's independent Docker verification and review of evidence.
+If any step fails, retain evidence, stop the app, and inspect only these project containers/volumes. Do not delete another project's database to recover. Review findings and rerun from new unique projects after fixes.
