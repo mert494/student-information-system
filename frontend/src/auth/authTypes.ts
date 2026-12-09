@@ -1,4 +1,4 @@
-﻿export type AuthStatus =
+export type AuthStatus =
   | 'idle'
   | 'submitting'
   | 'authenticated'
