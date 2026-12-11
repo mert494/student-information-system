@@ -38,7 +38,7 @@ class FoundationProfileTest {
                 var diagnostics = client.send(HttpRequest.newBuilder(
                         URI.create("http://127.0.0.1:" + port + "/actuator/health")).GET().build(),
                         HttpResponse.BodyHandlers.ofString());
-                assertEquals(404, diagnostics.statusCode());
+                assertEquals(401, diagnostics.statusCode());
                 assertFalse(diagnostics.body().contains("jdbc:"));
                 assertFalse(diagnostics.body().contains("password"));
                 assertFalse(diagnostics.body().contains("stackTrace"));
