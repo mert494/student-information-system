@@ -1,0 +1,15 @@
+# V6 Account roles and Instructor binding
+
+References: Issue #52 AD-AUTH-04/05/06 and PO approval of AD-AUTH-03.
+
+Fresh V1→V6 installation succeeds with no Account records. V6 assigns no role, inserts no administrator and removes any pre-staged role default.
+
+For existing V5 Accounts, an authorized operator must review an explicit mapping for EVERY Account. If there is no role column yet, the operator may pre-stage a nullable `role VARCHAR(16)` column, with no default, then assign reviewed ADMIN/INSTRUCTOR/STUDENT values to individually identified Accounts. This is an administrative migration prerequisite, not a public bootstrap operation. Do not blanket-update Accounts, infer roles from usernames/Student IDs, disable checks or replace the migration with automatic ADMIN grants. Existing valid role values are preserved. Missing/invalid values cause V6 to fail with a clear requirement; PostgreSQL transactional DDL rolls the failed migration back and existing data is preserved. No migrations V1–V5 are edited.
+
+Account provisioning now takes one explicit role and a verified administrative context. The production gate reloads and locks the live Account/Session inside the SAME provisioning transaction. Instructor provisioning requires an existing unbound Instructor; Account insert and relationship update commit together or roll back together. No public registration, default credentials, role-update endpoint or bootstrap account exists.
+
+Authorization reloads current status/role/Student/Instructor bindings from the database, not JWT role claims. Instructor binding and Offering assignment checks take shared locks. For future business writes the guard must be called INSIDE the protected write transaction so locks cover the write; a standalone check grants no later capability. Student/Enrollment owner checks derive or validate the current Account's Student binding; Admin ownership selection does not bypass Enrollment domain rules. Cancellation rules are not implemented. Business HTTP routes remain denied pending actual PostgreSQL authorization verification.
+
+AD-AUTH-06 login returns accessToken, tokenType=Bearer, expiresIn=900 and account={id,role}. JWT sid, 15-minute expiry, generic invalid-credentials response and logout revocation remain unchanged. No refresh token or password/hash/private account fields are returned.
+
+The existing authentication-persistence-it profile now runs 14 checks: AuthenticationPersistenceCheck (8), RolesPersistenceCheck (5), RoleMigrationPersistenceCheck (1). Its CI runner provisions separate fresh sis_auth_*, sis_roles_* and sis_role_migration_* databases. Whole PostgreSQL inventory is 99. The upgrade test deliberately starts at V5, proves fail-closed behavior on unassigned roles, then supplies explicit synthetic test-only reviewed mappings and verifies V6 preserves them. All database/runtime assertions remain NOT RUN until executed on PostgreSQL 18.7. The immutable earlier PostgreSQL-85 handoff is unchanged and does not validate V6.

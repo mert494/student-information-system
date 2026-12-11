@@ -47,6 +47,9 @@
       <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
+    <dependency><groupId>org.springframework.security</groupId><artifactId>spring-security-oauth2-jose</artifactId></dependency>
+    <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><version>1.87</version></dependency>
   </dependencies>
   <build>
     <plugins>
@@ -195,6 +198,7 @@
               <!-- Keep external DB execution out of the unit JaCoCo data. -->
               <argLine>-ea</argLine>
               <failIfNoTests>true</failIfNoTests>
+              <includes><include>**/PostgresPersistenceIT.java</include></includes>
             </configuration>
             <executions>
               <execution>
@@ -205,5 +209,121 @@
         </plugins>
       </build>
     </profile>
+    <!-- Approved Student persistence integration checks only; not the D5 CI decision. -->
+    <profile>
+      <id>student-persistence-it</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <argLine>-ea</argLine>
+              <failIfNoTests>true</failIfNoTests>
+              <includes><include>**/StudentPersistenceCheck.java</include></includes>
+            </configuration>
+            <executions>
+              <execution>
+                <goals><goal>integration-test</goal><goal>verify</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- Opt-in real PostgreSQL Course/Department verification; no default database access. -->
+    <profile>
+      <id>course-persistence-it</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <argLine>-ea</argLine>
+              <failIfNoTests>true</failIfNoTests>
+              <includes><include>**/CourseDepartmentPersistenceCheck.java</include></includes>
+            </configuration>
+            <executions>
+              <execution>
+                <goals><goal>integration-test</goal><goal>verify</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- #57/#58 application services: two fresh dedicated PostgreSQL databases, explicit opt-in only. -->
+    <profile>
+      <id>application-persistence-it</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <argLine>-ea</argLine>
+              <failIfNoTests>true</failIfNoTests>
+              <includes>
+                <include>**/StudentApplicationPersistenceCheck.java</include>
+                <include>**/CourseApplicationPersistenceCheck.java</include>
+              </includes>
+            </configuration>
+            <executions>
+              <execution>
+                <goals><goal>integration-test</goal><goal>verify</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- AD-ENROLL-01: real PostgreSQL 18.7 only; requires its own fresh disposable database. -->
+    <profile>
+      <id>enrollment-persistence-it</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <configuration>
+              <argLine>-ea</argLine>
+              <failIfNoTests>true</failIfNoTests>
+              <includes><include>**/EnrollmentPersistenceCheck.java</include></includes>
+            </configuration>
+            <executions>
+              <execution>
+                <goals><goal>integration-test</goal><goal>verify</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
+      <id>authentication-persistence-it</id>
+      <build><plugins><plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
+        <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests>
+          <includes><include>**/AuthenticationPersistenceCheck.java</include><include>**/RolesPersistenceCheck.java</include><include>**/RoleMigrationPersistenceCheck.java</include></includes></configuration>
+        <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+      </plugin></plugins></build>
+    </profile>
+    <profile>
+      <id>http-persistence-it</id>
+      <build><plugins><plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
+        <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests>
+          <includes><include>**/StudentCourseHttpPersistenceCheck.java</include><include>**/CourseOfferingHttpPersistenceCheck.java</include><include>**/EnrollmentHttpPersistenceCheck.java</include></includes></configuration>
+        <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+      </plugin></plugins></build>
+    </profile>
+    <!-- AD-RUNTIME-03: two independent fresh databases, no production seeds. -->
+    <profile><id>runtime-persistence-it</id><build><plugins><plugin>
+      <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
+      <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests><includes>
+        <include>**/BootstrapPersistenceCheck.java</include><include>**/RuntimePersistenceCheck.java</include>
+      </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+    </plugin></plugins></build></profile>
   </profiles>
 </project>

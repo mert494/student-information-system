@@ -1,0 +1,17 @@
+.mvp { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+.mvp section { margin-block: 1.5rem; }
+.mvp form { border: 1px solid #64748b; padding: 1rem; margin-block: 1rem; border-radius: .4rem; }
+.mvp fieldset { border: 0; padding: 0; min-width: 0; }
+.mvp-field { display: grid; gap: .25rem; margin-block: .8rem; }
+.mvp input, .mvp select { font: inherit; max-width: 100%; padding: .5rem; border: 1px solid #64748b; border-radius: .2rem; }
+.mvp input[readonly] { background: #e2e8f0; }
+.mvp button { margin: .25rem; min-height: 2.5rem; }
+.mvp :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+.mvp [role=alert] { color: #991b1b; padding: .5rem; border-left: .25rem solid #991b1b; }
+.mvp dl > div { display: flex; gap: 1rem; flex-wrap: wrap; }
+.mvp dd { margin: 0; overflow-wrap: anywhere; }
+.mvp dt { font-weight: bold; }
+.mvp-skip { position: absolute; left: -10000px; }
+.mvp-skip:focus { position: static; }
+.role-nav__list { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; }
+.role-nav__link--active { border-bottom: .2rem solid #1d4ed8; }

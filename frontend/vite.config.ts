@@ -16,7 +16,11 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
-        '/api': {
+        '/api/v1': {
+          target: env.VITE_BACKEND_URL || 'http://127.0.0.1:8080',
+          changeOrigin: false,
+        },
+        '/api/health': {
           target: env.VITE_BACKEND_URL || 'http://127.0.0.1:8080',
           changeOrigin: false,
           rewrite: (path) => path.replace(/^\/api/, ''),

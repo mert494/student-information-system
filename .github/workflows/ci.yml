@@ -49,6 +49,9 @@ jobs:
           path: |
             backend/target/site/jacoco/
             backend/target/surefire-reports/
+            backend/target/http-contract-reports/
+            backend/target/http-contract-guard-reports/
+            backend/target/site/jacoco-http-contract/
             backend/unit-build.log
           retention-days: 30
           if-no-files-found: warn
