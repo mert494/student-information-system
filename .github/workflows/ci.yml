@@ -1,8 +1,9 @@
 name: SIS foundation CI
 
 on:
+  # Include stacked PR bases and rerun after a PR base/metadata edit.
   pull_request:
-    branches: [develop, main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
   push:
     branches: [develop, main]
 
@@ -94,15 +95,85 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  inventory:
+    name: PostgreSQL inventory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      matrix: ${{ steps.inventory.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reject missing, partial or undeclared PostgreSQL profiles
+        id: inventory
+        shell: bash
+        run: |
+          matrix="$(python3 -B scripts/run_postgres_ci.py --print-matrix)"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  # AD-CI-01, Issue #52: real service container, independently isolated suite jobs.
+  postgres:
+    name: PostgreSQL integration (${{ matrix.profile }})
+    needs: [inventory]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.inventory.outputs.matrix) }}
+    services:
+      postgres:
+        image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_USER: ${{ secrets.SIS_CI_POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.SIS_CI_POSTGRES_PASSWORD }}
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -p 5432"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: postgres
+      PGUSER: ${{ secrets.SIS_CI_POSTGRES_USER }}
+      PGPASSWORD: ${{ secrets.SIS_CI_POSTGRES_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Install PostgreSQL SQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Authenticated TCP readiness, fresh databases and exact Failsafe evidence
+        env:
+          SUITE_PROFILE: ${{ matrix.profile }}
+        run: python3 -B scripts/run_postgres_ci.py --profile "$SUITE_PROFILE" --confirm-disposable CREATE_NEW_ONLY
+      - name: Retain sanitized integration diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: postgres-${{ matrix.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-postgres-artifacts/
+          retention-days: 30
+          if-no-files-found: warn
+
   result:
     name: CI result
     if: always()
-    needs: [backend, frontend]
+    needs: [backend, frontend, inventory, postgres]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     env:
       BACKEND_RESULT: ${{ needs.backend.result }}
       FRONTEND_RESULT: ${{ needs.frontend.result }}
+      INVENTORY_RESULT: ${{ needs.inventory.result }}
+      POSTGRES_RESULT: ${{ needs.postgres.result }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,11 +182,5 @@ jobs:
         run: python3 -B -m unittest discover -s scripts/tests -v
       - name: Existing Sprint 2 checker tests (outside application coverage)
         run: python3 -B -m unittest discover -s tests -p test_sprint2_submission.py -v
-      - name: Require both components to pass
-        shell: bash
-        run: |
-          echo "Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT"
-          if [[ "$BACKEND_RESULT" != success || "$FRONTEND_RESULT" != success ]]; then
-            echo "::error::Build, tests or coverage failed or were skipped. Inspect the named job and its artifacts."
-            exit 1
-          fi
+      - name: Require every unit, inventory and PostgreSQL job to succeed
+        run: python3 -B scripts/run_postgres_ci.py --require-results

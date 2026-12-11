@@ -1,0 +1,251 @@
+"""AD-CI-01 report/inventory/orchestration fixtures; NOT PostgreSQL or hosted CI evidence."""
+import copy
+import importlib.util
+import json
+import os
+from pathlib import Path
+import tempfile
+import time
+import types
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('postgres_ci', SCRIPTS / 'run_postgres_ci.py')
+ci = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ci)
+CONTRACT = json.loads(ci.CONTRACT.read_text())
+FOUNDATION = 'com.example.sis.persistence.PostgresPersistenceIT'
+
+
+def report(folder, name=FOUNDATION, count=2, filename=None):
+    folder.mkdir(parents=True, exist_ok=True)
+    suite = ET.Element('testsuite', name=name, tests=str(count), failures='0', errors='0', skipped='0')
+    for number in range(count):
+        ET.SubElement(suite, 'testcase', classname=name, name='case[' + str(number) + ']')
+    path = folder / (filename or ('TEST-' + name + '.xml'))
+    ET.ElementTree(suite).write(path, encoding='utf-8')
+    return path
+
+
+def fixture(root, snapshot):
+    selected = CONTRACT['snapshots'][snapshot]
+    pom = ET.Element('project', xmlns=ci.NS['m'])
+    profiles = ET.SubElement(pom, 'profiles')
+    for name in selected['profiles']:
+        definition = CONTRACT['profiles'][name]
+        profile = ET.SubElement(profiles, 'profile')
+        ET.SubElement(profile, 'id').text = name
+        plugin = ET.SubElement(ET.SubElement(ET.SubElement(profile, 'build'), 'plugins'), 'plugin')
+        ET.SubElement(plugin, 'artifactId').text = 'maven-failsafe-plugin'
+        config = ET.SubElement(plugin, 'configuration')
+        ET.SubElement(config, 'failIfNoTests').text = 'true'
+        if definition['includes']:
+            includes = ET.SubElement(config, 'includes')
+            for pattern in definition['includes']:
+                ET.SubElement(includes, 'include').text = pattern
+        goals = ET.SubElement(ET.SubElement(ET.SubElement(plugin, 'executions'), 'execution'), 'goals')
+        ET.SubElement(goals, 'goal').text = 'integration-test'
+        ET.SubElement(goals, 'goal').text = 'verify'
+        for name in definition['classes']:
+            source = root / 'backend/src/test/java' / (name.replace('.', '/') + '.java')
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text('// Synthetic inventory fixture; never compiled or counted as DB evidence.\n')
+    for name in selected['migrations']:
+        source = root / 'backend/src/main/resources/db/migration' / name
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text('-- synthetic inventory fixture only\n')
+    (root / 'backend/pom.xml').write_bytes(ET.tostring(pom))
+
+
+class InventoryTests(unittest.TestCase):
+    def test_exact_foundation_selects_only_approved_two_checks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); fixture(root, 'foundation-v1')
+            value = ci.inventory(root)
+            self.assertEqual(['postgres-it'], value['profiles'])
+            self.assertEqual(2, value['expected'])
+
+    def test_exact_combined_selects_all_seven_profiles_and_118_checks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); fixture(root, 'combined-v1-v6')
+            value = ci.inventory(root)
+            self.assertEqual(7, len(value['profiles'])); self.assertEqual(118, value['expected'])
+            self.assertEqual(12, sum(len(item['databases']) for item in value['definitions'].values()))
+
+    def test_partial_profiles_or_migrations_fail_without_fallback(self):
+        for mutation in ('profile', 'migration', 'class', 'repeatable-migration'):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); fixture(root, 'combined-v1-v6')
+                if mutation == 'profile':
+                    p = root / 'backend/pom.xml'; tree = ci.read_xml(p)
+                    profiles = tree.find('m:profiles', ci.NS); profiles.remove(profiles[-1]); p.write_bytes(ET.tostring(tree))
+                elif mutation == 'migration':
+                    next((root / 'backend/src/main/resources/db/migration').glob('V6__*')).unlink()
+                elif mutation == 'class':
+                    next((root / 'backend/src/test/java').rglob('EnrollmentHttpPersistenceCheck.java')).unlink()
+                else:
+                    (root / 'backend/src/main/resources/db/migration/R__unapproved.sql').write_text('-- unexpected migration')
+                with self.assertRaises(ValueError): ci.inventory(root)
+
+    def test_fail_closed_for_omitted_verify_or_unsafe_failsafe_flags(self):
+        for mutation in ('verify', 'no-tests', 'skip', 'skipTests', 'skipITs', 'testFailureIgnore', 'includes'):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); fixture(root, 'foundation-v1')
+                path = root / 'backend/pom.xml'; tree = ci.read_xml(path)
+                plugin = tree.find('.//m:plugin', ci.NS); config = plugin.find('m:configuration', ci.NS)
+                if mutation == 'verify':
+                    goals = plugin.find('.//m:goals', ci.NS); goals.remove(goals[-1])
+                elif mutation == 'no-tests': config.find('m:failIfNoTests', ci.NS).text = 'false'
+                elif mutation == 'includes':
+                    ET.SubElement(ET.SubElement(config, '{' + ci.NS['m'] + '}includes'), '{' + ci.NS['m'] + '}include').text = '**/Unapproved.java'
+                else: ET.SubElement(config, '{' + ci.NS['m'] + '}' + mutation).text = 'true'
+                path.write_bytes(ET.tostring(tree))
+                with self.assertRaises(ValueError): ci.inventory(root)
+
+    def test_duplicate_or_unknown_failsafe_profile_fails(self):
+        for rename in (False, True):
+            with self.subTest(rename=rename), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); fixture(root, 'foundation-v1')
+                path = root / 'backend/pom.xml'; tree = ci.read_xml(path); profiles = tree.find('m:profiles', ci.NS)
+                duplicate = copy.deepcopy(profiles[0])
+                if rename: duplicate.find('m:id', ci.NS).text = 'unknown-it'
+                profiles.append(duplicate); path.write_bytes(ET.tostring(tree))
+                with self.assertRaises(ValueError): ci.inventory(root)
+
+    def test_combined_source_cannot_masquerade_as_foundation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); fixture(root, 'foundation-v1')
+            path = root / 'backend/src/test/java/com/example/sis/auth/AuthenticationPersistenceCheck.java'
+            path.parent.mkdir(parents=True); path.write_text('// omitted profile must fail')
+            with self.assertRaises(ValueError): ci.inventory(root)
+
+    def test_inconsistent_contract_counts_or_database_mapping_fails(self):
+        for mutation in ('count', 'mapping', 'zero'):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); fixture(root, 'foundation-v1'); contract = copy.deepcopy(CONTRACT)
+                definition = contract['profiles']['postgres-it']
+                if mutation == 'count': definition['expected'] = 99
+                elif mutation == 'mapping': definition['url_variables'] = []
+                else: definition['classes'][FOUNDATION] = 0
+                path = root / 'contract.json'; path.write_text(json.dumps(contract))
+                with self.assertRaises(ValueError): ci.inventory(root, path)
+
+
+class ReportTests(unittest.TestCase):
+    def test_positive_fixtures_for_every_complete_profile(self):
+        for profile, definition in CONTRACT['profiles'].items():
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
+                folder = Path(temporary)
+                for name, count in definition['classes'].items(): report(folder, name, count)
+                result = ci.verify_reports(folder, definition['classes'])
+                self.assertEqual(definition['expected'], result['tests'])
+
+    def test_missing_empty_and_malformed_reports_fail(self):
+        for content in (None, '', '<testsuite'):
+            with self.subTest(content=content), tempfile.TemporaryDirectory() as temporary:
+                folder = Path(temporary)
+                if content is not None: (folder / 'TEST-bad.xml').write_text(content)
+                with self.assertRaises((ValueError, ET.ParseError)): ci.verify_reports(folder, {FOUNDATION: 2})
+
+    def test_declared_failure_error_skip_zero_and_wrong_counts_fail(self):
+        for key, value in [('failures', '1'), ('errors', '1'), ('skipped', '1'), ('tests', '0'), ('tests', '1'), ('tests', '3'), ('tests', '-1'), ('tests', 'invalid')]:
+            with self.subTest(key=key, value=value), tempfile.TemporaryDirectory() as temporary:
+                folder = Path(temporary); path = report(folder); tree = ci.read_xml(path); tree.set(key, value); path.write_bytes(ET.tostring(tree))
+                with self.assertRaises(ValueError): ci.verify_reports(folder, {FOUNDATION: 2})
+
+    def test_hidden_failed_errored_or_skipped_testcases_fail(self):
+        for tag in ('failure', 'error', 'skipped', 'flakyFailure', 'flakyError'):
+            with self.subTest(tag=tag), tempfile.TemporaryDirectory() as temporary:
+                folder = Path(temporary); path = report(folder); tree = ci.read_xml(path); ET.SubElement(tree[0], tag); path.write_bytes(ET.tostring(tree))
+                with self.assertRaises(ValueError): ci.verify_reports(folder, {FOUNDATION: 2})
+
+    def test_foreign_duplicate_and_missing_suite_or_testcase_identity_fail(self):
+        for mutation in ('foreign-suite', 'duplicate-suite', 'missing-suite', 'foreign-case', 'duplicate-case', 'missing-name', 'missing-case'):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
+                folder = Path(temporary); path = report(folder); tree = ci.read_xml(path); expected = {FOUNDATION: 2}
+                if mutation == 'foreign-suite': tree.set('name', 'unknown.Test')
+                elif mutation == 'duplicate-suite': report(folder, filename='TEST-duplicate.xml')
+                elif mutation == 'missing-suite': expected['missing.Test'] = 1
+                elif mutation == 'foreign-case': tree[0].set('classname', 'other.Test')
+                elif mutation == 'duplicate-case': tree[1].set('name', tree[0].get('name'))
+                elif mutation == 'missing-name': tree[0].attrib.pop('name')
+                else: tree.remove(tree[-1])
+                path.write_bytes(ET.tostring(tree))
+                with self.assertRaises(ValueError): ci.verify_reports(folder, expected)
+
+    def test_stale_and_entity_reports_fail(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary); path = report(folder)
+            with self.assertRaisesRegex(ValueError, 'Stale'): ci.verify_reports(folder, {FOUNDATION: 2}, path.stat().st_mtime + 1)
+            path.write_text('<!DOCTYPE testsuite [<!ENTITY x "unsafe">]><testsuite/>')
+            with self.assertRaisesRegex(ValueError, 'DTD'): ci.verify_reports(folder, {FOUNDATION: 2})
+
+
+class OrchestrationTests(unittest.TestCase):
+    def test_bounded_authenticated_sql_readiness_and_version_failure(self):
+        clock = [0.0]; calls = []
+        def sql(query, timeout):
+            calls.append((query, timeout))
+            if len(calls) == 1: raise ci.subprocess.TimeoutExpired('psql', timeout)
+            return '18.7|f|UTF8\n'
+        ci.wait_ready(sql, timeout=3, monotonic=lambda: clock[0], sleep=lambda n: clock.__setitem__(0, clock[0] + n))
+        self.assertEqual(2, len(calls)); self.assertTrue(all(n <= 3 for query, n in calls))
+        for response in ('18.6|f|UTF8', '18.7|t|UTF8', '18.7|f|LATIN1'):
+            clock[0] = 0
+            with self.subTest(response=response), self.assertRaisesRegex(RuntimeError, 'timed out'):
+                ci.wait_ready(lambda *a, **k: response, timeout=2, monotonic=lambda: clock[0], sleep=lambda n: clock.__setitem__(0, clock[0] + n))
+            self.assertLessEqual(clock[0], 2)
+
+    def test_aggregate_requires_all_four_success_and_rejects_missing_cancelled_skipped_failure(self):
+        complete = dict.fromkeys(('backend', 'frontend', 'inventory', 'postgres'), 'success')
+        ci.require_results(complete)
+        for key in complete:
+            for state in ('failure', 'cancelled', 'skipped', None):
+                values = complete.copy(); values[key] = state
+                with self.subTest(job=key, state=state), self.assertRaises(ValueError): ci.require_results(values)
+        with self.assertRaises(ValueError): ci.require_results({'backend': 'success', 'frontend': 'success'})
+
+    def run_case(self, mode):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir(); commands = []
+            env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='synthetic_ci_user', PGPASSWORD='dummy-private-password')
+            def execute(command, **kwargs):
+                commands.append(command); output = ''; error = ''; code = 0
+                if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                if command[0] == 'java': error = 'openjdk version "21.0.1"'
+                if command[0] == 'bash' and 'clean' in command:
+                    if mode != 'missing':
+                        path = report(root / 'backend/target/failsafe-reports', count=1 if mode == 'count' else 2)
+                        if mode == 'skip':
+                            tree = ci.read_xml(path); tree.set('skipped', '1'); ET.SubElement(tree[0], 'skipped'); path.write_bytes(ET.tostring(tree))
+                        # Fixture writes complete within one Windows timestamp tick; mark this mock run's report fresh.
+                        os.utime(path, (time.time() + 1, time.time() + 1))
+                    if mode == 'maven-failure': code = 1
+                    output = 'build diagnostics dummy-private-password'
+                return types.SimpleNamespace(returncode=code, stdout=output, stderr=error)
+            with patch.object(ci.subprocess, 'run', side_effect=execute):
+                code = ci.execute(root, 'postgres-it', CONTRACT['profiles']['postgres-it'], out, env)
+            result = json.loads((out / 'result.json').read_text())
+            for path in out.iterdir(): self.assertNotIn('dummy-private-password', path.read_text())
+            self.assertFalse(any('DROP ' in ' '.join(command) or 'DELETE ' in ' '.join(command) for command in commands))
+            return code, result
+
+    def test_successful_maven_and_exact_reports_produce_pass_and_redacted_evidence(self):
+        code, result = self.run_case('success'); self.assertEqual(0, code); self.assertEqual('PASS', result['status'])
+
+    def test_maven_failure_missing_reports_skip_and_count_mismatch_produce_nonzero(self):
+        for mode in ('maven-failure', 'missing', 'skip', 'count'):
+            with self.subTest(mode=mode):
+                code, result = self.run_case(mode); self.assertEqual(1, code); self.assertEqual('FAIL', result['status'])
+                self.assertIn({'maven-failure': 'Maven build', 'missing': 'missing', 'skip': 'skipped', 'count': 'count'}[mode], result['error'])
+
+    def test_tokens_keys_and_credentials_are_removed_from_diagnostics(self):
+        token = '.'.join(('eyJhbGciOiJIUzI1NiJ9', 'eyJhIjoxfQ', 'c2ln'))
+        value = ci.sanitize('secret-password secret-signing-key ' + token, ['secret-password', 'secret-signing-key'], Path('/source'))
+        for secret in ('secret-password', 'secret-signing-key', token): self.assertNotIn(secret, value)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
