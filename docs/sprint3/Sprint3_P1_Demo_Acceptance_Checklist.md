@@ -35,9 +35,9 @@
 | Backend start | Built jar, `SPRING_PROFILES_ACTIVE=postgres`, `SIS_AUTH_ENABLED=true`, datasource and JWT secret from local environment variables |
 | Frontend start | `npm run dev` (Vite) on 127.0.0.1:5173, proxy `/api/v1` to 127.0.0.1:8080 |
 | Account provisioning | Operator CLI (`--operator=bootstrap`, `department`, `term`, `instructor`, `student`) run by Ahmet in a real console. INSTRUCTOR Accounts: no product path exists (F-10); two were inserted directly into the QA database as test fixtures |
-| Browser | Chromium 156 (built-in browser of the Claude desktop app), Windows 11. Mert asked for the UI rows to be repeated in native Chrome; that re-run is **NOT RUN** as of 2026-12-13 (Chrome automation extension not connected), so the UI results below are local evidence only |
+| Browser | Chromium 156 (built-in browser of the Claude desktop app), Windows 11. Mert asked for the UI rows to be repeated in native Chrome; the native Chrome re-run was done on 2026-12-14 on `596221b` (§8): Google Chrome 158.0.8127.109 (64-bit), Incognito window, run by Ahmet by hand |
 | Re-check on new head | 2026-12-13: PR #75 head `16c0e66` changes only the OpenAPI file, docs, scripts and a contract check; no production code. Hosted run 49105177954 12/12; QA local build PASS; HTTP checks repeated (see report §8). Superseded by `596221b` below |
-| Delta on frozen source | 2026-12-13: `596221b` adds only OpenAPI scope metadata and a readiness doc. Hosted run 49149086588 12/12; QA build, OpenAPI validator and HTTP checks PASS (report §9). Native Chrome repeat will run on `596221b` |
+| Delta on frozen source | 2026-12-13: `596221b` adds only OpenAPI scope metadata and a readiness doc. Hosted run 49149086588 12/12; QA build, OpenAPI validator and HTTP checks PASS (report §9). Native Chrome repeat done on `596221b` (§8) |
 | Other tools | OpenJDK 21.0.11, Node.js 24.13.1, Python `urllib` scripts for HTTP checks, `psql` for database checks |
 | Author evidence (not QA) | Mert, 2026-12-11: backend 532, frontend 105, PostgreSQL 126/126, health HTTP 5/5 |
 | Tester and date | Ahmet, 2026-12-11, 20:00–20:45 UTC |
@@ -205,3 +205,33 @@ Run at 20:38–20:39 UTC, after the token lifetime ended.
 | A-04 | STU-B token used 5 s after its `exp` (900 s lifetime) | **PASS**: 401 |
 | V-02 | STU-B lists own enrollments after AE-01 | **PASS**: the admin-created enrollment (#1, Offering 2) is listed; only `studentId` 2 rows are returned |
 | T-02-12 | `GET /departments`, `/academic-terms`, `/instructors`, `/course-offerings` with no token | **PASS**: 401 each |
+
+## 8. Native Chrome run on `596221b` (2026-12-14)
+
+Google Chrome 158.0.8127.109 (official build, 64-bit), Windows 11 26H2, Incognito window. Run by Ahmet by hand against the backend jar and frontend built from `596221b`, local PostgreSQL 18.7. New records only. Each row was checked in the screen and, where stated, in the database.
+
+| ID | Actor | Step | Result |
+| --- | --- | --- | --- |
+| N-01 | ADMIN | Log in | **PASS**: "Hesap #2, Yönetici"; full admin menu; focus moves to "Oturum bilgisi" |
+| N-02 | ADMIN | Create Student `QA-0010` | **PASS**: "Öğrenci kaydedildi."; listed; one row in the database |
+| N-03 | ADMIN | Create `QA-0010` again | **PASS**: rejected with the conflict message (generic text, F-08); still one row |
+| N-04 | ADMIN | Create Course `QA110` (3 / 5, Active) | **PASS**: "Ders kaydedildi."; listed; database row correct |
+| N-05 | ADMIN | Create Offering for `QA110`, capacity 2, window `2026-12-14T00:00:00+03:00`…`2026-12-20T23:59:00+03:00` | **PASS**: offering #12; stored as `2026-12-13T21:00:00Z`…`2026-12-20T20:59:00Z` |
+| N-06 | ADMIN | Enroll `QA-0010` in #12 | **PASS**: "Kayıt oluşturuldu: #10"; database row correct |
+| N-07 | ADMIN | Log out; browser Back | **PASS**: "Oturum kapatıldı."; Back to `#/enrollments` shows the login form; session revoked in the database |
+| N-08 | STU-A | Log in | **PASS**: "Hesap #3, Öğrenci"; menu shows only Ana sayfa and Kayıt işlemleri |
+| N-09 | STU-A | Discovery list | **PASS**: only #12 offered (offerings already joined, closed, future or full are not offered) |
+| N-10 | STU-A | Self-enroll in #12 | **PASS**: "Kayıt oluşturuldu: #11"; #12 now 2/2 |
+| N-11 | STU-A | Enroll in #12 again | **PASS**: rejected (409 text); no new row. The full #12 stayed in the list until refresh (F-07) |
+| N-12 | STU-A | "Kayıtlarım" | **PASS**: only own enrollments (#1, #6, #7, #11, #12 after "Kayıtlarımı yenile") |
+| N-13 | STU-A | Log out; browser Back | **PASS**: login form; session revoked in the database |
+| N-14 | STU-B | Log in; open `#/students` directly | **PASS**: "Bu sayfaya erişiminiz yok."; no student data |
+| N-15 | STU-B | Discovery list after #12 became full | **PASS**: #12 not offered; only #11 (capacity 3, not full) |
+| N-16 | STU-B | "Kayıtlarım" | **PASS**: only own enrollments (#1, #2, #8, #10) |
+| N-17 | STU-A | Log in with the keyboard only (Tab, typing, Enter) | **PASS**: visible focus ring on each field and the button; logged in; new session in the database |
+| N-18 | STU-B | 200% zoom on "Kayıtlarım" (wide window) | **PASS**: "Çıkış Yap" visible, text readable, no horizontal scroll. The 320 px case of F-09 was not repeated |
+
+Not repeated in Chrome (covered by the earlier run and HTTP checks): student and course edit, inactive course hidden from the offering form, invalid offering dates, inactive student. NVDA NOT RUN.
+
+New MINOR finding **F-12**: mixed English text in the Turkish UI ("Course catalog", "4 courses shown", "COURSE CODE" on Dersler; tab title "SIS technical foundation"); offering lists show IDs ("Ders #9 — Dönem #1") instead of course codes.
+

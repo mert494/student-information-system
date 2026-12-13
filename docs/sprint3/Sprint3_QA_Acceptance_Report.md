@@ -1,6 +1,6 @@
 # Sprint 3 QA Acceptance Report
 
-**Version:** 0.5, 2026-12-13. Delta acceptance on the frozen source `596221b` (0.4: re-check on `16c0e66`; 0.3: status on `5478b53`; 0.2, 2026-12-11: first independent run).
+**Version:** 0.6, 2026-12-14. Native Chrome run and final QA decision on `596221b` (0.5: delta acceptance on `596221b`; 0.4: re-check on `16c0e66`; 0.3: status on `5478b53`; 0.2, 2026-12-11: first independent run).
 **Author:** Ahmet (`ahmetserdar41`), independent QA
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#52](https://github.com/mert494/student-information-system/issues/52) (decisions), [#54](https://github.com/mert494/student-information-system/issues/54) (CI negatives), [#55](https://github.com/mert494/student-information-system/issues/55) (PostgreSQL)
 **Test design:** [Sprint3_Test_Strategy_and_Matrix.md](Sprint3_Test_Strategy_and_Matrix.md), Draft 0.7 (115 cases: 94 Ready, 7 Blocked, 14 Deferred)
@@ -64,6 +64,7 @@
 | F-08 | MINOR | UI and API messages | 409 always says "unique fields, activity, capacity and period" and `details` is empty, so the user cannot tell "full" from "closed"; an end-before-start offering shows "Zorunlu alanlar boş bırakılamaz" (required fields empty) | Open; the PO demo only needs "rejected", so not blocking |
 | F-09 | MINOR | UI reflow | At 512 px (200% zoom) and 320 px the session bar is 30 px wider than the viewport; "Çıkış Yap" needs horizontal scrolling | Open |
 | F-10 | MINOR | Provisioning | No product path creates an INSTRUCTOR Account: the CLI `instructor` command makes only the Instructor reference, and `AccountProvisioningService` has no caller for that role. QA inserted two INSTRUCTOR Accounts into the test database to run R-03 and E-06. An INSTRUCTOR also gets 403 on its own offerings | **Accepted MVP scope limitation** (PO Nurefşan, [comment](https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563), 2026-12-13): INSTRUCTOR account provisioning, instructor login and access to own offerings are deferred; backend authorization must stay unchanged. architecture approval by Arda ([AD-F10-01](https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666), 2026-12-13); authorization rules stay unchanged |
+| F-12 | MINOR | UI text | Mixed English text in the Turkish UI ("Course catalog", "4 courses shown", "COURSE CODE"; tab title "SIS technical foundation"); offering lists show IDs ("Ders #9 — Dönem #1") instead of course codes | Open (found in the native Chrome run, 2026-12-14) |
 | F-11 | MINOR | UI login | The field says "E-posta veya Kullanıcı Adı" with an e-mail placeholder, but e-mail login returns 401; only the username works | Open |
 
 **Security:** no BLOCKER and no critical security finding. Checked: generic 401 for wrong password and unknown user; forged, edited and `alg: none` tokens rejected; logout revokes the session server-side; the token is kept only in tab memory; mass-assignment fields (`role`, `studentId`) rejected; STUDENT and INSTRUCTOR get 403 on admin calls; no secret, token or hash in responses or logs.
@@ -144,4 +145,26 @@ PR #75 head: `596221b31d3ae3fe6046d7e8f5ca741c8b807797` (one commit after `16c0e
 **F-10:** closed as an accepted MVP scope limitation (PO [comment](https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563) and [AD-F10-01](https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666)); `api/openapi.yaml` on `596221b` records it under `deferred`.
 
 **Delta decision:** the `16c0e66..596221b` delta is **ACCEPTED** by QA. No new finding. The P1 decision stays conditional only on the native Chrome repeat.
+
+## 10. Native Chrome run and final QA decision, 2026-12-14
+
+**SHA:** `596221b31d3ae3fe6046d7e8f5ca741c8b807797` (PR #75 head, checked before the run). **Browser:** Google Chrome 158.0.8127.109 (64-bit), Windows 11 26H2, Incognito; run by Ahmet by hand. Row results: checklist §8 (N-01…N-18).
+
+**Result: 18 PASS, 0 FAIL, 0 BLOCKED.** ADMIN and STUDENT login and logout, Student, Course and Offering creation, ADMIN and self enrollment, duplicate rejection, full offering not offered, direct URL to an admin page refused, own enrollments only, Back after logout, server-side session revocation, keyboard-only login and 200% zoom all passed. Each create and enroll step was checked in the database.
+
+**Findings, final status:**
+
+| ID | Grade | Final status |
+| --- | --- | --- |
+| F-06 | MINOR | Open, not blocking (seen again: generic form-level messages) |
+| F-07 | MINOR | Open, not blocking (seen again: full #12 stays offered and the 409 message stays until refresh) |
+| F-08 | MINOR | Open, not blocking (seen again: one generic 409 text) |
+| F-09 | MINOR | Open, not blocking (320 px case not repeated; 200% on a wide window is fine) |
+| F-10 | MINOR | **Closed: accepted MVP scope limitation** (PO and AD-F10-01) |
+| F-11 | MINOR | Open, not blocking |
+| F-12 | MINOR | **New**, open, not blocking (mixed English UI text; IDs instead of codes in offering lists) |
+
+No BLOCKER, no MAJOR, no critical security finding.
+
+**Final QA decision: ACCEPT the P1 scope on `596221b`.** All QA conditions in §6 are met: native Chrome repeat done (condition 1), F-10 closed (condition 2), MINOR findings listed here for tracking (condition 3), and the release SHA is `596221b` (condition 4). Not run and not blocking: concurrent bootstrap, exact window instants, 200-character course text, an unexpected 500, NVDA, the 320 px reflow repeat and the delivery package (manifest, PDF, ZIP). Final acceptance per feature stays with the PO.
 

@@ -623,7 +623,7 @@ First independent QA run against the release candidate [PR #75](https://github.c
 | Hosted CI (AD-CI-01) | **PASS**: run 48839405833, all jobs SUCCESS, including 8 PostgreSQL jobs and the inventory |
 | QA local build | **PASS**: backend 532 tests, lines 84.52%; frontend 105 tests, lines 95.77% |
 | Re-check on `16c0e66` (2026-12-13) | **PASS**: no production change; hosted run 49105177954 12/12; QA backend `clean verify` incl. 5 `MvpOpenApiContractCheck`, frontend 105; HTTP checks repeated. Native Chrome NOT RUN yet |
-| Delta on `596221b` (2026-12-13) | **PASS**: OpenAPI metadata and docs only; hosted run 49149086588 12/12; QA backend `clean verify`, `validate_openapi.py` (+ self-test) and HTTP checks PASS. Native Chrome NOT RUN yet |
+| Delta on `596221b` (2026-12-13) | **PASS**: OpenAPI metadata and docs only; hosted run 49149086588 12/12; QA backend `clean verify`, `validate_openapi.py` (+ self-test) and HTTP checks PASS. Native Chrome 2026-12-14: 18 PASS (checklist §8) |
 | Authentication (T-01) | **PASS**: T-01-01…05, T-01-07, T-01-15. T-01-16 PASS for sequential runs; concurrent attempt NOT RUN |
 | Authorization (T-02) | **PASS**: T-02-01…03, T-02-07, T-02-09, T-02-11, T-02-12. INSTRUCTOR cases ran with database fixture accounts, because no product path creates an INSTRUCTOR Account (report F-10) |
 | Student, Course, CourseOffering (T-03, T-04, T-OF) | **PASS**, except PARTIAL T-03-09 (no enrollments on the deactivated student) and T-04-07 (long text NOT RUN) |
@@ -632,4 +632,4 @@ First independent QA run against the release candidate [PR #75](https://github.c
 | Error bodies (T-X-08) | **PASS** for 400, 401, 403, 404, 409; 500 not triggered |
 | Hosted negative CI (#54 N1–N7) | Not rechecked in this run |
 | UI accessibility | Login (PR #72) APPROVED on `af9131d`. New screens on `5478b53`: PARTIAL, two MINOR findings (F-06, F-09); screen reader NOT RUN |
-| End-to-end acceptance (§16, AT-01…10) | **PASS**: AT-02, AT-03, AT-05, AT-06, AT-07, AT-09 (checklist demo D1–D11). **PARTIAL**: AT-01 (INSTRUCTOR checked by HTTP only), AT-08 (inactive student's enrollment attempt by HTTP; the UI does not offer it), AT-10 (this build has no ADMIN enrollment list). AT-04 Deferred. UI steps ran in the in-app browser; the native Chrome repeat is NOT RUN as of 2026-12-13 |
+| End-to-end acceptance (§16, AT-01…10) | **PASS**: AT-02, AT-03, AT-05, AT-06, AT-07, AT-09 (checklist demo D1–D11). **PARTIAL**: AT-01 (INSTRUCTOR checked by HTTP only), AT-08 (inactive student's enrollment attempt by HTTP; the UI does not offer it), AT-10 (this build has no ADMIN enrollment list). AT-04 Deferred. UI steps ran in the in-app browser and again in native Chrome 158 on `596221b` (2026-12-14, checklist §8: 18 PASS) |
