@@ -622,6 +622,8 @@ First independent QA run against the release candidate [PR #75](https://github.c
 | Matrix and acceptance criteria | **Done**: Draft 0.7 (design only) |
 | Hosted CI (AD-CI-01) | **PASS**: run 48839405833, all jobs SUCCESS, including 8 PostgreSQL jobs and the inventory |
 | QA local build | **PASS**: backend 532 tests, lines 84.52%; frontend 105 tests, lines 95.77% |
+| Re-check on `16c0e66` (2026-12-13) | **PASS**: no production change; hosted run 49105177954 12/12; QA backend `clean verify` incl. 5 `MvpOpenApiContractCheck`, frontend 105; HTTP checks repeated. Native Chrome NOT RUN yet |
+| Delta on `596221b` (2026-12-13) | **PASS**: OpenAPI metadata and docs only; hosted run 49149086588 12/12; QA backend `clean verify`, `validate_openapi.py` (+ self-test) and HTTP checks PASS. Native Chrome NOT RUN yet |
 | Authentication (T-01) | **PASS**: T-01-01…05, T-01-07, T-01-15. T-01-16 PASS for sequential runs; concurrent attempt NOT RUN |
 | Authorization (T-02) | **PASS**: T-02-01…03, T-02-07, T-02-09, T-02-11, T-02-12. INSTRUCTOR cases ran with database fixture accounts, because no product path creates an INSTRUCTOR Account (report F-10) |
 | Student, Course, CourseOffering (T-03, T-04, T-OF) | **PASS**, except PARTIAL T-03-09 (no enrollments on the deactivated student) and T-04-07 (long text NOT RUN) |

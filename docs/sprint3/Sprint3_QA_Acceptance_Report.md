@@ -1,6 +1,6 @@
 # Sprint 3 QA Acceptance Report
 
-**Version:** 0.3, 2026-12-13. Status update on the same release candidate (0.2, 2026-12-11: first independent run).
+**Version:** 0.5, 2026-12-13. Delta acceptance on the frozen source `596221b` (0.4: re-check on `16c0e66`; 0.3: status on `5478b53`; 0.2, 2026-12-11: first independent run).
 **Author:** Ahmet (`ahmetserdar41`), independent QA
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#52](https://github.com/mert494/student-information-system/issues/52) (decisions), [#54](https://github.com/mert494/student-information-system/issues/54) (CI negatives), [#55](https://github.com/mert494/student-information-system/issues/55) (PostgreSQL)
 **Test design:** [Sprint3_Test_Strategy_and_Matrix.md](Sprint3_Test_Strategy_and_Matrix.md), Draft 0.7 (115 cases: 94 Ready, 7 Blocked, 14 Deferred)
@@ -63,7 +63,7 @@
 | F-07 | MINOR | UI messages | An old success message ("Ders kaydedildi.") stays next to a new 409 error; a 409 message stays after "Kayıtlarımı yenile"; the student offering list is not refreshed after enrolling (a full offering is still offered) | Open |
 | F-08 | MINOR | UI and API messages | 409 always says "unique fields, activity, capacity and period" and `details` is empty, so the user cannot tell "full" from "closed"; an end-before-start offering shows "Zorunlu alanlar boş bırakılamaz" (required fields empty) | Open; the PO demo only needs "rejected", so not blocking |
 | F-09 | MINOR | UI reflow | At 512 px (200% zoom) and 320 px the session bar is 30 px wider than the viewport; "Çıkış Yap" needs horizontal scrolling | Open |
-| F-10 | MINOR | Provisioning | No product path creates an INSTRUCTOR Account: the CLI `instructor` command makes only the Instructor reference, and `AccountProvisioningService` has no caller for that role. QA inserted two INSTRUCTOR Accounts into the test database to run R-03 and E-06. An INSTRUCTOR also gets 403 on its own offerings | Open; Arda and Nurefşan to confirm this is acceptable for the 14 December MVP |
+| F-10 | MINOR | Provisioning | No product path creates an INSTRUCTOR Account: the CLI `instructor` command makes only the Instructor reference, and `AccountProvisioningService` has no caller for that role. QA inserted two INSTRUCTOR Accounts into the test database to run R-03 and E-06. An INSTRUCTOR also gets 403 on its own offerings | **Accepted MVP scope limitation** (PO Nurefşan, [comment](https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563), 2026-12-13): INSTRUCTOR account provisioning, instructor login and access to own offerings are deferred; backend authorization must stay unchanged. architecture approval by Arda ([AD-F10-01](https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666), 2026-12-13); authorization rules stay unchanged |
 | F-11 | MINOR | UI login | The field says "E-posta veya Kullanıcı Adı" with an e-mail placeholder, but e-mail login returns 401; only the username works | Open |
 
 **Security:** no BLOCKER and no critical security finding. Checked: generic 401 for wrong password and unknown user; forged, edited and `alg: none` tokens rejected; logout revokes the session server-side; the token is kept only in tab memory; mass-assignment fields (`role`, `studentId`) rejected; STUDENT and INSTRUCTOR get 403 on admin calls; no secret, token or hash in responses or logs.
@@ -82,7 +82,7 @@
 - Every P1 row in the checklist ran on PostgreSQL at this SHA. Hosted CI is green on the same SHA. No BLOCKER and no critical security finding.
 - Conditions:
   1. the UI rows are repeated in native Chrome on the same SHA (the 15-minute expiry check has already passed);
-  2. Arda and Nurefşan confirm F-10 (no INSTRUCTOR account path) is acceptable for the MVP;
+  2. F-10 (no INSTRUCTOR account path): PO accepted it as an MVP scope limitation on 2026-12-13; architecture approval by Arda ([AD-F10-01](https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666), 2026-12-13); authorization rules stay unchanged;
   3. the MINOR findings F-06…F-11 are tracked as issues or fixed;
   4. the release is built from this SHA or a later SHA that QA re-checks. A merge that changes the tree needs a new hosted run.
 - Not run in this pass, and not blocking in QA's view: concurrent bootstrap, the exact start and end instants of the window, 200-character course text, an unexpected 500, and a screen-reader pass on the new screens. They stay open in the matrix.
@@ -109,3 +109,39 @@ Checklist rows on `5478b53` (63 rows): **55 PASS, 4 PARTIAL, 2 FAIL, 0 BLOCKED, 
 | Cancellation | **DEFERRED** | PO decision |
 
 **Blocking findings:** none in the product (no BLOCKER, no MAJOR on `5478b53`, no critical security finding). F-04 (#54, MAJOR) is a CI evidence gap and was not rechecked. The only open acceptance condition from QA's side is the native Chrome repeat of the UI rows (§6, condition 1).
+
+## 8. Re-check on the new head `16c0e66`, 2026-12-13
+
+PR #75 head moved to `16c0e6645b45b072dd8080225caaf70a0734ca2e` (one commit: "docs(api): reconcile approved Sprint3 MVP contract and drift checks").
+
+| Check | Result |
+| --- | --- |
+| Diff `5478b53..16c0e66` | Only `api/openapi.yaml`, docs, `scripts/validate_openapi.py` and its requirements, `scripts/run_postgres_ci.py` (report folder), `.github/workflows/ci.yml` (artifact path), `backend/pom.xml` (new `mvp-openapi-contract-checks` execution) and the test class `MvpOpenApiContractCheck`. **No change under `backend/src/main` or `frontend/`** (frontend `src` byte-identical) |
+| Hosted CI | [Run 49105177954](https://github.com/mert494/student-information-system/actions/runs/49105177954) on `16c0e66`: **12/12 SUCCESS** |
+| QA local build | Backend `clean verify`: **PASS**: 532 unit, 5 HTTP contract, 5 `MvpOpenApiContractCheck`, 1 guard; 0 failures; coverage check met. Frontend `npm ci`, build, `test:coverage`: **105 PASS**, lines 95.77% |
+| `scripts/validate_openapi.py` | NOT RUN locally (hosted run only) |
+| HTTP checks on the `16c0e66` backend (same PostgreSQL data) | **PASS**: 48 of 50 as in the first run; the other 2 gave 409 because the first run had already created that enrollment and course `QA103`, which is the correct duplicate rejection (checked in the database) |
+| Native Chrome UI rows | **NOT RUN** yet; planned on `16c0e66` |
+
+**F-10:** accepted by the PO as an MVP scope limitation ([comment](https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563)); architecture approval by Arda ([AD-F10-01](https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666), 2026-12-13); authorization rules stay unchanged.
+
+Because the production code is unchanged, the results in §3 and §7 carry over to `16c0e66`. No new finding.
+
+## 9. Delta acceptance on the frozen source `596221b`, 2026-12-13
+
+PR #75 head: `596221b31d3ae3fe6046d7e8f5ca741c8b807797` (one commit after `16c0e66`: "docs: record AD-F10-01 and refresh Sprint 3 readiness").
+
+| Check | Result |
+| --- | --- |
+| Diff `16c0e66..596221b` | `api/openapi.yaml` (+11: F-10 scope lines under `x-scope`, decision links and a note; no path or schema change) and `docs/sprint3/Sprint3_Submission_Readiness.md`. `backend/src` and `frontend/src` byte-identical to `16c0e66` |
+| Hosted CI | [Run 49149086588](https://github.com/mert494/student-information-system/actions/runs/49149086588) on `596221b`: **12/12 SUCCESS** |
+| QA local build | Backend `clean verify`: **PASS**: 532 unit, 5 HTTP contract, 5 `MvpOpenApiContractCheck`, 1 guard; 0 failures; coverage check met |
+| `scripts/validate_openapi.py` (pinned tools, isolated venv) | **PASS**: 15 paths, 21 operations, 20 schemas, 39 examples. `--self-test` **PASS** with 6 negative controls |
+| HTTP checks on the `596221b` backend | **PASS**: same result as on `16c0e66` (48 of 50 as in the first run; 2 correct duplicate 409s from existing data) |
+| Final Delivery Manifest, PDF, ZIP | NOT RUN by QA (package integrity is reported by Mert) |
+| Native Chrome UI rows | **NOT RUN** yet; planned on `596221b` |
+
+**F-10:** closed as an accepted MVP scope limitation (PO [comment](https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563) and [AD-F10-01](https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666)); `api/openapi.yaml` on `596221b` records it under `deferred`.
+
+**Delta decision:** the `16c0e66..596221b` delta is **ACCEPTED** by QA. No new finding. The P1 decision stays conditional only on the native Chrome repeat.
+

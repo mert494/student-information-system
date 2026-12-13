@@ -36,6 +36,8 @@
 | Frontend start | `npm run dev` (Vite) on 127.0.0.1:5173, proxy `/api/v1` to 127.0.0.1:8080 |
 | Account provisioning | Operator CLI (`--operator=bootstrap`, `department`, `term`, `instructor`, `student`) run by Ahmet in a real console. INSTRUCTOR Accounts: no product path exists (F-10); two were inserted directly into the QA database as test fixtures |
 | Browser | Chromium 156 (built-in browser of the Claude desktop app), Windows 11. Mert asked for the UI rows to be repeated in native Chrome; that re-run is **NOT RUN** as of 2026-12-13 (Chrome automation extension not connected), so the UI results below are local evidence only |
+| Re-check on new head | 2026-12-13: PR #75 head `16c0e66` changes only the OpenAPI file, docs, scripts and a contract check; no production code. Hosted run 49105177954 12/12; QA local build PASS; HTTP checks repeated (see report §8). Superseded by `596221b` below |
+| Delta on frozen source | 2026-12-13: `596221b` adds only OpenAPI scope metadata and a readiness doc. Hosted run 49149086588 12/12; QA build, OpenAPI validator and HTTP checks PASS (report §9). Native Chrome repeat will run on `596221b` |
 | Other tools | OpenJDK 21.0.11, Node.js 24.13.1, Python `urllib` scripts for HTTP checks, `psql` for database checks |
 | Author evidence (not QA) | Mert, 2026-12-11: backend 532, frontend 105, PostgreSQL 126/126, health HTTP 5/5 |
 | Tester and date | Ahmet, 2026-12-11, 20:00–20:45 UTC |
