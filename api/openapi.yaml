@@ -22,15 +22,26 @@ x-scope:
   - FR-03
   - FR-04
   - FR-05
+  - Controlled operator provisioning of Instructor reference records
+  - ADMIN assignment of existing Instructor references to CourseOfferings
   deferred:
   - Enrollment cancellation
   - FR-06 Grade Entry
   - FR-07 Published Grades
   - Prerequisites
   - Advisor workflows
+  - INSTRUCTOR account provisioning
+  - Instructor login and user access workflows
+  - Instructor access to assigned CourseOfferings
+  - Other Instructor-specific operations
   out_of_mvp:
   - Section
   cancellation_decision: https://github.com/mert494/student-information-system/issues/52#issuecomment-7623534204
+  instructor_scope_decisions:
+  - https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666
+  - https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563
+  instructor_scope_note: AD-F10-01 and the PO decision approve an MVP scope limitation, not an implemented Instructor
+    account workflow. Existing authentication and authorization rules remain unchanged. Grade Entry remains deferred.
   history: Historical illustrative0.1.0-draft remains in Git history; it is not the implemented contract.
 paths:
   /health:

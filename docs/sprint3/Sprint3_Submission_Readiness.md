@@ -1,16 +1,49 @@
-# Provisional Sprint3 submission readiness — December13,2026
+# Sprint 3 submission readiness - documentation successor
 
-Refs #52,#64–#67,PR68–75. Deadline from Mert and #66: December14,2026,23:59 Europe/Istanbul. This directory/archive is PROVISIONAL, NOT FINAL-APPROVED, NOT submitted and not a release. No receipt/tag/main integration is fabricated. Successor is local/uncommitted on top of5478b533853cfaf9e91d37cf3ec4b71173755741; exact computed source tree and file hashes belong to the external SOURCE_MANIFEST.json.
+Refs [Issue #52](https://github.com/mert494/student-information-system/issues/52), #64-#67 and PRs #68-#75. This is a review candidate, not a final release or a submitted assignment. The contract successor is already published. This documentation-only successor records subsequent owner decisions; it is not yet committed or published.
 
-## Installation, runtime and operator provisioning
+## Verified published baseline and identity boundary
 
-Prerequisites: JDK21, Node24/npm, Python3, Git, Docker/Compose with approved PostgreSQL18.7 image digest64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328. No dependency caches or credentials are shipped. Build the backend with full `cd backend; ./mvnw -B -ntp clean verify` (Windows mvnw.cmd). Build the frontend with `npm ci --no-fund --no-audit`, `npm run build`, `npm run test:coverage`. No skip-tests packaging is accepted as verified evidence.
+The tested published baseline is commit `16c0e6645b45b072dd8080225caaf70a0734ca2e`, tree `8c1afe44f35c273eb9b7e719b41d51e1ea1d91d5`. These identifiers describe the baseline, not the containing documentation successor. Its proposed tree, later commit and exact release identity belong in external evidence manifests and PR acceptance records. A later commit requires its own hosted checks and appropriate owner delta acceptance; do not transfer evidence automatically or repeatedly edit this document to embed its own SHA.
 
-The submission root RUNBOOK.md provides isolated disposable PostgreSQL and full126 verification, explicit CREATE_NEW_ONLY confirmation, UTF8/primary authenticated TCP readiness and retained resources. RUNTIME_DEMO.md provides the same approved Compose→datasource→backend→Vite topology. Export private datasource credentials and SIS_AUTH_JWT_SECRET_BASE64 through process environment; enable SPRING_PROFILES_ACTIVE=postgres and SIS_AUTH_ENABLED=true. Never put secrets in VITE variables, URLs, command arguments, Git or evidence. Default auth-disabled mode exposes only process GET/health and denies business routes.
+| Baseline evidence | Actual result and boundary |
+| --- | --- |
+| [Hosted run 49105177954](https://github.com/mert494/student-information-system/actions/runs/49105177954) | Attempt 3: all 12 jobs, including aggregate, PASS on the published baseline. Attempts 1-2 dependency-resolution failures remain historical evidence. |
+| Backend unit tests | 532 PASS; JaCoCo line coverage 961/1137 = 84.5207%. |
+| Frontend unit tests | 105 PASS; line coverage 385/402 = 95.7711%. |
+| Separate controls | Five OpenAPI contract controls PASS; five health HTTP checks and one report guard PASS. These are not added to unit or PostgreSQL counts. |
+| PostgreSQL | Eight profiles, 126/126 PASS; zero failures, errors or skips. V1-V6 checksums unchanged. |
+| [Barış successor acceptance](https://github.com/mert494/student-information-system/pull/75#issuecomment-7672070957) | Explicit independent acceptance of the exact published baseline after a fresh 126-test rerun, 14-database restart comparison and five separate contract checks in each build. Database scope only, not merge/API/browser approval. |
 
-Start PostgreSQL before Spring; Flyway validates/applies V1→V6 and Hibernate validates mappings. Start the verified JAR, then frontend devserver with VITE_BACKEND_URL matching loopback backend. Public `/health` and dev `/api/health` proxy must succeed; anonymous `/api/v1/*` is401. Vite preview alone is not an API reverse proxy; hosted deployment/TLS is a separate topology decision, not silently implemented for the local MVP.
+The successor archive `successor-16c0e664-postgres-validation-20261213T121307Z.zip` has contributor-reported SHA-256 `a6a3459995822ed2edda74b7b290bf3d4cdd636e0393ad316786c9102d36a845`. Its bytes were unavailable locally at this documentation preparation: archive inspection is pending. The original verified C evidence and its earlier acceptance remain intact. Independent A/B runs remain NOT RUN. Verify any newly supplied archive before claiming its contents inspected.
 
-Use a trusted interactive console, never directSQL/bootstrapHTTP/defaultcredentials:
+## Approved MVP scope and acceptance
+
+FR-01 through FR-05 cover real login/logout, live roles/ownership, ADMIN Student/Course create/list/read/PATCH, controlled references and CourseOfferings, Student self-enrollment, ADMIN on-behalf enrollment and own-enrollment reads with capacity, duplicate, transaction and persistence protections. Deactivation preserves historical records; no physical deletion workflow is implied.
+
+[AD-F10-01: Arda approval](https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666) and [Nurefşan's PO approval](https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563) jointly approve F-10 as an MVP scope limitation:
+
+- In scope: controlled operator provisioning of Instructor reference records and ADMIN assignment of existing references to CourseOfferings.
+- Deferred: INSTRUCTOR account provisioning, Instructor login/user access workflows and Instructor access to assigned CourseOfferings. Grade Entry and other Instructor-specific operations remain deferred.
+- No implemented Instructor account workflow is claimed. Existing authentication, roles and authorization must remain unchanged; no permission relaxation or workaround is approved.
+
+[Cancellation is PO-deferred](https://github.com/mert494/student-information-system/issues/52#issuecomment-7623534204). Grades, prerequisites and advisor workflows remain deferred; Section is outside MVP under [Arda's contract disposition](https://github.com/mert494/student-information-system/pull/75#pullrequestreview-6304236739). That disposition approves wire names, Section exclusion, Instant and the four-field Error model, but still requires the final reconciled OpenAPI approval pass.
+
+[Ahmet's recorded independent QA](https://github.com/mert494/student-information-system/pull/75#issuecomment-7671094823) is Conditional ACCEPT on the original tested commit: 55 PASS, 4 PARTIAL, 2 FAIL, 0 BLOCKED, 2 DEFERRED. Mert reports Ahmet's successor regression checks with no new blocking finding; final successor QA acceptance remains pending. Native Chrome remains NOT RUN unless actual new evidence is recorded. Retain F-06 through F-11: F-10 now has both scope approvals, not an implementation fix; the other findings must not be hidden or relabeled PASS.
+
+Ahmet owns the PR #68 QA documents. Coordinate the F-10 scenario/disposition update through his review; do not edit his branch. Historical SRS and QA scope remains visible, with later PO/architecture decisions referenced rather than rewritten as if always present.
+
+## Installation, runtime and controlled provisioning
+
+Prerequisites: JDK 21, Node 24/npm, Python 3, Git and Docker/Compose. Use PostgreSQL 18.7 at approved digest `sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328`. Dependency caches and credentials are not shipped.
+
+From `backend`, run `./mvnw -B -ntp clean verify` (Windows: `mvnw.cmd`). From `frontend`, separately run `npm ci --no-fund --no-audit`, `npm run build` and `npm run test:coverage`. Test-skip packaging is not validation evidence. The external package runbook provides the existing 126-test runner with explicit `CREATE_NEW_ONLY`, isolated databases, authenticated TCP readiness and retained resources; do not reset shared databases.
+
+Start PostgreSQL before Spring. Export private datasource values and `SIS_AUTH_JWT_SECRET_BASE64` through process environment; set `SPRING_PROFILES_ACTIVE=postgres` and `SIS_AUTH_ENABLED=true`. Never put secrets in VITE variables, arguments, logs, Git or evidence. Flyway validates/applies V1-V6; Hibernate validates mappings. Default authentication-disabled mode exposes only process health and denies business routes.
+
+Start the built JAR and the frontend dev server with `VITE_BACKEND_URL` matching the chosen loopback backend. Check direct `/health`, proxied `/api/health` and anonymous business-route rejection. Vite preview alone is not an API reverse proxy. No public deployment URL is verified; this MVP is locally executable.
+
+Run trusted operator commands separately, entering credentials privately:
 
 ```bash
 java -jar backend/target/sis-foundation-0.0.1-SNAPSHOT.jar --operator=bootstrap
@@ -20,35 +53,33 @@ java -jar backend/target/sis-foundation-0.0.1-SNAPSHOT.jar --operator=instructor
 java -jar backend/target/sis-foundation-0.0.1-SNAPSHOT.jar --operator=student
 ```
 
-Bootstrap only a NEW isolated database without an existingADMIN; it locks and commits under the approved mechanism. Existing demo_admin/password are operator-owned and must never be reset withSQL. Each later operation authenticates a realADMIN, rechecks live role in transaction and revokes its temporarySession. Enter credentials privately one operation at a time. No public account/reference creation endpoint is invented.
+Bootstrap is only for a NEW isolated database without an ADMIN. Never reset an existing password with SQL. Later commands authenticate a real ADMIN, recheck live authorization transactionally and revoke the temporary Session. Instructor provisioning creates a reference, not an INSTRUCTOR Account. No public signup/bootstrap or default credentials exist.
 
-## Scope, contract and demo
+## Persistent demo
 
-FR01–05 P1: real login/logout/live roles/ownership; ADMIN Student/Course create/list/read/PATCH; controlled references and Offerings; Student self/Admin on-behalf enrollment; own-enrollment reads; constraints, locking, rollback and persistence. Cancellation is explicitlyDEFERRED by POcomment7623534204; grades, prerequisites and advisor workflows are deferred; Section is outsideMVP under Arda review6304236739. Historical SRS/QA requirements remain in history; PR68 T05-18 is deferred for December14 rather than marked failed/passed.
+Follow [December14_Demo.md](December14_Demo.md). Offering #2 was created through the real ADMIN UI and verified ACTIVE, capacity 2, zero enrollments; this is a recorded snapshot subject to current runtime verification. Its window is `2026-12-11T00:00:00+03:00` through `2026-12-15T00:00:00+03:00` (exclusive). Preserve Offering #1 and all history. Do not consume seats during preparation.
 
-Use [December14_Demo.md](December14_Demo.md). Offering1 is historical and closedDecember12. Create a NEW Offering through real ADMIN UI with actual Course/Term/Instructor selections, positive capacity2 and `2026-12-11T00:00:00+03:00`→`2026-12-15T00:00:00+03:00`(exclusive). Record actual generatedID. ADMIN enrolls DEMO-UI-002; demo_student later self-enrolls. A rehearsal repeat uses another NEW Offering, not cancellation/deletion/SQLextension. NativeChrome and independent QA evidence must identify the actual source/runtime and be recorded separately from in-app-browser verification.
+ADMIN demonstrates Student/Course operations and enrolls the separate synthetic Student DEMO-UI-002. After logout, demo_student self-enrolls and reads only own records. Verify duplicate/unauthorized rejection, session revocation and restart persistence. If rehearsal consumed seats, create another NEW Offering through the authorized UI using actual lookup references; do not delete, cancel or reset history. In-app-browser observations do not substitute for native Chrome or independent QA.
 
-## Evidence / approval / contributor ledger
+## Contributors and approval boundaries
 
-| Contributor | Actual provenance | Acceptance boundary |
+| Contributor | Actual contribution evidence | Remaining boundary |
 | --- | --- | --- |
-| Mert / mert494 | PR69/70/71/74/75, combined code and local executions; Codex-assisted preparation | Author execution, not independent acceptance |
-| Barış / baryyss-001 | PR73 originalfoundation ancestry; reported finalC126 validation | Archive9dcf547a… requires actual file/content verification; A/B independentNOTRUN |
-| Arda / ardaberkkara1 | #52 architecture, PR75 review6304236739 | Wire/Section/Instant/Error dispositions recorded; final successor OpenAPI/check approval pending |
-| Azra / azrayy | Original PR72 authors retained through -x cherry-picks; prior auth/navigationa11y | New six-task local work unavailable/unpublished; no replacement/cherry-pick authorized |
-| Ahmet / ahmetserdar41 | PR68 strategy and PR72 scopedindependent review | No actual independent fullMVP/nativeChrome acceptance found for75 |
-| Nurefşan / nsnkcc | #52 P1/role/product decisions and cancellationdeferral7623534204 | Scope decisions recorded; final submission acceptance separate |
+| Mert / mert494 | PR #69/#70/#71/#74/#75; implementation, integration, CI, runtime and delivery preparation, Codex-assisted | Author execution is not independent acceptance. |
+| Barış / baryyss-001 | PR #73 foundation; independent original and successor DB acceptance | A later documentation commit still needs a bounded delta disposition; new archive bytes must be inspected separately. |
+| Arda / ardaberkkara1 | Issue #52 decisions, PR #75 contract disposition and AD-F10-01 | Final OpenAPI/documentation successor approval pending. |
+| Azra / azrayy | PR #72 auth/navigation; original authors and -x provenance retained | No optional unpublished changes integrated. |
+| Ahmet / ahmetserdar41 | PR #68 strategy, independent P1 QA and reported successor regression | Final successor decision/native Chrome evidence pending. |
+| Nurefşan / nsnkcc | Issue #52 P1/role decisions, cancellation deferral and F-10 approval | Final submitted-version product acceptance remains separate. |
 
-Published71db has actual hostedrun48839405833 attempt2,12/12jobs,126PG checks; all13artifacts hash/CRCchecked. Its previousMert local/browser proof and contributor-reported Barış result are historical evidence of that source only. The successor adds documentation and isolatedcontractchecks/testexecution, not runtimeproduct/schema changes; previous approvals are not automatically transferred. New successor hostedCI is NOT RUN until separatelyauthorized push. Exact new localresults/counts/checksums are included in provisional evidence, separate from historical126.
+Role/process evidence must remain honest: RACI assignments include team-reported approvals; stand-up/retrospective and formal impediment tables contain placeholders; live board administration and peer assessments are not independently verified. Do not fabricate missing historical events or contribution records.
 
-## Actual submission requirements and remaining blockers
+## Official submission requirements and remaining release steps
 
-Issue66 requires six-member contribution chains, exact reviewedsource/CI/runtime evidence, explicit POacceptance/deferrals, separate authorizedintegration/release proposal, attachment/access/deadline confirmation and actualreceipt only after submission. Issue66 comments7426208732/7443889990 propose durable final-SHA evidence layout; they are not an official upload-format decision. Final integrated develop/main SHA's hostedartifacts must replace/cross-reference intermediate PR evidence after separatelyauthorized integration. No Maven caching change is included.
+Submit through the designated Microsoft Teams BM321 Sprint 3 assignment on December 14, 2026. Exact closing time remains unverified. Mandatory filename, file format and size limit are unspecified; PDF/ZIP names are team proposals, not instructor requirements. Earlier 23:59 references were team planning assumptions.
 
-The authoritative course upload portal/channel, team/filename/size rules, finalrelease/tag approval and actualdeliveryreceipt are NOT supplied or verified here. Mert must confirm these before uploading; this package alone cannot close66. Barış's actualarchive, Ahmet's fullP1/Chrome acceptance, Arda's finaldocument/check approval, a freshdemoOffering/rehearsal and finalscopedPO acceptance remain explicit gates. Do not label missing evidence inspected or nativeChrome accepted.
+Sprint 3 (Week 8, 25%) requires the first working MVP, automated GitHub Actions and at least 50% unit-test coverage, team/repository/role information, release/tag identification, linked technical evidence and preserved history/individual attribution. Both measured unit coverage results exceed 50%. Week 10 one-command Docker, SonarQube/debt reporting and live defense are not new Sprint 3 blockers; existing integration/runtime evidence is supplementary.
 
-## Controlled publication and integration proposal — NOT executed
+The previous contract-publication plan has been completed and is superseded. This documentation-only delta must receive separate stage/commit/non-force-push authorization. After publication, verify hosted CI for the NEW commit and obtain appropriate delta acceptance from Arda, Barış and Ahmet. Do not represent the baseline results above as execution on a later commit.
 
-Request Mert's separate authorization to stage/commit only the exact changed-file manifest and normallypush `feature/sprint3-final-mvp-review`, expectedremoteHEAD5478b533853cfaf9e91d37cf3ec4b71173755741. If that HEAD moved, stop and reconcile. No forcepush, branch/settings/secretchange, ReadyforReview, merge, release or submission is covered. Proposedmessage: `docs(api): reconcile approved Sprint3 MVP contract and drift checks`.
-
-Logical integration order: #69foundation→#73database→#74CI→#75 plus this separatelyreviewed successor. #70/#71/#72 are already represented by seven original-author -x commits in75: do not independently merge the same changes again. The team must explicitly choose their reviewed cherry-pick disposition (or authorize a deduplicated integration if originalPR merges are required). #68 QA strategy may integrate as a separate contributor-owned document after its scope update/review; it grants no productacceptance. Retargeting/closing/merging anyPR requires separate authorization and checks on the actual resulting commit.
+The external integration plan remains prepared, not executed: #69 -> #73 -> #74 -> #75; #70/#71/#72 are already represented with original-author -x provenance and must not be duplicated. PR #68 QA is independent and requires owner review/conflict checks. Retargeting, Ready-for-Review, merging, tag/release creation and Teams upload each remain unauthorized until separately approved. Record the accepted integrated commit/tree and subsequent CI in external release manifests. No final tag, release or submission receipt exists for this candidate.
