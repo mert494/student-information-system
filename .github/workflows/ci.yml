@@ -51,6 +51,7 @@ jobs:
             backend/target/surefire-reports/
             backend/target/http-contract-reports/
             backend/target/http-contract-guard-reports/
+            backend/target/mvp-contract-reports/
             backend/target/site/jacoco-http-contract/
             backend/unit-build.log
           retention-days: 30

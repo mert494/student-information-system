@@ -221,7 +221,7 @@ def execute(root, profile, definition, out, env):
     except Exception as error:
         result['error'] = sanitize(str(error), sensitive, root)
     finally:
-        for folder in ('surefire-reports', 'failsafe-reports', 'http-contract-reports', 'http-contract-guard-reports'):
+        for folder in ('surefire-reports', 'failsafe-reports', 'http-contract-reports', 'http-contract-guard-reports', 'mvp-contract-reports'):
             for path in (root / 'backend/target' / folder).glob('*'):
                 if path.is_file() and path.suffix in ('.xml', '.txt'):
                     write(folder + '-' + path.name, path.read_text(encoding='utf-8', errors='replace'))

@@ -87,6 +87,22 @@
           <failIfNoTests>true</failIfNoTests>
         </configuration>
         <executions>
+          <!-- #52 review6304236739: conformance checks stay outside unit/HTTP coverage. -->
+          <execution>
+            <id>mvp-openapi-contract-checks</id>
+            <phase>verify</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <test>MvpOpenApiContractCheck</test>
+              <reportsDirectory>${project.build.directory}/mvp-contract-reports</reportsDirectory>
+              <argLine>-Dmvp.contract.checks=true</argLine>
+              <failIfNoTests>true</failIfNoTests>
+              <failIfNoSpecifiedTests>true</failIfNoSpecifiedTests>
+              <testFailureIgnore>false</testFailureIgnore>
+              <skipTests>false</skipTests>
+              <skip>false</skip>
+            </configuration>
+          </execution>
           <!-- MVC contract tests are separate from the default unit execution (#53). -->
           <execution>
             <id>http-contract-tests</id>
