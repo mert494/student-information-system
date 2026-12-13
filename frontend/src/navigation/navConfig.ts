@@ -21,6 +21,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     allowedRoles: ['student', 'instructor', 'staff', 'admin'],
   },
   {
+    id: 'enrollment',
+    label: 'Ders Kaydı',
+    path: '/enrollment',
+    allowedRoles: ['student'],
+  },
+  {
+    id: 'management',
+    label: 'Ders ve Öğrenci Yönetimi',
+    path: '/management',
+    allowedRoles: ['admin'],
+  },
+  {
     id: 'grading',
     label: 'Not Girişi',
     path: '/grading',

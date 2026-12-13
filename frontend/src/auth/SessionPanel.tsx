@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import type { AuthStatus, AuthUser } from './authTypes';
 
 export interface SessionPanelProps {
@@ -24,7 +24,15 @@ export const SessionPanel: React.FC<SessionPanelProps> = ({
   onReLogin,
 }) => {
   const heading = useRef<HTMLHeadingElement | null>(null);
+  const mounted = useRef(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (status === 'session-expired' || status === 'authenticated') {
@@ -75,8 +83,12 @@ export const SessionPanel: React.FC<SessionPanelProps> = ({
     setIsLoggingOut(true);
     try {
       await onLogout();
+    } catch {
+      // Yerel oturum temizligi ust katmanda tamamlanir.
     } finally {
-      setIsLoggingOut(false);
+      if (mounted.current) {
+        setIsLoggingOut(false);
+      }
     }
   };
 
