@@ -1,6 +1,6 @@
 # Sprint 3 Test Strategy and Test Matrix
 
-**Version:** Draft 0.6, 2026-12-11 (category A preparation: test design only; no test code written for the SIS features). Changes are listed in §13.
+**Version:** Draft 0.7, 2026-12-11 (category A preparation: test design only; no test code written for the SIS features). Changes are listed in §13.
 **Owner (suggested):** Ahmet (`ahmetserdar41`), QA / Testing; assignment pending Mert's confirmation
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#67](https://github.com/mert494/student-information-system/issues/67) (S3-16); depends on [#52](https://github.com/mert494/student-information-system/issues/52) (S3-01), [#53](https://github.com/mert494/student-information-system/issues/53) (S3-02), [#54](https://github.com/mert494/student-information-system/issues/54) (S3-03)
 **Status:** Draft for team review. Not approved by Arda (technical) or Nurefşan (product). Expected results that depend on an open decision are marked **Blocked** and are not guessed.
@@ -113,6 +113,10 @@ IDs are stable; new cases are added, never renumbered.
 | AD-AUTH-05 | [Instructor–Account link](https://github.com/mert494/student-information-system/issues/52#issuecomment-7599916111) | Arda, 2026-12-10 |
 | AD-AUTH-06 | [Login/logout HTTP JSON contract](https://github.com/mert494/student-information-system/issues/52#issuecomment-7599943977) | Arda, 2026-12-10 |
 | AD-CI-01 | [D5: PostgreSQL service container in CI](https://github.com/mert494/student-information-system/issues/52#issuecomment-7601530763) | Arda, 2026-12-10 |
+| PO-DEMO | [MVP acceptance criteria, CO-01…CO-12 and demo plan](https://github.com/mert494/student-information-system/issues/52#issuecomment-7603300118) | Nurefşan, 2026-12-10 |
+| AD-RUNTIME-01/02 | [Bootstrap, provisioning, lookup, TIMESTAMPTZ](https://github.com/mert494/student-information-system/issues/52#issuecomment-7622780133), [contract reconciliation](https://github.com/mert494/student-information-system/issues/52#issuecomment-7622820052) | Arda, 2026-12-11 |
+| PO-CANCEL | [Enrollment cancellation deferred to the next release](https://github.com/mert494/student-information-system/issues/52#issuecomment-7623534204) | Nurefşan, 2026-12-11 |
+| AD-RUNTIME-03 | [Implementation authorized; final route/DTO approval pending](https://github.com/mert494/student-information-system/issues/52#issuecomment-7623557376) | Arda, 2026-12-11 |
 
 ### FR-01 — Authenticate user (PB-01)
 
@@ -132,6 +136,7 @@ IDs are stable; new cases are added, never renumbered.
 | T-01-12 | API | Same user with two sessions; one logs out | Only the session in that token's `sid` is revoked; the other follows the approved policy | PD-01, AD-AUTH-02 | Blocked: multi-session policy not decided |
 | T-01-13 | API | Logout without a token, with a malformed token, and a second logout with an already revoked token | 401 each time; no session changes | AD-AUTH-06 | Ready |
 | T-01-14 | Integration | Start the backend with the JWT signing key missing, empty or too short | The application refuses to start; the key never appears in logs | AD-AUTH-02 | Ready (minimum key length: Arda) |
+| T-01-16 | Integration | First ADMIN bootstrap through the operator CLI on an empty database; a second and a concurrent attempt | First creates exactly one ADMIN (Argon2id hash); later attempts exit non-zero and change nothing; no HTTP endpoint for it; password not echoed or logged | AD-RUNTIME-01 | Ready |
 | T-01-15 | Review + Integration | Repository, configuration and logs | No signing key, real password or token is committed or logged; the key comes from the environment | AD-AUTH-02, NFR-PRIV-01 | Ready |
 
 ### FR-02 — Enforce role and record authorization (PB-02)
@@ -148,6 +153,7 @@ IDs are stable; new cases are added, never renumbered.
 | T-02-08 | API | Account with role INSTRUCTOR but no linked `instructor` row; and an Instructor whose Account is deactivated | Instructor operations denied (403, or 401 for the inactive Account); nothing returned | AD-AUTH-05, AD-AUTH-02 | Ready |
 | T-02-09 | API | Gain ADMIN: send `role: "ADMIN"` in a login, profile or PATCH body; edit the role claim in a token; call an admin operation as STUDENT and INSTRUCTOR | Role never changes; edited token 401; admin operations 403; unknown `role` field rejected with 400 | AD-AUTH-04, AD-API-01, PO-AUTH-03 | Ready |
 | T-02-10 | Integration | Insert an Account with a role other than ADMIN/INSTRUCTOR/STUDENT, or two roles | Rejected by the `CHECK` constraint; one role per Account | AD-AUTH-04 | Ready |
+| T-02-12 | API | `GET /api/v1/departments`, `/academic-terms`, `/instructors`, `/course-offerings` without a token, as STUDENT and as ADMIN | 401 without a token; STUDENT sees only offerings open to them and no admin listing; instructor lookup has no account or personal data beyond the need | AD-RUNTIME-01/02 | Ready (exact fields: Arda) |
 | T-02-11 | API | Authenticated user calls an operation that is not granted to any role (deny by default), for example an undocumented path or method | Never 200; no data changed | AD-API-01, PO-AUTH-03 | Ready (401/403/404/405 choice: Arda) |
 
 ### FR-03 — Create, list and update student records (PB-03)
@@ -218,8 +224,9 @@ PO-SCOPE adds basic CourseOffering management to the 14 December MVP: creation, 
 | T-05-15 | API | ADMIN creates an enrollment on behalf of Student A | 201; the Enrollment belongs to Student A, not to the admin Account | PO-AUTH-03 | Ready (request shape: S3-01) |
 | T-05-16 | API | ADMIN enrolls a student in a full offering, outside the period, and into an inactive offering | 409 each time; admin actions do not bypass business rules | PO-AUTH-03, PO-12-08 | Ready |
 | T-05-17 | API | INSTRUCTOR tries to create an enrollment (for any student) | 403; nothing created | PO-AUTH-03 | Ready |
-| T-05-18 | API | Student cancels own enrollment; Student cancels another student's; ADMIN cancels one | Own and admin cancellation allowed; another student's 403; the seat count follows the cancellation rule | PO-AUTH-03 | Blocked: no cancel operation in the API contract yet, and the cancellation rule (status vs delete, effect on capacity) is not decided (Arda) |
+| T-05-18 | API | Student cancels own enrollment; Student cancels another student's; ADMIN cancels one | Own and admin cancellation allowed; another student's 403; record kept with a cancelled status; seat freed | PO-AUTH-03, PO-DEMO | Deferred: next release (PO-CANCEL, 2026-12-11); not an MVP acceptance requirement |
 | T-05-19 | API | Student enrolls in an Inactive offering | 409; nothing created | PO-12-08, AD-ENROLL-01 | Ready |
+| T-05-20 | Integration + API | Enrollment exactly at the start instant and exactly at the end instant, given in `Europe/Istanbul` (`+03:00`) | Start accepted, end rejected; API returns ISO-8601 with an offset; result does not depend on the server time zone (`TIMESTAMPTZ`) | AD-RUNTIME-01, AD-ENROLL-01 | Ready |
 
 ### FR-06 — Enter or update grades for assigned courses (PB-06)
 
@@ -285,7 +292,10 @@ Run through the built UI, real API and PostgreSQL with synthetic accounts (§5).
 | AT-09 | E2E | ADMIN creates a Term/Instructor reference, a CourseOffering for an active course, then a student enrolls in it | Offering listed with its capacity and dates; enrollment succeeds inside the period | PO-SCOPE, AD-TERM-01 | Ready (API contract: S3-01) |
 | AT-10 | E2E | ADMIN enrolls Student A on behalf; Student B tries to see A's enrollments; Instructor tries to enroll | A's enrollment visible to A and ADMIN; B denied; Instructor denied | PO-AUTH-03 | Ready |
 
-**Matrix summary (Draft 0.6):** 112 cases; 91 Ready, 8 Blocked, 13 Deferred. **None has been run against a real SIS endpoint yet (§18).**
+**Matrix summary (Draft 0.7):** 115 cases; 94 Ready, 7 Blocked, 14 Deferred. Execution results are in §18 and in the acceptance checklist, not in this table.
+- **Draft 0.7 (#52 decisions of 2026-12-11):**
+  - T-05-18 (cancellation) moved from Blocked to **Deferred** (PO-CANCEL).
+  - 3 cases added (Ready): T-01-16 (first ADMIN bootstrap), T-02-12 (lookup and offering discovery authorization), T-05-20 (Europe/Istanbul enrollment boundaries).
 - **Draft 0.6 (decisions of 2026-12-08 to 2026-12-10 on #52; see the reference table above):**
   - 11 cases moved from Blocked to Ready: T-01-05, T-01-06, T-02-02, T-03-04, T-04-03, T-04-07, T-05-01, T-05-12, T-05-13, AT-01, AT-03. T-01-08 and T-01-12 are reworded and stay Blocked.
   - 12 cases moved to **Deferred** (4 were Blocked, 8 Ready): FR-06/07 (T-06-01…05, T-07-01…06) and AT-04, because grades are P2 and outside the 14 December MVP.
@@ -304,7 +314,7 @@ Run through the built UI, real API and PostgreSQL with synthetic accounts (§5).
   - 2 cross-cutting cases: T-X-05/06;
   - 7 UI cases: T-UI-01…07;
   - 8 acceptance cases: AT-01…08 (AT-07/08 added in Draft 0.3).
-- **Blocked cases (8):** T-01-08 (rate limit), T-01-12 (multi-session), T-02-06 (403 vs 404 for hidden records), T-05-18 (cancellation operation), T-X-01 and T-X-06 (OpenAPI file), T-X-04 (audit scope), T-UI-07 (real Course API).
+- **Blocked cases (7):** T-01-08 (rate limit), T-01-12 (multi-session), T-02-06 (403 vs 404 for hidden records), T-X-01 and T-X-06 (final OpenAPI/route approval, AD-RUNTIME-03), T-X-04 (audit scope), T-UI-07 (real Course API).
 
 ## 7. Usability and accessibility (#67)
 
@@ -352,7 +362,7 @@ The detailed protocol will be a separate document. It is outlined here so that t
 | OQ-08 error schema and codes, 403/404 policy | Arda | **Decided:** body `code`, `message`, `details`, `requestId` and the meaning of 400/401/403/404/409/500 (AD-API-01). Open: exact `code` values; 403 vs 404 for records outside one's scope (T-02-06); several "400 vs 409" and "400 vs 404" choices named in brackets |
 | OQ-09 audit scope | Team | T-X-04 |
 | OQ-12 / OQ-13 PATCH policy | Arda + Nurefşan | **Decided** (PO-12-08, AD-API-01): omitted unchanged, null/blank required rejected, unknown fields rejected, immutable keys, atomic |
-| Enrollment cancellation | Arda | **Open:** PO-AUTH-03 allows cancellation, but the API has no cancel operation and the effect on capacity is not decided (T-05-18) |
+| Enrollment cancellation | Nurefşan | **Decided 2026-12-11:** deferred to the next release (PO-CANCEL); T-05-18 is Deferred |
 | S3-01 OpenAPI reconciliation | Arda | **Open:** `api/openapi.yaml` does not yet reflect AD-API-01/AD-AUTH-06/AD-ENROLL-01 (T-X-01, T-X-06, T-UI-07); DTO field names are named in brackets in Ready cases |
 
 ## 10. Boundaries
@@ -416,6 +426,11 @@ This applies to every built screen. The Course List (PR #70) is the first one.
   - Blocked cases are listed with their owner rather than skipped silently.
 
 ## 13. Change history
+
+**Draft 0.7 (2026-12-11):**
+- Enrollment cancellation is out of the 14 December MVP (PO-CANCEL); T-05-18 is Deferred.
+- Adds AD-RUNTIME-01…03 cases: T-01-16, T-02-12, T-05-20.
+- §18 records the first real runs against PR #75.
 
 **Draft 0.6 (2026-12-11):**
 - Applies the #52 decisions of 2026-12-08 to 2026-12-10 (reference table in §6): PO-12-08, PO-SCOPE, PO-AUTH-03 and Arda's AD-STU, AD-COURSE-01, AD-API-01, AD-ENROLL-01, AD-TERM-01, AD-AUTH-02…06 and AD-CI-01.
@@ -600,15 +615,19 @@ This follows the Product Owner's proposed first flow (#52, §6): login → role 
 
 ## 18. Execution status (2026-12-11)
 
-Nothing in this section is a PASS for a SIS feature. "BLOCKED" means the resource needed to run the stage does not exist yet.
+First independent QA run against the release candidate [PR #75](https://github.com/mert494/student-information-system/pull/75), head `5478b53`, on PostgreSQL 18.7. Row-level results are in [Sprint3_P1_Demo_Acceptance_Checklist.md](Sprint3_P1_Demo_Acceptance_Checklist.md) and findings in [Sprint3_QA_Acceptance_Report.md](Sprint3_QA_Acceptance_Report.md). The case statuses in §9–§12 stay design statuses (Ready, Blocked, Deferred); this section records what ran.
 
-| Stage | Needs | Status |
-| --- | --- | --- |
-| Matrix and acceptance criteria | #52 decisions | **Done** in Draft 0.6 (design only) |
-| Auth/authorization tests (T-01, T-02) | Real `/api/v1/auth/*` endpoints and security filter (#56) | **BLOCKED:** no auth code or PR exists |
-| Student/Course/CourseOffering HTTP QA (T-03, T-04, T-OF) | HTTP candidate for #57/#58 and offering endpoints | **BLOCKED:** no HTTP code or PR exists |
-| Enrollment QA (T-05) | Enrollment endpoint with the AD-ENROLL-01 transaction | **BLOCKED:** no code or PR exists |
-| Database integration (T-X-05, constraints, concurrency) | PostgreSQL schema beyond V1, plus the AD-CI-01 workflow | **Partial:** PR #73 V1 has local evidence by Barış only; not reproduced by QA (no Docker on the QA machine), not hosted |
-| Hosted negative CI (#54 N1–N7) | Authorized hosted runs | **BLOCKED:** not run |
-| UI accessibility (#72) | Built preview page | **Done:** APPROVED on `af9131d` (manual NVDA, keyboard and zoom pass) |
-| End-to-end acceptance (§16) | All P1 slices merged with a demo environment | **BLOCKED** |
+| Stage | Status on `5478b53` |
+| --- | --- |
+| Matrix and acceptance criteria | **Done**: Draft 0.7 (design only) |
+| Hosted CI (AD-CI-01) | **PASS**: run 48839405833, all jobs SUCCESS, including 8 PostgreSQL jobs and the inventory |
+| QA local build | **PASS**: backend 532 tests, lines 84.52%; frontend 105 tests, lines 95.77% |
+| Authentication (T-01) | **PASS**: T-01-01…05, T-01-07, T-01-15. T-01-16 PASS for sequential runs; concurrent attempt NOT RUN |
+| Authorization (T-02) | **PASS**: T-02-01…03, T-02-07, T-02-09, T-02-11, T-02-12. INSTRUCTOR cases ran with database fixture accounts, because no product path creates an INSTRUCTOR Account (report F-10) |
+| Student, Course, CourseOffering (T-03, T-04, T-OF) | **PASS**, except PARTIAL T-03-09 (no enrollments on the deactivated student) and T-04-07 (long text NOT RUN) |
+| Enrollment (T-05) | **PASS**: T-05-01…05, T-05-07 (5 parallel rounds), T-05-09, T-05-14…17, T-05-19. T-05-20 PARTIAL (exact instants NOT RUN). T-05-18 Deferred |
+| Database integration (T-X-02, T-X-05) | **PASS**: empty database migrated V1–V6; data kept after backend and PostgreSQL restarts; rejected requests change nothing |
+| Error bodies (T-X-08) | **PASS** for 400, 401, 403, 404, 409; 500 not triggered |
+| Hosted negative CI (#54 N1–N7) | Not rechecked in this run |
+| UI accessibility | Login (PR #72) APPROVED on `af9131d`. New screens on `5478b53`: PARTIAL, two MINOR findings (F-06, F-09); screen reader NOT RUN |
+| End-to-end acceptance (§16, AT-01…10) | **PASS**: AT-02, AT-03, AT-05, AT-06, AT-07, AT-09 (checklist demo D1–D11). **PARTIAL**: AT-01 (INSTRUCTOR checked by HTTP only), AT-08 (inactive student's enrollment attempt by HTTP; the UI does not offer it), AT-10 (this build has no ADMIN enrollment list). AT-04 Deferred. UI steps ran in the in-app browser; the native Chrome repeat is NOT RUN as of 2026-12-13 |

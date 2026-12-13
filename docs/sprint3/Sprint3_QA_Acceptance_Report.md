@@ -1,9 +1,10 @@
 # Sprint 3 QA Acceptance Report
 
-**Version:** Skeleton 0.1, 2026-12-11. Not a final report: most stages have nothing to test yet.
+**Version:** 0.3, 2026-12-13. Status update on the same release candidate (0.2, 2026-12-11: first independent run).
 **Author:** Ahmet (`ahmetserdar41`), independent QA
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#52](https://github.com/mert494/student-information-system/issues/52) (decisions), [#54](https://github.com/mert494/student-information-system/issues/54) (CI negatives), [#55](https://github.com/mert494/student-information-system/issues/55) (PostgreSQL)
-**Test design:** [Sprint3_Test_Strategy_and_Matrix.md](Sprint3_Test_Strategy_and_Matrix.md), Draft 0.6 (112 cases: 91 Ready, 8 Blocked, 13 Deferred)
+**Test design:** [Sprint3_Test_Strategy_and_Matrix.md](Sprint3_Test_Strategy_and_Matrix.md), Draft 0.7 (115 cases: 94 Ready, 7 Blocked, 14 Deferred)
+**Row-level results:** [Sprint3_P1_Demo_Acceptance_Checklist.md](Sprint3_P1_Demo_Acceptance_Checklist.md), Draft 0.2
 
 ## 1. Rules for this report
 
@@ -21,47 +22,90 @@
 
 | Item | Value |
 | --- | --- |
-| Combined backend PR | [TODO] (not published as of 2026-12-11) |
-| Release-candidate SHA | [TODO] |
-| Hosted CI run (unit + PostgreSQL integration, AD-CI-01) | [TODO] |
-| Demo environment start commands (S3-14) | [TODO] |
+| Candidate PR | [PR #75](https://github.com/mert494/student-information-system/pull/75), Draft, base `codex/ci-postgres-integration` (PR #74) |
+| Release-candidate SHA | `5478b53`, tree `71db31030fd06ba6bcc0bcea4ef5984cd4d71301` |
+| Hosted CI on this SHA (AD-CI-01) | Run 48839405833: **all SUCCESS**: backend unit, frontend unit, PostgreSQL inventory and 8 PostgreSQL jobs (`postgres-it`, student, course, application, enrollment, authentication, http, runtime-persistence-it) |
+| QA local build | Backend `clean verify`: 532 tests, 0 failures; JaCoCo lines 961/1137 = 84.52%, branches 424/557 = 76.12%; HTTP contract 5 and guard 1 PASS. Frontend: 105 tests, lines 385/402 = 95.77% |
+| QA runtime | PostgreSQL 18.7 on 127.0.0.1; built backend jar with the `postgres` profile and authentication on; Vite dev server; built-in Chromium 156 browser. **Native Chrome re-run of the UI rows: NOT RUN** as of 2026-12-13 (the Chrome automation extension was not connected; the in-app browser is not counted for UI acceptance, per Mert) |
+| Author evidence | Mert, 2026-12-11: PostgreSQL 126/126, health HTTP 5/5. Barış, final C package: PostgreSQL 126/126 (reported by Mert, 2026-12-13; QA has not seen that log). The hosted run above is the QA evidence for these |
+| SHA re-check, 2026-12-13 | PR #75 head is still `5478b533853cfaf9e91d37cf3ec4b71173755741`; hosted run 48839405833 still 12/12 green |
 
-## 3. Results by P1 area
+## 3. Results by P1 area (QA run on `5478b53`, 2026-12-11)
 
-| Area | Matrix cases | Status (2026-12-11) | Evidence |
+| Area | Matrix cases | Status | Evidence |
 | --- | --- | --- | --- |
-| Authentication (FR-01) | T-01-01…15, AT-01 | BLOCKED: no auth endpoint or PR | — |
-| Authorization (FR-02) | T-02-01…11, AT-05, AT-10 | BLOCKED: no security filter or PR | — |
-| Student CRUD (FR-03) | T-03-01…12, AT-07 | BLOCKED: no HTTP candidate | — |
-| Course CRUD (FR-04) | T-04-01…10, AT-02 | BLOCKED: no HTTP candidate | — |
-| CourseOffering | T-OF-01…08, T-05-12/13, AT-09 | BLOCKED: no code | — |
-| Enrollment (FR-05) | T-05-01…19, AT-03, AT-08 | BLOCKED: no code | — |
-| Database foundation (#55, PR #73) | T-X-05 | PASS (author evidence) for V1 at tree `09aca5f`; QA re-run NOT RUN (no Docker on the QA machine); hosted BLOCKED (AD-CI-01 workflow not implemented) | PR #73 review |
-| CI negatives (#54) | N1–N7, CI-INT | BLOCKED: hosted negative runs not authorized yet | #54 evaluation |
-| Auth UI accessibility (PR #72) | §11 checklist | PASS on `af9131d` (manual keyboard, NVDA 2026.3.2, 200% zoom, 320 px) | PR #72 approval |
-| Grades (FR-06/07), advisor approval, prerequisites | T-06, T-07, AT-04, T-05-06 | DEFERRED (PO-SCOPE, 2026-12-09) | — |
-| End-to-end run (§16) | AT-01…10 | BLOCKED | — |
+| Authentication (FR-01) | T-01-01…05, T-01-07, T-01-15, AT-01 | **PASS**, including the 900 s expiry and an Inactive Account. AT-01 PARTIAL: INSTRUCTOR login checked by HTTP only | Checklist A-01…A-06, X-06; bootstrap negatives below |
+| First ADMIN bootstrap (AD-RUNTIME) | T-01-16 | **PASS** for sequential runs: first run creates one ADMIN; second run exit 3 with no change; no console exit 2; no HTTP endpoint (401). Concurrent attempt NOT RUN | Database: one ADMIN, Argon2id hash |
+| Authorization (FR-02) | T-02-01…03, T-02-07, T-02-09, T-02-11, T-02-12, AT-05, AT-10 | **PASS** (lookups without a token 401). AT-10 PARTIAL: this build has no ADMIN enrollment list ("Genel yönetici kayıt listesi bu sürümde sunulmaz") | Checklist R-01…R-05, E-05, E-06 |
+| Student CRUD (FR-03) | T-03-01…05, T-03-07 | **PASS**; UI field errors MINOR (F-06). T-03-09 PARTIAL (student had no enrollments) | Checklist S-01…S-06 |
+| Course CRUD (FR-04) | T-04-01…06, T-04-09 | **PASS**. T-04-07 PARTIAL: `3.555` stored without rounding; 200-character code and name NOT RUN | Checklist C-01…C-04 |
+| CourseOffering | T-OF-01…05, T-05-12/13, AT-09 | **PASS**. Note: an Inactive course gives 400, while T-OF-04 notes 409 as Arda's expected code | Checklist O-01…O-06 |
+| Enrollment window and time zone | T-05-20 | **PARTIAL**: `+03:00` stored as UTC; a time without an offset gives 400; open, closed and future windows behave correctly. The exact start and end instants NOT RUN | Checklist D4–D5, E-03 |
+| Enrollment (FR-05) | T-05-01…05, T-05-07, T-05-09, T-05-14…17, T-05-19, AT-03, AT-08 | **PASS**, including 5 parallel rounds on capacity 1. AT-08 enrollment attempt by HTTP (the student UI does not offer the attempt) | Checklist E, AE, V, X-05 |
+| Enrollment cancellation | T-05-18 | **DEFERRED** (PO-CANCEL, 2026-12-11) | — |
+| Error bodies and no partial change | T-X-02, T-X-08 | **PASS** for 400, 401, 403, 404 and 409; an unexpected 500 was not triggered | Checklist X-01, X-02 |
+| Persistence across restarts | T-X-05, AT-06 | **PASS** (backend and PostgreSQL restarted) | Checklist X-04 |
+| Accessibility of the new screens | Checklist §5.10 | **PARTIAL**: K-04 PASS; K-03 and K-05 FAIL (MINOR); K-01/K-02 only partly run. Screen reader (NVDA, T-UI-03) NOT RUN on these screens | F-06, F-09 |
+| CI inventory (#71 finding) | AD-CI-01 | **PASS (hosted)**: inventory and `postgres-it` jobs green on `5478b53`; QA did not repeat the inventory locally | F-05 |
+| CI negatives (#54) | N1–N7 | Not rechecked in this run | F-04 |
+| Grades, advisor approval, prerequisites | T-06, T-07, AT-04, T-05-06 | **DEFERRED** (PO-SCOPE) | — |
 
-## 4. Open QA findings
+## 4. QA findings
 
-| ID | Grade | PR / area | Finding | Status |
+| ID | Grade | Area | Finding | Status |
 | --- | --- | --- | --- | --- |
-| F-01 | MINOR | PR #73 | `--spring.profiles.active=dev` fails to start: DataSource URL not specified | Open; no reply as of 2026-12-11 |
-| F-02 | MINOR | PR #73 | Integration test evidence (90 files) exists only on the author's machine; no hosted run on the head SHA | Open |
-| F-03 | MINOR | PR #72 | `aria-invalid` stays set while the user retypes; password placeholder looks like an entered password | Open (non-blocking, noted in approval) |
-| F-04 | MAJOR | #54 | No hosted negative CI evidence; blocks #54 closure and QA exit | Open |
+| F-01 | MINOR | PR #73 | `--spring.profiles.active=dev` fails to start: DataSource URL not specified | Open; not rechecked on #75 |
+| F-02 | MINOR | PR #73 | Integration test evidence existed only on the author's machine | **Closed by #75**: hosted PostgreSQL jobs green |
+| F-03 | MINOR | PR #72 | `aria-invalid` stays set while the user retypes; password placeholder looks like an entered password | Not rechecked in detail; `aria-invalid` is set after a failed login on `5478b53` |
+| F-04 | MAJOR | #54 | No hosted negative CI evidence | Open; not rechecked in this run |
+| F-05 | MAJOR | PR #71 | `postgres-it` Failsafe also ran `HealthControllerHttpIT`; inventory rejected the duplicate suite ([review](https://github.com/mert494/student-information-system/pull/71#pullrequestreview-6298245332)) | **Fixed in #75** per the hosted run; local inventory re-run NOT RUN |
+| F-06 | MINOR | UI, Student and Offering forms | After an invalid submit (client or server), focus goes to `<body>`; no field gets `aria-invalid` or `aria-describedby`; only a form-level message | Open |
+| F-07 | MINOR | UI messages | An old success message ("Ders kaydedildi.") stays next to a new 409 error; a 409 message stays after "Kayıtlarımı yenile"; the student offering list is not refreshed after enrolling (a full offering is still offered) | Open |
+| F-08 | MINOR | UI and API messages | 409 always says "unique fields, activity, capacity and period" and `details` is empty, so the user cannot tell "full" from "closed"; an end-before-start offering shows "Zorunlu alanlar boş bırakılamaz" (required fields empty) | Open; the PO demo only needs "rejected", so not blocking |
+| F-09 | MINOR | UI reflow | At 512 px (200% zoom) and 320 px the session bar is 30 px wider than the viewport; "Çıkış Yap" needs horizontal scrolling | Open |
+| F-10 | MINOR | Provisioning | No product path creates an INSTRUCTOR Account: the CLI `instructor` command makes only the Instructor reference, and `AccountProvisioningService` has no caller for that role. QA inserted two INSTRUCTOR Accounts into the test database to run R-03 and E-06. An INSTRUCTOR also gets 403 on its own offerings | Open; Arda and Nurefşan to confirm this is acceptable for the 14 December MVP |
+| F-11 | MINOR | UI login | The field says "E-posta veya Kullanıcı Adı" with an e-mail placeholder, but e-mail login returns 401; only the username works | Open |
 
-No BLOCKER and no critical security finding so far. The backend security code does not exist yet, so this says nothing about its safety.
+**Security:** no BLOCKER and no critical security finding. Checked: generic 401 for wrong password and unknown user; forged, edited and `alg: none` tokens rejected; logout revokes the session server-side; the token is kept only in tab memory; mass-assignment fields (`role`, `studentId`) rejected; STUDENT and INSTRUCTOR get 403 on admin calls; no secret, token or hash in responses or logs.
 
-## 5. Checks for the combined backend PR (to run when it is published)
+**Product question (not a defect):** Student Number is case-sensitive (`qa-0001` and `QA-0001` are two students), as AD-STU says. Nurefşan may want to confirm this rule.
 
-- Diff matches AD-STU, AD-COURSE-01, AD-ENROLL-01, AD-TERM-01, AD-AUTH-02…06 and AD-API-01; V1 not edited; migrations V2–V4 in order.
-- No secret, JWT key, real password or `.env` in the diff or logs (T-01-15).
-- Hosted CI green on the exact head SHA, with the PostgreSQL integration job required and not skipped (AD-CI-01).
-- Unit coverage ≥ 50% from the JaCoCo report; test counts match the PR text.
-- Matrix cases T-01…T-05, T-OF, T-X-08/09 run by QA against the built backend; every result recorded with the SHA.
-- Error bodies leak nothing internal (T-X-08).
+## 5. Environment notes
+
+- The operator CLI reads passwords only from a real console. Pasting into the hidden password prompt stored a different value on the first attempt; typing worked. QA deleted that one unusable ADMIN row from the test database and bootstrapped again. This is a usability note for the operator runbook, not a product defect.
+- Test data and the QA database are local and synthetic. They are deleted after the run.
 
 ## 6. Decision
 
-**QA acceptance: NOT GIVEN.** The P1 backend features are not implemented in any PR. This section is completed only after §3 is filled for a release-candidate SHA.
+**QA recommendation: ACCEPT the P1 scope on `5478b53`, with conditions.**
+
+- Every P1 row in the checklist ran on PostgreSQL at this SHA. Hosted CI is green on the same SHA. No BLOCKER and no critical security finding.
+- Conditions:
+  1. the UI rows are repeated in native Chrome on the same SHA (the 15-minute expiry check has already passed);
+  2. Arda and Nurefşan confirm F-10 (no INSTRUCTOR account path) is acceptable for the MVP;
+  3. the MINOR findings F-06…F-11 are tracked as issues or fixed;
+  4. the release is built from this SHA or a later SHA that QA re-checks. A merge that changes the tree needs a new hosted run.
+- Not run in this pass, and not blocking in QA's view: concurrent bootstrap, the exact start and end instants of the window, 200-character course text, an unexpected 500, and a screen-reader pass on the new screens. They stay open in the matrix.
+- Final acceptance per feature is the PO's decision (checklist §6).
+
+## 7. Status summary, 2026-12-13
+
+Checklist rows on `5478b53` (63 rows): **55 PASS, 4 PARTIAL, 2 FAIL, 0 BLOCKED, 2 DEFERRED**.
+
+- PARTIAL: S-02, S-06 (UI field errors, F-06), K-01, K-02 (keyboard and zoom only partly run).
+- FAIL: K-03 (focus after an invalid submit, F-06, MINOR) and K-05 (reflow at 320 px, F-09, MINOR).
+- DEFERRED: CX-01, CX-02 (enrollment cancellation, T-05-18, PO-CANCEL).
+- NOT RUN: the native Chrome repeat of the UI rows; concurrent bootstrap; exact window start and end instants; 200-character course text; an unexpected 500; screen reader (NVDA) on the new screens; local inventory re-run; #54 negatives.
+
+| Area Mert asked about | Status | Note |
+| --- | --- | --- |
+| Real ADMIN/STUDENT browser flows | **PASS in the in-app browser; native Chrome NOT RUN** | Same flows also PASS over HTTP |
+| Authorization | **PASS** | STUDENT and INSTRUCTOR 403; no token 401 |
+| Ownership | **PASS** | A student sees only own enrollments; `studentId` in the body rejected |
+| Duplicate and capacity | **PASS** | 409; 5 parallel rounds never exceeded capacity |
+| Session revocation | **PASS** | Token after logout 401; expiry 401 |
+| Restart persistence | **PASS** | Backend and PostgreSQL restarts |
+| Accessibility | **PARTIAL** | K-03, K-05 FAIL (MINOR); NVDA NOT RUN |
+| Cancellation | **DEFERRED** | PO decision |
+
+**Blocking findings:** none in the product (no BLOCKER, no MAJOR on `5478b53`, no critical security finding). F-04 (#54, MAJOR) is a CI evidence gap and was not rechecked. The only open acceptance condition from QA's side is the native Chrome repeat of the UI rows (§6, condition 1).
