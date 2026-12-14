@@ -1,0 +1,87 @@
+package com.example.sis.persistence;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.example.sis.SisFoundationApplication;
+import com.example.sisdrift.InvalidSchemaInfo;
+import com.example.sisfixture.SchemaInfo;
+import jakarta.persistence.EntityManagerFactory;
+import java.time.Instant;
+import java.util.UUID;
+import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
+import org.hibernate.tool.schema.spi.SchemaManagementException;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/** Explicit -Ppostgres-it only, with an externally supplied disposable PostgreSQL. */
+class PostgresPersistenceIT {
+    @TestConfiguration(proxyBeanMethods = false)
+    @EntityScan(basePackageClasses = SchemaInfo.class)
+    static class FixtureMapping { }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @EntityScan(basePackageClasses = InvalidSchemaInfo.class)
+    static class InvalidMapping { }
+
+    private SpringApplicationBuilder application(Class<?> mapping) {
+        return new SpringApplicationBuilder(SisFoundationApplication.class, mapping)
+                .web(WebApplicationType.NONE).profiles("postgres");
+    }
+
+    private void assertMigrated(ConfigurableApplicationContext context) {
+        assertEquals("validate", context.getEnvironment().getProperty("spring.jpa.hibernate.ddl-auto"));
+        assertEquals("1", context.getBean(Flyway.class).info().current().getVersion().getVersion());
+        var jdbc = JdbcClient.create(context.getBean(DataSource.class));
+        assertEquals(1L, jdbc.sql("select count(*) from flyway_schema_history where success and version = '1'")
+                .query(Long.class).single());
+        assertEquals("PostgreSQL", jdbc.sql("select split_part(version(), ' ', 1)").query(String.class).single());
+        assertEquals("18.7", jdbc.sql("show server_version").query(String.class).single().split(" ")[0]);
+    }
+
+    @Test
+    void jpaWritesCommitAndSurviveACompleteApplicationRestart() {
+        String marker = "jpa-" + UUID.randomUUID();
+        Instant createdAt;
+        try (var context = application(FixtureMapping.class).run()) {
+            assertMigrated(context);
+            try (var entityManager = context.getBean(EntityManagerFactory.class).createEntityManager()) {
+                entityManager.getTransaction().begin();
+                var row = entityManager.find(SchemaInfo.class, 1L);
+                assertNotNull(row);
+                createdAt = row.createdAt();
+                row.marker(marker);
+                entityManager.getTransaction().commit();
+            }
+        }
+        try (var context = application(FixtureMapping.class).run()) {
+            assertMigrated(context);
+            assertEquals(0, context.getBean(Flyway.class).migrate().migrationsExecuted);
+            try (var entityManager = context.getBean(EntityManagerFactory.class).createEntityManager()) {
+                var row = entityManager.find(SchemaInfo.class, 1L);
+                assertEquals(marker, row.marker());
+                assertEquals(createdAt, row.createdAt());
+            }
+        }
+    }
+
+    @Test
+    void hibernateRejectsAMappingWithAMissingColumnWithoutCreatingIt() {
+        var error = assertThrows(RuntimeException.class, () -> {
+            try (var ignored = application(InvalidMapping.class).run()) {
+                fail("Hibernate must reject the missing column");
+            }
+        });
+        Throwable cause = error;
+        while (cause.getCause() != null && !(cause instanceof SchemaManagementException)) {
+            cause = cause.getCause();
+        }
+        assertInstanceOf(SchemaManagementException.class, cause);
+        assertTrue(cause.getMessage().contains("missing_column"));
+    }
+}
