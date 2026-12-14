@@ -1,0 +1,1519 @@
+{
+  "product_snapshot": "5390983f2fed45be9c4dcd958c4a13152d912610",
+  "review_base": "ca409b61d2853198c73213211004f84e08254f41",
+  "contributor_commits": [
+    {
+      "new_commit": "374ffcd8e20a0f661e612a6ab5c2fae08a3e6b47",
+      "original_author": "mert494",
+      "subject": "feat(frontend): add synthetic Course List UI foundation",
+      "original_sha_record": "git show commit body: cherry picked from commit"
+    },
+    {
+      "new_commit": "8eb27fa91ee748a87af4290f2d114facbabc04f7",
+      "original_author": "Azra Ya\u011fmur \u00d6ztegil",
+      "subject": "feat(ui): add modular auth session UI (#61) and role navigation skeleton (#63)",
+      "original_sha_record": "git show commit body: cherry picked from commit"
+    },
+    {
+      "new_commit": "aeae22655d0f787fa7520838c7b2e1c4eceb419e",
+      "original_author": "mert494",
+      "subject": "fix(ui): address PR #72 auth and navigation QA findings",
+      "original_sha_record": "git show commit body: cherry picked from commit"
+    },
+    {
+      "new_commit": "7dc4359fb28d5029aee3c7c80e2373a35773f4e2",
+      "original_author": "mert494",
+      "subject": "test(ui): stabilize async auth focus assertions",
+      "original_sha_record": "git show commit body: cherry picked from commit"
+    },
+    {
+      "new_commit": "d0e696aeb15c9ab55989d798947d5de5da70bf6f",
+      "original_author": "Azra Ya\u011fmur \u00d6ztegil",
+      "subject": "feat(auth): add session tests, a11y refinements, and default-deny nav",
+      "original_sha_record": "git show commit body: cherry picked from commit"
+    },
+    {
+      "new_commit": "00ad37d68eafeade22b953662959bca29f5abc7f",
+      "original_author": "Azra Ya\u011fmur \u00d6ztegil",
+      "subject": "chore(auth): remove UTF-8 BOM from frontend files",
+      "original_sha_record": "git show commit body: cherry picked from commit"
+    },
+    {
+      "new_commit": "d2736177b2a52ea1146abedbdb2a77df6e94ddfb",
+      "original_author": "mert494",
+      "subject": "test(backend): add HTTP contract tests and execution guard",
+      "original_sha_record": "git show commit body: cherry picked from commit"
+    }
+  ],
+  "files": {
+    ".env.example": {
+      "sha256_product539": "e02f64e92e9783ba39ebad9acdaa035a1e76096ed08bf95d9018d57191bea1e0",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    ".gitattributes": {
+      "sha256_product539": "7ab72b23b98e96a8c10c762ac6c8e9537fc64350b1b1a620710c527a52d7097a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    ".github/ISSUE_TEMPLATE/bug_report.md": {
+      "sha256_product539": "1709fe7007ff94174be775d89415a7fa244da0572a27e5eb1744753bd6348096",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    ".github/ISSUE_TEMPLATE/documentation.md": {
+      "sha256_product539": "f712f35b0e7ca26b1b3bd33cc4c8701b99f8ae733267379f5c2391d3ac076d07",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    ".github/ISSUE_TEMPLATE/feature_request.md": {
+      "sha256_product539": "5a08da9e2451830a25625cc514b9f3b6ca5eb73df37e7896bcad0f6b1c428379",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    ".github/pull_request_template.md": {
+      "sha256_product539": "cfa14b25555f39e9c2cff3c723b0600b66fde90fcaab11ecdbba130dc694a29d",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    ".github/workflows/ci.yml": {
+      "sha256_product539": "f9d103beef18fe50ecd78cb8e4d80d4285c96687b143a805d3394eb562f871f3",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    ".gitignore": {
+      "sha256_product539": "df92c273e8dcb4d6d29e70d1ccb6c9203e1b57dd98cb91e80c02ca724e7ecb04",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "AGENTS.md": {
+      "sha256_product539": "2e9d37accc6e97b226955be15f84414bf6eaba324011121c16806c258a504b93",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "CONTRIBUTIONS.md": {
+      "sha256_product539": "9fc0f527097940df711a35a421f18d1d6f6b742bf48ddeb36a7c15e515e470a2",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "LICENSE": {
+      "sha256_product539": "223e966a1d1b03119efdb99b970e5943e27d1ef87093793171bb2246e7cfe97d",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "README.md": {
+      "sha256_product539": "87f7a812e229f4b3d8b8007c396f23144e8dd58b44884b47b253e2805d2e0310",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "api/openapi.yaml": {
+      "sha256_product539": "97865d6f0c687d9105b08307175c797b45b451f1e4fae68707b8250fc7c7189d",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/.mvn/wrapper/maven-wrapper.properties": {
+      "sha256_product539": "c73eb2fb2ac4e79e395560a76f79aa86e867581707a24236c5284a9074358ea7",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/mvnw": {
+      "sha256_product539": "cae96cef89ebea3531221f4ae17c23cf8edf67d00eae8306d4186ae1bbed4d02",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/mvnw.cmd": {
+      "sha256_product539": "46eedb8419bd14fe70d5bb2916d7b6f51806e51b39d5b76a42610384ca929c1c",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/pom.xml": {
+      "sha256_product539": "755f487d0256932f0c32cb0129b754c07317a6b582b21fd49b83dee729119c72",
+      "origin": "PR69/PR73/PR74 foundation",
+      "upstream": [
+        {
+          "pr": 71,
+          "original_head": "faea5abdcff7d70b39aa031bca0737aeb357a380",
+          "byte_identical": false,
+          "disposition": "reconciled in full functional candidate; see architecture matrix"
+        }
+      ]
+    },
+    "backend/src/main/java/com/example/sis/SisFoundationApplication.java": {
+      "sha256_product539": "9b073190e131e962e31d87aba484f2c94ebd0b65d417e1928adad753e2f55e40",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/main/java/com/example/sis/api/contract/ApiErrorResponse.java": {
+      "sha256_product539": "77047d210f9bdacadc455eb7d0c7c024bb73bb1796304fd036b27e50970a7479",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/contract/ApiExceptionMapper.java": {
+      "sha256_product539": "f5fab6cb38bdcb75fa1d9335cbbe40c56767bad77426c6807ff90f97a435027d",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/contract/ApiFailure.java": {
+      "sha256_product539": "4eeb1cb5102b4c494691b786aafdf288e270d282622ee484c5127a63aa838c4e",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/contract/CourseCreateRequest.java": {
+      "sha256_product539": "caebaa685798da01ddb293d10e0093b63631ae884c9c20a099cac5745528930a",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/contract/CourseResponse.java": {
+      "sha256_product539": "01082b44352dd03b48f427ab4eb14821c319b5648c1ca9c840adc90e48cfc75f",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/contract/StudentCourseDtoMapper.java": {
+      "sha256_product539": "6db04faa385f7dde84dbacccc86e53c4345a396533c7397006f9b4e4ffab1e00",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/contract/StudentCourseJsonDecoder.java": {
+      "sha256_product539": "f75abad8eb87cb181f3ca61eaddcc40409a99ea7d0bbb27823d3bcdbcf3fdd15",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/contract/StudentCreateRequest.java": {
+      "sha256_product539": "4d5a42c600c046ca8b5c41d3da2532bd4801c3ff9eca54a7fa0b96a933f1bf51",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/contract/StudentResponse.java": {
+      "sha256_product539": "949c0033b7bae43c0bb339de0299372a86793c0d224ba1cb326b593791182dc5",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/CourseHttpController.java": {
+      "sha256_product539": "fe27d380de8e53c987da80f888d8b109bed52f427751cca627939b1e133a1737",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/CourseOfferingCreateRequest.java": {
+      "sha256_product539": "f2dd1a3b2eb5b2a8a8e74e9e5dd66ef327812bb6b5031fdf9c2d46ad6b5df81b",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/CourseOfferingHttpController.java": {
+      "sha256_product539": "dec90747e15754ad6a8b4e6d5f2a285c99c410fa677aa326f1b9d321c355a5cd",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/CourseOfferingHttpService.java": {
+      "sha256_product539": "0dc95ffb0813aeb5f84cb4b8b69fc96f00f5ad884f0a20e3565571e5b4fb5318",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/CourseOfferingJsonDecoder.java": {
+      "sha256_product539": "5048b34ed82d27cab46bd1eced27510f2f430a3ca1ab9cd37974d6b0318e7137",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/CourseOfferingResponse.java": {
+      "sha256_product539": "55b9daa36c8191fb0ebf98a4f981801c63d824d22f74ff012b76749e5f3e0af6",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/EnrollmentCreateRequest.java": {
+      "sha256_product539": "70e863edc46c9d5ac898262d7ccd9b6c1b64943e9414850c98ac6ef766b5ecd2",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/EnrollmentHttpController.java": {
+      "sha256_product539": "90181e268c26d1b763fbe29efdeaf7b7cc7dc7d9a47f3689fe446a867cccf8f0",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/EnrollmentHttpService.java": {
+      "sha256_product539": "928089d1aed8898f28b6699714cd9e2b9b9474d6ec57da34a707583a461b9133",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/EnrollmentJsonDecoder.java": {
+      "sha256_product539": "ce52bbf3c66d1352ce1e2e9cc59007b6366be1fe12649affbccad153691698d9",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/EnrollmentResponse.java": {
+      "sha256_product539": "2fb798f393d7f78a1f5d05354ae857107214cd765363e95f20bd70093c953a20",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/RuntimeLookupController.java": {
+      "sha256_product539": "4648dc7a9906a4eec93bb8d7bb896e4c1834d900862df3832dc886c4098e3573",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/RuntimeLookupService.java": {
+      "sha256_product539": "a8adf322f644317353e991c0f5be081b80c563d66db26f2ec7dfe1c93ef1d87c",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/StudentCourseHttpErrors.java": {
+      "sha256_product539": "d39108ff65affa157881f69159b1655f697cc1be27be600fd7cfc145242cf98e",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/StudentCourseHttpService.java": {
+      "sha256_product539": "52058fc584c2f2c5e449fe15e399be09968fa68f8184e0694f55de6084d43e0c",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/api/http/StudentHttpController.java": {
+      "sha256_product539": "93828b60cd6a0c821d79ef169e645495c3966ba95d7696c9c109d7ee8f0e9ece",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/application/FieldUpdate.java": {
+      "sha256_product539": "89249f6d8521993911f873219607b6d24cfae2c6d3611e5b683db487206d2bdc",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AccessTokens.java": {
+      "sha256_product539": "f3d75edb5f8a21b263535db2f5f72185c4460a4603f650b8d7a4b4470a8a4650",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AccountAuthenticationService.java": {
+      "sha256_product539": "e34be15abd78970fc2f425109aa89cc09f604a120f006be81de9859df808eb4c",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AccountAuthorizationService.java": {
+      "sha256_product539": "cfed0e69034f625bcd16d32c55eb35646e2b2c3eee6556df8be9f4be20b4ac4a",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AccountPrincipal.java": {
+      "sha256_product539": "86dac9490e2642b21391bed89cd0086c09602d464e65933e37be5cf3c00a2556",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AccountProvisioningService.java": {
+      "sha256_product539": "8d3e3f061ad4d15e77650737756fa6fef5f82916c2c91663abb9f2b7aab0c3e8",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AccountRole.java": {
+      "sha256_product539": "819f9dab2704220cb08003624446733ba48d39e85216878ab52044364c6df64a",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AccountSessionStore.java": {
+      "sha256_product539": "0c9795da7e46e35a4abf495e6839efa212008d45518bb1b3a6cd8be277c80e3d",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AuthenticationConfiguration.java": {
+      "sha256_product539": "bf6cf9f617054415d8f453fe5dea94897c96054b00f7e282abc275ddee39ea18",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AuthenticationFailed.java": {
+      "sha256_product539": "d6d06064a548f8a68fe2dd9a687b5f5bffbee69f4881582274bf1cdc7bb2e050",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/AuthenticationSecurity.java": {
+      "sha256_product539": "f3738351eca38e3593e1591e8877757e0eb83ddd6d3cff2231483d601c853c7f",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/InitialAdminBootstrap.java": {
+      "sha256_product539": "857e0054938fec4d548e81f0f023cac6b6bb5a6855f567cdd6d63ab2f59b6926",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/OperatorProvisioningService.java": {
+      "sha256_product539": "e679fe16e3b38421f8f52c7b1933af38bcfa757f11d1075fa13a68a1034ddd87",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/PasswordHashing.java": {
+      "sha256_product539": "1fb047cda8099588c65f2ec264799ddd3867ee4e4a8c18ba3288f798eb658ef1",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/UsernameNormalization.java": {
+      "sha256_product539": "32eceb007724eda0c6d18da99f942711b88d2ffcc821e85d9f6f60667ea46ac3",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/http/AuthenticationHttpController.java": {
+      "sha256_product539": "424d915c4464cb98d73e38f725e9870e756edffb9ae36cf02a8e0b275b5f342f",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/http/AuthenticationHttpErrors.java": {
+      "sha256_product539": "078e38089bdda51151fb2d1b5ef26ca07e718a99cd64d3fc73f27e24374edf6a",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/http/AuthenticationJsonDecoder.java": {
+      "sha256_product539": "09ce5d8dde2fe8febc82577619e7a94bee178f78cbe082d189ad6d8bdc9d4634",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/http/LoginRequest.java": {
+      "sha256_product539": "c28df01b715611ead577053dd2d37bb4680fd85262b1b04aa3ca322827847fc8",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/auth/http/LoginResponse.java": {
+      "sha256_product539": "8044848195ca44bd5decd52d6b620ad1c312537ade72c7ea83c7798468b984f0",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/course/application/CourseUpdateCommand.java": {
+      "sha256_product539": "9782750b4a0801fce82c152fc82f236f4b4e946a6de486347df9c2636178c564",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/course/domain/CourseStatus.java": {
+      "sha256_product539": "6b0bc41fec33405a423efb3029bcccb4bde3a926573884f4029f13eb7c28974f",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/course/persistence/Course.java": {
+      "sha256_product539": "fc7bbcb6c60462ecfaf2d63449d76b14c160556c5cdf2e4a7b9dd0ce4c39c5f7",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/course/persistence/CoursePersistenceService.java": {
+      "sha256_product539": "55965d9dd253d596e3db70722ab7dadb611eb8d69ef31e0770a52557cec1cdc8",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/course/persistence/CourseRepository.java": {
+      "sha256_product539": "d5da83a42f3ab0d3574685b26736e9f72e21bd34394023d760e4867113118634",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/course/validation/CourseCodeRules.java": {
+      "sha256_product539": "974905b14b4f1af79c182700b3b8f8b70d9ef072c24ca57ea31abd7f52a0d418",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/course/validation/CourseCreditRules.java": {
+      "sha256_product539": "f97108d0f52282fcf06f859c01664cef7b2771fe0d782c324b6ea9181006790a",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/course/validation/CourseNormalizationService.java": {
+      "sha256_product539": "b0f6b1f501e83e4a1dcc591357ba322b36dbbd0d20045051b2fc3501fd55e8d9",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/department/persistence/Department.java": {
+      "sha256_product539": "1d2d6ca45cc68ffbb13658207c3d6643b000a424a85a827bc67e48faffb799da",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/department/persistence/DepartmentPersistenceService.java": {
+      "sha256_product539": "ddc6ae5bf28c75ee9b1b859e1bf7a88d807071adb862182054e223e8f0feb2d3",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/department/persistence/DepartmentRepository.java": {
+      "sha256_product539": "dac58bf236a11813e925b917f7de0d0bc4a15eaef314ea25aa76f6930b44f6a7",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/application/AtomicEnrollmentPort.java": {
+      "sha256_product539": "645e83caa282b5e7c5353ec5a3c20eed8c7726302a10514c81025ab7195d0009",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/application/EnrollmentApplicationService.java": {
+      "sha256_product539": "29cc912968c5d6b3f9b44bd707d2ab785d0a5daf4b77bf1a2ae0a6a2e54ea7ef",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/application/EnrollmentApplicationWiring.java": {
+      "sha256_product539": "77601140c899c2dafe4d14753268c10e4f7125f0bb3c61baec0b40ead4fa6cb8",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/application/EnrollmentCommand.java": {
+      "sha256_product539": "e3c73b8eba447f9595139ade0189eb2f615b68d0487dc18a2b384ff3684fb495",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/application/EnrollmentFactsPort.java": {
+      "sha256_product539": "a39fd5a4060ed3c2fae1e5d2cce6240d21b203a536624b7a959ff336df5957f6",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/application/EnrollmentOutcome.java": {
+      "sha256_product539": "a10ceaacdddfc54cbc708e97c5d81d4b9b98e31e6a336c6e662b334123850f36",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/domain/CourseOfferingConfiguration.java": {
+      "sha256_product539": "2afcff9aa481a90ed4f28c345d5462027702b2090e21881155fb0b538880101f",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/domain/CourseOfferingPolicy.java": {
+      "sha256_product539": "843c40a257af27eb5531fef48251a1b8490681478d415dd220720ddc169a28a1",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/domain/CourseOfferingState.java": {
+      "sha256_product539": "031df368c95e4b4dc97c026c8c8bd833137fa14241ddbbbe3e600ce83e64ddfb",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/domain/CourseOfferingStatus.java": {
+      "sha256_product539": "fd732abef491a7082e6e083ad2a2bd69b491756db2ed7d52db1249720cccecce",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/domain/EnrollmentFacts.java": {
+      "sha256_product539": "5df1b95b63f59df2e0b4c27371f37de89c0cd28624149f73d6c950e45ff215f0",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/domain/EnrollmentPolicy.java": {
+      "sha256_product539": "8dbf01f76cc5cfd669d822cc4f5d15845d3556dd520b5009e2f5040378ae7838",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/domain/PolicyDecision.java": {
+      "sha256_product539": "098c672ff9b712c392192aaffba7ba556e4c512de855d11daf7d6a058f5bf5ed",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/domain/RejectionReason.java": {
+      "sha256_product539": "7ba8c33a1a561c8783bfe7f6061067fd0b9fc6fcdf785305d8a05f225dd1a78f",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/AcademicReferenceProvisioningService.java": {
+      "sha256_product539": "f50b491a24426aaf44f6b9a1311c3d91c4bfe6410514c97b389c79603f327285",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/AcademicTerm.java": {
+      "sha256_product539": "12c8bda202ecd008cf47056b6e49a0de8f7d3dc16fc4507b92bbdb8bcc9fc7d4",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/AcademicTermRepository.java": {
+      "sha256_product539": "728ba232ada0f99efde73432c862392ae43bf0aea4718ef536c73ac0d4454f70",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/CourseOffering.java": {
+      "sha256_product539": "0d9ed77089296e0568c17985f457049a9e32927d77240d624976fa2811b88fff",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/CourseOfferingPersistenceService.java": {
+      "sha256_product539": "cefc1671a69f1331be3ac1edea464b5d460dd6dce83dae78d47461e5e263a76b",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/CourseOfferingRepository.java": {
+      "sha256_product539": "3c7d76a52a1f7941caab84f6d2551826bff90fde46f8400dc152c59d900532f9",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/Enrollment.java": {
+      "sha256_product539": "b7bac53990dd427d1d46b38f60a99b03973098e23e8b4a28f141d7a5bbefda4b",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/EnrollmentPersistenceConfiguration.java": {
+      "sha256_product539": "8c4afa797a93f7a72838fa58ff42ffa4104fb5c4099654652a81caa2d3be3fe0",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/EnrollmentRecordService.java": {
+      "sha256_product539": "3b37a3ebc5cab07fae392c87cfc9873f076a71f3ade3b6d647c2b99251d958f2",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/EnrollmentReferenceMissing.java": {
+      "sha256_product539": "b864ff668eaa2e25816a6509c457d9d69b71cfda89e40ce09768b28ecda88632",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/EnrollmentRepository.java": {
+      "sha256_product539": "03532de7b0f59bea6d6fa0276fafd755692ec911d1e7586040d4cc3ca83a1b7b",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/EnrollmentStateReader.java": {
+      "sha256_product539": "4ac3555ded59e403046a2f319624da04e057e4d0b528bd5669fcf956a9776c47",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/EnrollmentTransactions.java": {
+      "sha256_product539": "83c39153ebb2cb0ce09a162782b2b75651683ef89fad83924ca342a58c27068d",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/Instructor.java": {
+      "sha256_product539": "95e92b567e59639c0cda5f9cfa1afc1020c7458d102f6f23519977ceff59df00",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/InstructorRepository.java": {
+      "sha256_product539": "f8bec5092fb22535c501e473160746c98e15fb3bdbd3a5062ba25b729e57bed6",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/PostgresAtomicEnrollmentAdapter.java": {
+      "sha256_product539": "c2f1e883d47681846c42288dedabbf7aafd56b92aae754454cbf11d4a280280d",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/enrollment/persistence/PostgresEnrollmentFactsAdapter.java": {
+      "sha256_product539": "6096f6409e4ccfe231b96596a1260ad1d132f8bf247860d4b078e3e7267849b5",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/health/HealthController.java": {
+      "sha256_product539": "29fc0e807a046be4e55f514f029e57ea1f29e2874d84dd6e564a21d7e72f84e2",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/main/java/com/example/sis/health/HealthResponse.java": {
+      "sha256_product539": "5ba170afb3398667984032df8f5f36801817b5d24b46cc2db686b782662bf21e",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/main/java/com/example/sis/health/HealthService.java": {
+      "sha256_product539": "549c5a3eda3391c8cc97f219127df381cad94890f71dd2b2143b1300882fae0f",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/main/java/com/example/sis/operator/OperatorCli.java": {
+      "sha256_product539": "83db4899028e91785b2ff9158edd2cf66eb83f9d6f14401eb2989ac8b8e50acd",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/student/application/StudentUpdateCommand.java": {
+      "sha256_product539": "ee18aa33b8e6a5c4fc43ea7b9b4632e2766396e739cde267ba4707649eca6da0",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/student/domain/StudentStatus.java": {
+      "sha256_product539": "ce7abc8ba3060345b138539d50edaf78d4ad99adb38cef7c924faaec221c6f8f",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/student/persistence/Student.java": {
+      "sha256_product539": "eb150d0dd744255f51214423ba1de05552220882e703d3ebc1a58636dcf4fc6e",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/student/persistence/StudentPersistenceService.java": {
+      "sha256_product539": "218891d8682aa3ce6ca75d98592e9ced133dbfd9357f4c3467d28a9296ccf187",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/student/persistence/StudentRepository.java": {
+      "sha256_product539": "aeadcd946895bd695cca9f8b833279e605a6fa144e90b21a9c4d0d33b1000199",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/student/validation/ConservativeEmailValidation.java": {
+      "sha256_product539": "69d8414026bc544037c027ecf14318cab6e21e8914ca281457fd570341f15368",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/student/validation/StudentEmailNormalization.java": {
+      "sha256_product539": "458305ed06cc8d6a39dabda1b3ad5e8b1d1484aed1710041489470d02c0b6ed3",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/student/validation/StudentEmailPresence.java": {
+      "sha256_product539": "4e2adb61d63b7656689e2514fd1e75d78e37903f0e976e48b83da86ddf86c77c",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/java/com/example/sis/student/validation/StudentNormalizationService.java": {
+      "sha256_product539": "66e440bdd304f63788428c4c60752f0b7c69acf0669ce6acf80b157f263e1a40",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/resources/application-default.properties": {
+      "sha256_product539": "c9631d38eca0f5e36ba9c0eaed50843f2c1f9f93672c2e0aa9c482290144583a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/main/resources/application-postgres.properties": {
+      "sha256_product539": "1fc165f6f29b809d27e3b29180e67fff8381eebe68a9198f4e926d91c26310b3",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/main/resources/application.properties": {
+      "sha256_product539": "eefc16f9ce49d77d93cd97bf9705ad5caf9234916ee9796c29406bb841bd38f3",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/main/resources/db/migration/V1__technical_baseline.sql": {
+      "sha256_product539": "220ee51da7d4afd3ac9f554b318d8c3d6f0e6c521fb1f15699c7531b12d84dab",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/main/resources/db/migration/V2__create_student.sql": {
+      "sha256_product539": "aa162747f36c86d43ece84aa4a2e24686456cf2b16fbd125ce2700c550be1811",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/resources/db/migration/V3__create_department_course.sql": {
+      "sha256_product539": "a3fa9ee8eb7becdb1c2b1f4f8a03b13b7d3e2f96b4792b87ecc837c6024beb88",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/resources/db/migration/V4__create_offering_enrollment.sql": {
+      "sha256_product539": "e0bd06d1c2d3f24f490ff50ce545e52be27424d419b044d395012c63317a6ed4",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/resources/db/migration/V5__create_account_session.sql": {
+      "sha256_product539": "e035094cc937716ad8cc08ac2748a10b79e2164154ffbd51f4a4f86a932065a0",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/main/resources/db/migration/V6__account_roles_instructor_link.sql": {
+      "sha256_product539": "49b1ad95dc8c582ada0660be6bd8e1fe4db25f11a2c716b08ab77474f6570cf5",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/api/contract/ApiExceptionMapperTest.java": {
+      "sha256_product539": "4a87ab23d711214fd5029790bdde4aee8050884812949dc208be9c890948b5c8",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/api/contract/StudentCourseDtoMapperTest.java": {
+      "sha256_product539": "52304985071371fffc812d962dc656aa5f4ba675b81224bf7aedc7aa9de46e9e",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/api/contract/StudentCourseJsonDecoderTest.java": {
+      "sha256_product539": "514abe0c4b7e0f90e1aed451b2c4e20af9020ce43036804c79766e256c4d06a1",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/api/http/CourseOfferingHttpPersistenceCheck.java": {
+      "sha256_product539": "fbe524df377b732814e2774dd521d06dd06536309e78b90250e183a1cf7f6983",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/api/http/CourseOfferingHttpTest.java": {
+      "sha256_product539": "adea2cae6885a01fbb158f49ff4a115e977f78dd67bcab961ff88e6c376b71e5",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/api/http/EnrollmentHttpPersistenceCheck.java": {
+      "sha256_product539": "3bd52ef3d3e57a6ee921faf5a610882a816722a01e7b5b8d9632fecac80b0259",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/api/http/StudentCourseHttpPersistenceCheck.java": {
+      "sha256_product539": "73f05cceebe9873f71d026320c5e816de3dd4a737464c517eb00e6fe4acb8d52",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/api/http/StudentCourseHttpTest.java": {
+      "sha256_product539": "b7bf3a06a187dbd62b3c788051a4cf44fcc6ea1bf42c25e3d78f2e77a7b046f9",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/application/FieldUpdateTest.java": {
+      "sha256_product539": "c8a0799ac3a70ad951ce6f83e7c25797102828b39579107fb47760efbe8dcfee",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/auth/AccountAuthorizationTest.java": {
+      "sha256_product539": "e88fecc3d07edee1a44885c0fe1e67ab117987d0e59fb3691539044360871747",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/auth/AuthenticationPersistenceCheck.java": {
+      "sha256_product539": "50f08d1567a756282d20faae146771207058966302cfe6bf87322f103452b71b",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/auth/AuthenticationSecurityTest.java": {
+      "sha256_product539": "906baeade8ee0a10693cdd2029d0477090ae7033bd9dd51192042bbc7f60bffd",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/auth/AuthenticationUnitTest.java": {
+      "sha256_product539": "5e8a338f2fffc8bbff6351a207ba6664292dfc30a164eec981e957a3e2d09e3b",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/auth/BootstrapPersistenceCheck.java": {
+      "sha256_product539": "622d2c862321491c0df505e9a6522679665ffeba8d45e5356e5485ad855518e6",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/auth/RoleMigrationPersistenceCheck.java": {
+      "sha256_product539": "769b421b1e8026edcd2b0101013c91aebbdde7fd4a160492f712482a3555c174",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/auth/RolesPersistenceCheck.java": {
+      "sha256_product539": "37159d4fa78778b301019281a28da16be6a0fdf6a3f13f421ca909224802a251",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/auth/RuntimePersistenceCheck.java": {
+      "sha256_product539": "5b5655bfb2734558874c93d7d18e7e145fa43fa07be6fe1078f63f2ce35492a1",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/auth/http/AuthenticationHttpTest.java": {
+      "sha256_product539": "58b74a0e35579e748cae6b9f927da67bc7876df708492067eb839c4ee97725cc",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/domain/CourseStatusTest.java": {
+      "sha256_product539": "cd990445dc7d714206a32b5fda3bffd68eda349e83ad8c23d2a452bad0e9793e",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/persistence/CourseApplicationPersistenceCheck.java": {
+      "sha256_product539": "064c369b5dae54cf144cbe47e0cb388d5e0b1267a53543ed660edf195e8c66ff",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/persistence/CourseDepartmentPersistenceCheck.java": {
+      "sha256_product539": "552494b3e370b7f4e92a0a75f4abee594c5bd09808ba5079738226146b89c0fc",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/persistence/CoursePartialUpdateTest.java": {
+      "sha256_product539": "159e12e12b5e625c1f03155e23e1b879fee0da83c2d65e4d7e33d92fa819a519",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/persistence/CoursePersistenceIsolationTest.java": {
+      "sha256_product539": "c90d7fcf5f977bb1d77646c7a86dbf644a655287c3fbba39aec21343e1a14627",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/persistence/CoursePersistenceServiceTest.java": {
+      "sha256_product539": "399f7dc48f9e0f1ffa5c30c26637e82562e8629512c201a592badbc4a9ab3489",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/persistence/CourseTest.java": {
+      "sha256_product539": "a9cbb872973514599a1aaf8d0a52d41168139a17170b03d3a353aedbe8650f23",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/validation/CourseCodeNormalizationTest.java": {
+      "sha256_product539": "3d369f4c3cd4ba55bbb4d11ede5cc7c8cd6b324bd4da29d7ffa3d41bb8d41fe7",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/validation/CourseCodeRulesTest.java": {
+      "sha256_product539": "27762340254f7c11f2422ece9feb4ab42fbf31b1bd3cce0bdad9f23b65666075",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/validation/CourseCreditPairRulesTest.java": {
+      "sha256_product539": "5a7f2653c7ccb0568808247ed5e20c94c65f3d781fb954c659679073292a9c59",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/course/validation/CourseCreditRulesTest.java": {
+      "sha256_product539": "1b75f96b9219be256387aba4490091536053b5a436bb6d7f8bfdfffc5d4a4654",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/department/persistence/DepartmentListTest.java": {
+      "sha256_product539": "8332e9cb0258a1fb92c93b59622eb82acf25eedeb88b1bf60fcf46c8f991a06c",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/department/persistence/DepartmentPersistenceServiceTest.java": {
+      "sha256_product539": "1b162cb2fd80a385077bb44504d0b03fcc3e88862411213a7609f1e8a3aa58c1",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/department/persistence/DepartmentTest.java": {
+      "sha256_product539": "6d7297ce01bf2f9f2b08ec2a23004b37e44a4122f37c7afcd9b983b42f871ee8",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/enrollment/application/AtomicEnrollmentBoundaryTest.java": {
+      "sha256_product539": "e9a3459ef969f4117bbed5d178bbd9c0344085f9621b6f24d61cbc2efcac75ba",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/enrollment/application/EnrollmentApplicationServiceTest.java": {
+      "sha256_product539": "56550cfd3f1301fb50a8910091b197bf8c2c6bcaff09d3ba446f9e9cb76c10ea",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/enrollment/domain/CourseOfferingPolicyTest.java": {
+      "sha256_product539": "4bbe209ca3c7a895cf005a36a1238b824b1b24969257fc487d5e6aa19f8dcdcd",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/enrollment/domain/EnrollmentPolicyTest.java": {
+      "sha256_product539": "c56038c4204dd10fb5765f4751eb40dfc2b8653fbb3f537a7f958d09e9a9da39",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/enrollment/persistence/EnrollmentHttpTest.java": {
+      "sha256_product539": "08d2ffa44d559286120d0d2e5ab884c066cdaa4cfa0e11e3689086c17c203772",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/enrollment/persistence/EnrollmentPersistenceCheck.java": {
+      "sha256_product539": "8101054dd86df3f274ec378dc139c5b28faa4a68b2f6d97e2d38d0a51d186deb",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/enrollment/persistence/EnrollmentPersistenceUnitTest.java": {
+      "sha256_product539": "e0873bad15a4b19974efd9c10b012a4735aa71c8f0543ebb3f5e864fcffe6723",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/enrollment/persistence/EnrollmentPersistenceWiringTest.java": {
+      "sha256_product539": "bb05b9ad0b794e4b7b75537ebca5fbd42eb2e68fd1b33602c8e3b7e00b9f30c9",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/health/HealthControllerHttpIT.java": {
+      "sha256_product539": "926744b820277723a3ff4d2d283f47fb4ce0ceec56977345e2b6c52844ec8026",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 71,
+          "original_head": "faea5abdcff7d70b39aa031bca0737aeb357a380",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "backend/src/test/java/com/example/sis/health/HealthControllerTest.java": {
+      "sha256_product539": "7631ac996f1e0a41128c43b134f83d73419f78bd513e4aaaca33889d33af7447",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/test/java/com/example/sis/health/HealthServiceTest.java": {
+      "sha256_product539": "1eeb9867c30c4acae1682ea97eca724f92a4ed9a40bd268d940b83f0578bf0c6",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/test/java/com/example/sis/health/HttpContractReportGuard.java": {
+      "sha256_product539": "f0b3e44ba78c45dac55aa42aece79b96ca363b27e8eafd5da5d59821c0eaf4b7",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 71,
+          "original_head": "faea5abdcff7d70b39aa031bca0737aeb357a380",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "backend/src/test/java/com/example/sis/operator/OperatorCliTest.java": {
+      "sha256_product539": "1d69221d20ae0b883de996f4a8d6699cb1684f4e66df941e8124665a456422a8",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/persistence/FoundationProfileTest.java": {
+      "sha256_product539": "a11f929f0ce38a258c66ac7b5922d5cac044c9dbdc7610e3d6e6a5202ba5c284",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/test/java/com/example/sis/persistence/PostgresConfigurationTest.java": {
+      "sha256_product539": "6cc80d32ffe5dca54aa09c91b9dfd7446609f97e3b4a97cc61fbb25fe5a9c880",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/test/java/com/example/sis/persistence/PostgresPersistenceIT.java": {
+      "sha256_product539": "3b86970f8bf5c8e31a2be9f9db15be205553e888fb36d62d30c9adc24963af78",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/test/java/com/example/sis/persistence/application/PostgresApplicationFixture.java": {
+      "sha256_product539": "6e2253f30113dfa969dae6d7100147f050eb62fb857c0b0b7c5cac4fef81c1ad",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/student/domain/StudentStatusTest.java": {
+      "sha256_product539": "a513efe510b80151c8e81e900468b74b363ac57b9a86b4d7fe7e7e4d2159be1d",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/student/persistence/StudentApplicationPersistenceCheck.java": {
+      "sha256_product539": "cb9c96a3286b1ee723eb4b113a154a1303ca27068e871bf6a14f4ab6af9acd53",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/student/persistence/StudentPartialUpdateTest.java": {
+      "sha256_product539": "7c9f7d125a6ee1ecbeacad97a5e72e1311b1c9b0aa5ee518b7040d83e84a9a1d",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/student/persistence/StudentPersistenceCheck.java": {
+      "sha256_product539": "eacc06f62f545792531e6f9309b264a999b5155a0834cc7a444d5a3ec9a6deea",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/student/persistence/StudentPersistenceIsolationTest.java": {
+      "sha256_product539": "27ee948c7e49a3a0f5dd4ec5d785f4ec6a19f127f3123a4b52a38a9c1bc8c43f",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/student/persistence/StudentPersistenceServiceTest.java": {
+      "sha256_product539": "1c833aff2b88cf459b42255fe5f4ca9ce0d2374d3b829d641140f308dd8225d1",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/student/persistence/StudentTest.java": {
+      "sha256_product539": "14bf2b9ec55e70ffed3bd2fb47d9457efbbe04b66f7ab7e62d38e8f0a97a7a73",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/student/validation/StudentEmailNormalizationTest.java": {
+      "sha256_product539": "c1996bb42e30024f9ec10b91461b2a3f9112f82b89e4d13c5208480701bdfdc0",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sis/student/validation/StudentEmailPresenceTest.java": {
+      "sha256_product539": "ee633f5c55dd2ef5b9336d96f57e215335637637f413796b694f3e2a3a6f111d",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "backend/src/test/java/com/example/sisdrift/InvalidSchemaInfo.java": {
+      "sha256_product539": "aa04150e7350ec20f56e4556eef5d300adef32374fd4f6aa6a88ac34ab2a07da",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/test/java/com/example/sisfixture/SchemaInfo.java": {
+      "sha256_product539": "37917deef005e54d18ab3314562c6bd4f2bd94f62f9675bcd13cdcdf7596e1fc",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "backend/src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker": {
+      "sha256_product539": "8eca853a5a457f17e0479b71dfbe95f2a13aff9eeff250261ecdc8ca9b847a6a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "compose.yaml": {
+      "sha256_product539": "f6e7549a2394113445a392303055445de871b07ead59c361f2d882c48ac48a8a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/GitHub_Projects_Setup.md": {
+      "sha256_product539": "e7dfdee30eaecb11640a44ccd1960795988c376c80f83eece46ea23871a84dad",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/Git_Workflow.md": {
+      "sha256_product539": "7ff7c0e08e124baebb895b01650e6812357306db9f0142d9984a0677c964027d",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/Initial_Backlog_Draft.md": {
+      "sha256_product539": "afe404e15cf8ebbd591ab68589e76b77b2c9de5c7c411fd43210957817a3b032",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/Project_Proposal.md": {
+      "sha256_product539": "ee89d8786a13f145f71640995ea4d8013162e863158d2321d7cc2c70e63aa7c6",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/RACI_Matrix.csv": {
+      "sha256_product539": "64a3b92848cf858793ba9fd6aacc779ba1b7bd71f7c8c9b5c7f5eed655595afa",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/RACI_Matrix.md": {
+      "sha256_product539": "fb7caede8771ce23ebc9ba226e08c8e2690689b785cc0895c387f64091b323b3",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/Repository_Setup.md": {
+      "sha256_product539": "7e7278abe8ead36154b5243f53af2f46e7799b6ea67b5bc3ba71490c80e5da94",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/Sprint1_Action_Items.md": {
+      "sha256_product539": "3aa9cc6d23b13d293449dcb1f23ed003b8cddd290c8b43565e7a477d9ca92927",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/Sprint1_Process_Records.md": {
+      "sha256_product539": "36cf999bd7b6fc867a654ec9ea3d5c77534585d1789352eab1f6be31ba869fb1",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/Sprint1_Quality_Report.md": {
+      "sha256_product539": "a7fa81df40c5f530061b77e87567dca65fa226d9f9f048f460f16991568f592a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/Sprint1_Submission_Checklist.md": {
+      "sha256_product539": "f71daeab4c9db5b0ebbc9443fcd39ab2383f14797ff31f6ff297518610b5542c",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/System_Vision_and_Boundary.md": {
+      "sha256_product539": "cc0e70ba6d7b3a52ab43b6bb4475050d9f9fa230ce1dc966194c201abd6551f1",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/diagrams/Sprint1_System_Context.svg": {
+      "sha256_product539": "bba28802ac04636eecd21b15cb6c8297688bc0252bf574e9dfcd3e2189a9bede",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/diagrams/Sprint2_Component.svg": {
+      "sha256_product539": "f4e8ed94b3e32f21c51ff7bdc949b2b11ffbaa2ff374b6e68bdb7c5af25840b6",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/diagrams/Sprint2_Container.svg": {
+      "sha256_product539": "17b5d4401fd530a76d4809129c1d503c51ed8d368053db096856446f7526c58e",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/diagrams/Sprint2_Domain_Class.svg": {
+      "sha256_product539": "6cdd7572f93345956800046250f6934b22698d451cbe49f00fa17610a764c8d4",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/diagrams/Sprint2_Sequence_Enrollment.svg": {
+      "sha256_product539": "aa4d81bb7bc910e1d92c8012fdcb7f706df35e1cf368fe7a3f1a77fd16877207",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/diagrams/Sprint2_Sequence_Grade_Entry.svg": {
+      "sha256_product539": "984da0dec8af2501053402e9af9476f188263589fe05645905e481e4ef0e54ba",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/diagrams/Sprint2_Sequence_Published_Grades.svg": {
+      "sha256_product539": "d065086cc9dbe8096b7d288ca3a5b38a374e69d4529ecb1b01bee55ee3d463db",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/diagrams/Sprint2_Sequence_Session_Lifecycle.svg": {
+      "sha256_product539": "0fc6492baf2ae7f16c6969c5724685860903b6b9bfdb696fde8f07ba213326ff",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/diagrams/Sprint2_System_Context.svg": {
+      "sha256_product539": "4a0320c5b6d98c69493380bfe16761a4eb3a193fcbaf102ea7fa98352c3d7de7",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/qa/Mert_QA_Corrections.md": {
+      "sha256_product539": "d66e0d7ae76b5284649b48874a181fa58798c7fc81c06d9eb6e8d48935c508c1",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/qa/archive/Sprint1_Codex_Prompts_2026-11-03.md": {
+      "sha256_product539": "bb9589c97cad21786b4ca377a99e970990eb59fd87f7609d42207c2ef0028c5c",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Architecture_Decisions_and_Contract_Mapping.md": {
+      "sha256_product539": "37562a3b200b56cd23924b0bc7c121428a16f8d34231b9c6b4a8c6870f08dd2c",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/NFR_Quality_Measures.md": {
+      "sha256_product539": "486e50bc48c42836022227db27fd177dc03db00dd5dfe66a7441e09fc608668a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Refined_Backlog_Draft.md": {
+      "sha256_product539": "d01abfcd2df8b6883176b51a849f1a4b766d1433c4fab0d8c270e867550da826",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/SRS_Draft.md": {
+      "sha256_product539": "c8af03aad09c3a2856a4ea9582d09fa38e1bef553bd8d90bf0ade3b8cc4edb51",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Sprint2_Cross_Deliverable_QA_Matrix.md": {
+      "sha256_product539": "7cf33aece4e0c5ca4fb1853e528a0245158824f736612efce648ba9a5d9463f3",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Sprint2_Gap_Analysis.md": {
+      "sha256_product539": "6ab85aa8a6d3dd73b5b93db4198de0037549528093ee3b9fb44dbe551690bdb2",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Sprint2_Integration_Release_Evidence.md": {
+      "sha256_product539": "a2dbd4ac31401a634e48ffc5b2752aa1c7f0ebd8ca99754c9c1f2ac0f4e1107b",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Sprint2_Plan.md": {
+      "sha256_product539": "78766a2a8e96920b72a50b2aea8e4405714f93a6f970e9efe86a437f5daa0e5b",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Sprint2_Process_and_Contribution_Log.md": {
+      "sha256_product539": "a4e4df68d57162d7e580aa21603318122ac58a2395cc1f1c385bb74377da106b",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Sprint2_Requirements_Traceability.md": {
+      "sha256_product539": "6f83924a96897a010ad80fa5fdbc4139472340dd598f197eb75e53ef4adaba1d",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Sprint2_Submission_Checklist.md": {
+      "sha256_product539": "0cced1ee2d2140fd86a60fc6510be26e9354ff6a048ffb8895923e36609598ce",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Sprint2_Task_Breakdown.md": {
+      "sha256_product539": "4d2e9607b1267086bf552aab346d542c39dc3552c780d21dfae718f45ae0361c",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/Submission_Checker_Usage.md": {
+      "sha256_product539": "19e54361e33504f3ffec6e922cb7f19657652333acf3ffc9356ba66e8bd30c37",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint2/submission_manifest.json": {
+      "sha256_product539": "f57ee398ca07c3b5d1bd430aa175de4090805e58f381b0382232a3e86b029948",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/Candidate_Foundation.md": {
+      "sha256_product539": "107d1d8cb08effc3066c7d2516d4e87e8648e6d8f809fd09c59f0d90ed133539",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/File_Inventory.md": {
+      "sha256_product539": "419f05f68dc9d99afad306bccfc8f7b43cb68023dc1e83afbd323c75124558c5",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/First_PR_Issue_Mapping.md": {
+      "sha256_product539": "9e324cccd4320777c4ee5758d637d301f4ab06af8ad87a2d2ef6303f23c0cf04",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/Functional_MVP_Integration.md": {
+      "sha256_product539": "be03dd4d2cea71a0e32a06c8cf795ba7b146d8c7d7da29950089be213ee5d4e8",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "docs/sprint3/Next_Development_Sequence.md": {
+      "sha256_product539": "ada2acbe2bf873c9351a08f5bfc3b0315283300340b7a0648ab0d3038d389b6d",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/PostgreSQL_CI.md": {
+      "sha256_product539": "38f25c7fbcb9ffe1cb54e6eb53a4bc352fe4546ed2bb2828f8038948ecd534a2",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/PostgreSQL_Implementation_Report.md": {
+      "sha256_product539": "d63db55af23140a379782dab94e6add6b11bbd9128f30b8bfe88a31d3de9f0ac",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/PostgreSQL_Validation_Runbook.md": {
+      "sha256_product539": "cc7e310d03e113dc580079ba6329927d54d7d3f4f98bae320722427a2934193c",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/Proposed_Initial_PR.md": {
+      "sha256_product539": "1f18de0d98d4281ab18757e74133d735d8782573b601d6496d3bf61e1b733ce4",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/Runtime_Contract_Reconciliation.md": {
+      "sha256_product539": "f0bc4900f35032f0fd5167aaad16c22b69b496649f2df9d2f83406cf81605a5b",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "docs/sprint3/Test_Report.md": {
+      "sha256_product539": "91524b2fd7dfbb47a353c51655ca00eb155e7c338757ae9ded3bd74a70d1c99e",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/V6_Role_Migration.md": {
+      "sha256_product539": "36de8312d4c9fed26891926340d59618e9607306fde3bae6454bf4b3fbc29a85",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "docs/team-guides/sprint1/00_Team_Overview.md": {
+      "sha256_product539": "c0d7a4702aecca9bf38320b6cd17c3f71ee6b0181f8097ffac3ace139c6a108e",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/team-guides/sprint1/01_Arda_Architecture_Lead.md": {
+      "sha256_product539": "f1892424370d28f79127417736d2ebc9408cb4be6a22ae5af7b135860ea2eaba",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/team-guides/sprint1/02_Baris_DevOps.md": {
+      "sha256_product539": "864bb2d5e143d674e4ce8fa8c906e78ddeacac49f15541434e2ebef6e2a677d7",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/team-guides/sprint1/03_Ahmet_QA.md": {
+      "sha256_product539": "75fe5f47edddacea0a819e165037ecdfb3ac57fd77a4afe6b316564c1c43ebd6",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/team-guides/sprint1/04_Azra_Agile_Process.md": {
+      "sha256_product539": "b2fc8817eaba92b1f1ef51f904ed70fd00e0a12ef8cb43c0e0e3cf7d692eeb00",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/team-guides/sprint1/05_Nurefsan_Requirements.md": {
+      "sha256_product539": "45ecff8367adfcfbe3d6b898c5c76047c13a465f391b98864fda487790f0499a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/team-guides/sprint1/06_Mert_Scrum_Master_Summary.md": {
+      "sha256_product539": "675020205b000c613a8c8f11d5e24283dd4a20cffa99e2310905ab69cbafec45",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/team-guides/sprint1/07_Team_Dependencies.md": {
+      "sha256_product539": "9688268a246ac36e3683b278d269ff74fcb6b6be6e2c8fdd5fb07a422f3f3d81",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/team-guides/sprint1/08_Sprint1_Final_Deliverables.md": {
+      "sha256_product539": "5e24346847e238aee13c99726dc761c48923dbd962afb082dd6b167c8bf59f41",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/.env.example": {
+      "sha256_product539": "006c0e60f850c4486e26c0e53acc2247bba728232b72f2abef980547bbb8f457",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/auth-preview.html": {
+      "sha256_product539": "ec38872115353aae10f0cfe1628d736ebab9ad0fbca5aaf4a20f67f5e762dafd",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/course-preview.html": {
+      "sha256_product539": "6c662af472dc9eb58d2e05f59a19ff886f9158f6ee31911be7b6526796ee9d7c",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/index.html": {
+      "sha256_product539": "65b8adc4d89c8276929e0b18d0d6ef28c47ac2903682f121fe4c72c7ec2b07a3",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/package-lock.json": {
+      "sha256_product539": "9bc07ce153764e91e623ee58437d29e55189551709b472b3725652304210d88f",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/package.json": {
+      "sha256_product539": "49de08af090f9cdf53986a6ca091f660139606c1227d1a6987bdb9a0a57ecd89",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/src/App.test.tsx": {
+      "sha256_product539": "9d92d6056635e3000381a5fae7e58fec67daac47860fa9c9d93f027031dfe09a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/src/App.tsx": {
+      "sha256_product539": "479e1c28a2cc78da0da368a1daefb46efa333cd91e2e8d9df94d435dd7337a7d",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/src/MvpApp.test.tsx": {
+      "sha256_product539": "358df8a266534a7a8186cd3c3fc01309230c387dadb8a9a07a1d0ec7ead650e1",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "frontend/src/MvpApp.tsx": {
+      "sha256_product539": "74615d8aa79ba99ef2463cb73d7d76176bfa623603946740939812c07a35976b",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "frontend/src/api/health.test.ts": {
+      "sha256_product539": "a185e613da4a31669e8813fed9e2340a6669c0347fff377c81f3ebd69e6314f5",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/src/api/health.ts": {
+      "sha256_product539": "2d443456f1728467e09c3b00d68e8ab9c7961aaa4226dd3095370ea7ea19e8ec",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/src/api/sis.test.ts": {
+      "sha256_product539": "7f20978f5c2d4fd2a588a59f7d2ca5a1da284b2082fe8019445085b85a689b71",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "frontend/src/api/sis.ts": {
+      "sha256_product539": "999c0709fcb8ab4b0cffdfd6375aa086fa0ef6d4475685e28f1f5eb14d181ea3",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "frontend/src/auth/Auth.test.tsx": {
+      "sha256_product539": "c4aa9102826e7664ed951269e93cea518fa64ba728db04c8a2ff1d72d73dcf32",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/auth/AuthDemo.test.tsx": {
+      "sha256_product539": "a2b73effddba0989806e59c4d02c7b878885c4573b32b0ab418697f3334c46f5",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/auth/AuthDemo.tsx": {
+      "sha256_product539": "f118c623aff62fe448377a6ecb9f2d03d7a9459a94691e289d84e1c969aee65b",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/auth/LoginView.tsx": {
+      "sha256_product539": "40604971e912fef7dc1d46e6a196181a1de36746a4d714c98201fdf62712e5b1",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/auth/SessionPanel.tsx": {
+      "sha256_product539": "308d30fc75181d58b7d3d72b712da6a6b930268e56f79413e48f702174b08919",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/auth/auth.css": {
+      "sha256_product539": "ee165210214939cbb7f7c29bf6c355f7f8e2ca84859b8bd5a5c5a7f7cdefdcd5",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/auth/authTypes.ts": {
+      "sha256_product539": "b918e434c6f87446d2776712dadfd6a971563adffafc2199b0862ab2479df52a",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/auth/index.ts": {
+      "sha256_product539": "a2104f72cabfd8034a6074e2686ea180400960920564e820cbce9204204a5a4d",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/courses/CourseCard.tsx": {
+      "sha256_product539": "22bdb109f38a092302d2868637007ca17f0d328788375297396e23de87172696",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/courses/CourseList.test.tsx": {
+      "sha256_product539": "cb7e66f89a18eaf35a648a78b079408550f1f7d63b345af8da4d5918f96ad264",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/courses/CourseList.tsx": {
+      "sha256_product539": "942c806a51f860adf86912172bc8ad12dc1f01ee59ce639dd69fcbca83b0243c",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/courses/CourseStates.tsx": {
+      "sha256_product539": "145e735db359d9737f00b883d48be4da6111cdf1858edb13eceddbe7b34578fa",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/courses/CourseSummary.ts": {
+      "sha256_product539": "cda777db331d7e3fa6a33b9e74c28a7229439e3d7aaa24490f16eb9847be0f11",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/courses/course-list.css": {
+      "sha256_product539": "f623ba0d0650a6d49e1cd54bfff4e7aa460f012659029a8a4b5c3d80a22bbe30",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/dev/CourseListPreview.test.tsx": {
+      "sha256_product539": "d8f737191df2effdeed0b4a0481989244829620dd9b9487a47779914d66f40dc",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/dev/CourseListPreview.tsx": {
+      "sha256_product539": "03e46904e374f64195975c13bb81df0eac0536675cde3ca826a1f633898c78e5",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/dev/auth-preview.tsx": {
+      "sha256_product539": "d6fb04fcfa825b10c590e663c236045ede0e3cba329b0ff2b44a29136df8d59e",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/dev/course-preview.css": {
+      "sha256_product539": "24f02189922dbf94ce6d76395fa027ae702c61f3a34242e96164e91407c7dbba",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/dev/course-preview.tsx": {
+      "sha256_product539": "972537a4c7f7d4551ff3f90a39bcd7246849e59c1dbb20eb7fc8858d256cf2a3",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/dev/courseFixtures.ts": {
+      "sha256_product539": "29b4eaf1644ddd5faaaf834854c2fdf59847aaf92de3e811fd8f50207becdcc4",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/main.tsx": {
+      "sha256_product539": "ebe422e0f0010594c55d5931fd1554493b98f996c4c694c9da132c58a2108f26",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/src/mvp/Management.tsx": {
+      "sha256_product539": "6b219c7be5c272ae56dab2306b4181ae5560edd1fdab634b1333cfed916db6a1",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "frontend/src/mvp/common.tsx": {
+      "sha256_product539": "6faa5a592d956ff67df7ce20734a34add65e2d1af6ded32be92ea6b911ac21cc",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "frontend/src/mvp/mvp.css": {
+      "sha256_product539": "064263fd30628cce66bd031155bce8b1e4eec9225bafb3a9dceb485c3b1aac01",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval"
+    },
+    "frontend/src/navigation/Navigation.test.tsx": {
+      "sha256_product539": "9267dcc106b30daabbb3b2a5c8e271f35c13c91dfdac43a0696c89617ae1787f",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/navigation/RoleNavBar.tsx": {
+      "sha256_product539": "c99b05fef5f4057b82321f0ca857128d5cd8707ea8a2b1cfde41ae1809c6ca40",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/navigation/index.ts": {
+      "sha256_product539": "dbcea9e38463865cc66a7588ae51a013258273f1f11a4cf84857a1064f139819",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/navigation/navConfig.ts": {
+      "sha256_product539": "af5c32ecf1c82171bb5cb39e9ee7a80352cb1b0204605872876e59e43a72c2f8",
+      "origin": "Mert, Codex-assisted local combined implementation; not independent approval",
+      "upstream": [
+        {
+          "pr": 72,
+          "original_head": "af9131d9a8b62239b8fbbbff38b11b7a09aead45",
+          "byte_identical": true,
+          "disposition": "retained unchanged"
+        }
+      ]
+    },
+    "frontend/src/styles.css": {
+      "sha256_product539": "5bc74451511b47782578f66e5b6b9d41af9499f228d91215298b797840c5d16e",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/src/test/setup.ts": {
+      "sha256_product539": "d3788a777b2caea80862fe0a5b7c2c68fa76c1398b301c3c6fc207893f9cabda",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/tsconfig.json": {
+      "sha256_product539": "83f7437321e931d07959e757ac608807a818b6dbd8a27f08fc236e971d9895ea",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "frontend/vite.config.ts": {
+      "sha256_product539": "c5d524a4ba01cd3e8e9cd7e6bf8f0acbdd47f597cf2052fbff8b9da20debd606",
+      "origin": "PR69/PR73/PR74 foundation",
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": false,
+          "disposition": "reconciled in full functional candidate; see architecture matrix"
+        }
+      ]
+    },
+    "frontend/vitest.config.ts": {
+      "sha256_product539": "7fa13d362d1dceaa140b89a15f2f7b1be588f28ff46ba406244a7b3a15b96d9a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "scripts/postgres_ci_inventory.json": {
+      "sha256_product539": "29709bc0584e1bb87da466713ddc6639407c99e45f770ed46e18f1c29300864a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "scripts/run_postgres_ci.py": {
+      "sha256_product539": "d8d6dfd66d77f3bc0f12a5c034d84406fa24d2d071c118b0d8c1b19bfef01a74",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "scripts/tests/test_postgres_ci.py": {
+      "sha256_product539": "71445f641d5d8fb7b0cc9685513fca557ef21176fd473a48ad95f7f7af83cb66",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "scripts/tests/test_verify_coverage.py": {
+      "sha256_product539": "170aa99458ed0a9a894fdba9fe47a6307d3c0e866234a6237bc5b0276008ac28",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "scripts/verify-local.ps1": {
+      "sha256_product539": "d00ab3dc8aa631e98772372f0dc7c000af63643fd259cd44484ed3650f0d9b70",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "scripts/verify_coverage.py": {
+      "sha256_product539": "6610f2b153dfd9bf318495be12e12f4486673990ea5eca0ee5ceca42c58a7cc6",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "tests/test_sprint2_submission.py": {
+      "sha256_product539": "3e9098d9da6b3b5696ac1a967c27439bf5d543da5b68274c9bbb68b124f5a86a",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "tools/check_sprint2_submission.py": {
+      "sha256_product539": "c1f533b9fff316a90b30e90871edf23ef642437d0e9a43a6bc00d9c6e567e037",
+      "origin": "PR69/PR73/PR74 foundation"
+    },
+    "docs/sprint3/Course_List_UI_Candidate.md": {
+      "upstream": [
+        {
+          "pr": 70,
+          "original_head": "cf97468d8cd3c482db537700966a90cc0ec129d5",
+          "byte_identical": false,
+          "disposition": "reconciled in full functional candidate; see architecture matrix"
+        }
+      ]
+    },
+    "docs/sprint3/Health_HTTP_Contract_Test_Report.md": {
+      "upstream": [
+        {
+          "pr": 71,
+          "original_head": "faea5abdcff7d70b39aa031bca0737aeb357a380",
+          "byte_identical": false,
+          "disposition": "reconciled in full functional candidate; see architecture matrix"
+        }
+      ]
+    }
+  },
+  "additional_review_files": "Final_MVP_Review.md, December14_Demo.md, this provenance manifest: Mert (Codex-assisted). CI runner/workflow/test changes: ephemeral runtime key and separate HTTP diagnostics only. Historical contributor documents retained. No author or approval is fabricated."
+}

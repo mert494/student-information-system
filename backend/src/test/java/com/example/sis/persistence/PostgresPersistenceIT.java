@@ -3,6 +3,10 @@ package com.example.sis.persistence;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.example.sis.SisFoundationApplication;
+import com.example.sis.student.persistence.Student;
+import com.example.sis.course.persistence.Course;
+import com.example.sis.enrollment.persistence.CourseOffering;
+import com.example.sis.department.persistence.Department;
 import com.example.sisdrift.InvalidSchemaInfo;
 import com.example.sisfixture.SchemaInfo;
 import jakarta.persistence.EntityManagerFactory;
@@ -22,11 +26,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** Explicit -Ppostgres-it only, with an externally supplied disposable PostgreSQL. */
 class PostgresPersistenceIT {
     @TestConfiguration(proxyBeanMethods = false)
-    @EntityScan(basePackageClasses = SchemaInfo.class)
+    @EntityScan(basePackageClasses = {SchemaInfo.class, Student.class, Department.class, Course.class, CourseOffering.class})
     static class FixtureMapping { }
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EntityScan(basePackageClasses = InvalidSchemaInfo.class)
+    @EntityScan(basePackageClasses = {InvalidSchemaInfo.class, Student.class, Department.class, Course.class, CourseOffering.class})
     static class InvalidMapping { }
 
     private SpringApplicationBuilder application(Class<?> mapping) {
@@ -36,7 +40,7 @@ class PostgresPersistenceIT {
 
     private void assertMigrated(ConfigurableApplicationContext context) {
         assertEquals("validate", context.getEnvironment().getProperty("spring.jpa.hibernate.ddl-auto"));
-        assertEquals("1", context.getBean(Flyway.class).info().current().getVersion().getVersion());
+        assertEquals("6", context.getBean(Flyway.class).info().current().getVersion().getVersion());
         var jdbc = JdbcClient.create(context.getBean(DataSource.class));
         assertEquals(1L, jdbc.sql("select count(*) from flyway_schema_history where success and version = '1'")
                 .query(Long.class).single());

@@ -1,6 +1,12 @@
 # student-information-system
 BM321 Software Engineering - Student Information System
 
+## Current December14 MVP review entry
+
+PR75 publishes the persistent authenticated MVP at commit5478b533853cfaf9e91d37cf3ec4b71173755741. The local contract successor follows [Arda's review](https://github.com/mert494/student-information-system/pull/75#pullrequestreview-6304236739), without changing product behavior or V1–V6. See [submission/install/operator/demo readiness](docs/sprint3/Sprint3_Submission_Readiness.md), [actual OpenAPI](api/openapi.yaml) and [contract reconciliation](docs/sprint3/Runtime_Contract_Reconciliation.md). This is review preparation, not final approval or an uploaded submission.
+
+The scaffold descriptions below are historical PR69/PR73 notes, not the current MVP feature inventory or hosted CI status. Current source/evidence identity is recorded in the provisional submission manifest.
+
 ## Repository documentation
 
 - [Contributions](CONTRIBUTIONS.md)

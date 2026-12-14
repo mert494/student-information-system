@@ -74,6 +74,13 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(7, len(value['profiles'])); self.assertEqual(118, value['expected'])
             self.assertEqual(12, sum(len(item['databases']) for item in value['definitions'].values()))
 
+    def test_released_runtime_snapshot_has_eight_profiles_and_126_checks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); fixture(root, 'combined-runtime-v1-v6')
+            value = ci.inventory(root)
+            self.assertEqual(8, len(value['profiles'])); self.assertEqual(126, value['expected'])
+            self.assertEqual(14, sum(len(item['databases']) for item in value['definitions'].values()))
+
     def test_partial_profiles_or_migrations_fail_without_fallback(self):
         for mutation in ('profile', 'migration', 'class', 'repeatable-migration'):
             with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
@@ -240,6 +247,33 @@ class OrchestrationTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 code, result = self.run_case(mode); self.assertEqual(1, code); self.assertEqual('FAIL', result['status'])
                 self.assertIn({'maven-failure': 'Maven build', 'missing': 'missing', 'skip': 'skipped', 'count': 'count'}[mode], result['error'])
+
+    def test_http_and_runtime_profiles_receive_fresh_private_key_and_retain_separate_health_reports(self):
+        for profile in ('http-persistence-it', 'runtime-persistence-it'):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir()
+                env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
+                definition = CONTRACT['profiles'][profile]; keys = []
+                def execute(command, **kwargs):
+                    output = ''; error = ''
+                    if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                    if command[0] == 'java': error = 'openjdk version "21.0.1"'
+                    if command[0] == 'bash' and 'clean' in command:
+                        key = kwargs['env'].get('SIS_AUTH_JWT_SECRET_BASE64')
+                        self.assertTrue(key); self.assertEqual(32, len(ci.base64.b64decode(key, validate=True))); keys.append(key)
+                        for name, count in definition['classes'].items():
+                            path = report(root / 'backend/target/failsafe-reports', name, count)
+                            os.utime(path, (time.time() + 1, time.time() + 1))
+                        for folder in ('http-contract-reports', 'http-contract-guard-reports'):
+                            report(root / 'backend/target' / folder, 'separate.health.fixture', 1)
+                        output = key
+                    return types.SimpleNamespace(returncode=0, stdout=output, stderr=error)
+                with patch.object(ci.subprocess, 'run', side_effect=execute):
+                    self.assertEqual(0, ci.execute(root, profile, definition, out, env))
+                self.assertEqual(1, len(keys))
+                for path in out.iterdir(): self.assertNotIn(keys[0], path.read_text())
+                for folder in ('http-contract-reports', 'http-contract-guard-reports'):
+                    self.assertTrue(list(out.glob(folder + '-TEST-*.xml')))
 
     def test_tokens_keys_and_credentials_are_removed_from_diagnostics(self):
         token = '.'.join(('eyJhbGciOiJIUzI1NiJ9', 'eyJhIjoxfQ', 'c2ln'))

@@ -30,6 +30,27 @@
         "V5__create_account_session.sql",
         "V6__account_roles_instructor_link.sql"
       ]
+    },
+    "combined-runtime-v1-v6": {
+      "expected": 126,
+      "profiles": [
+        "postgres-it",
+        "student-persistence-it",
+        "course-persistence-it",
+        "application-persistence-it",
+        "enrollment-persistence-it",
+        "authentication-persistence-it",
+        "http-persistence-it",
+        "runtime-persistence-it"
+      ],
+      "migrations": [
+        "V1__technical_baseline.sql",
+        "V2__create_student.sql",
+        "V3__create_department_course.sql",
+        "V4__create_offering_enrollment.sql",
+        "V5__create_account_session.sql",
+        "V6__account_roles_instructor_link.sql"
+      ]
     }
   },
   "profiles": {
@@ -44,7 +65,9 @@
       "url_variables": [
         ""
       ],
-      "includes": []
+      "includes": [
+        "**/PostgresPersistenceIT.java"
+      ]
     },
     "student-persistence-it": {
       "expected": 12,
@@ -154,6 +177,25 @@
         "**/StudentCourseHttpPersistenceCheck.java",
         "**/CourseOfferingHttpPersistenceCheck.java",
         "**/EnrollmentHttpPersistenceCheck.java"
+      ]
+    },
+    "runtime-persistence-it": {
+      "expected": 8,
+      "classes": {
+        "com.example.sis.auth.BootstrapPersistenceCheck": 1,
+        "com.example.sis.auth.RuntimePersistenceCheck": 7
+      },
+      "databases": [
+        "sis_bootstrap_",
+        "sis_runtime_"
+      ],
+      "url_variables": [
+        "SIS_BOOTSTRAP_PERSISTENCE_URL",
+        "SIS_RUNTIME_PERSISTENCE_URL"
+      ],
+      "includes": [
+        "**/BootstrapPersistenceCheck.java",
+        "**/RuntimePersistenceCheck.java"
       ]
     }
   }
