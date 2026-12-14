@@ -1,9 +1,9 @@
 # Sprint 3 QA Acceptance Report
 
-**Version:** 0.6, 2026-12-14. Native Chrome run and final QA decision on `596221b` (0.5: delta acceptance on `596221b`; 0.4: re-check on `16c0e66`; 0.3: status on `5478b53`; 0.2, 2026-12-11: first independent run).
+**Version:** 0.7, 2026-12-14. F-04 scope separated from the P1 decision; F-01 status after the #73 review; PO and architecture acceptance recorded (0.6: native Chrome run and final QA decision on `596221b`; 0.5: delta acceptance on `596221b`; 0.4: re-check on `16c0e66`; 0.3: status on `5478b53`; 0.2, 2026-12-11: first independent run).
 **Author:** Ahmet (`ahmetserdar41`), independent QA
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#52](https://github.com/mert494/student-information-system/issues/52) (decisions), [#54](https://github.com/mert494/student-information-system/issues/54) (CI negatives), [#55](https://github.com/mert494/student-information-system/issues/55) (PostgreSQL)
-**Test design:** [Sprint3_Test_Strategy_and_Matrix.md](Sprint3_Test_Strategy_and_Matrix.md), Draft 0.7 (115 cases: 94 Ready, 7 Blocked, 14 Deferred)
+**Test design:** [Sprint3_Test_Strategy_and_Matrix.md](Sprint3_Test_Strategy_and_Matrix.md), Draft 0.8 (115 cases: 94 Ready, 7 Blocked, 14 Deferred)
 **Row-level results:** [Sprint3_P1_Demo_Acceptance_Checklist.md](Sprint3_P1_Demo_Acceptance_Checklist.md), Draft 0.2
 
 ## 1. Rules for this report
@@ -54,10 +54,10 @@
 
 | ID | Grade | Area | Finding | Status |
 | --- | --- | --- | --- | --- |
-| F-01 | MINOR | PR #73 | `--spring.profiles.active=dev` fails to start: DataSource URL not specified | Open; not rechecked on #75 |
+| F-01 | MINOR | PR #73 | `--spring.profiles.active=dev` fails to start: DataSource URL not specified | Open, **known limitation, not blocking**: `application-default.properties` is unchanged up to `596221b`; every documented run path and test uses only `default` or `postgres`, and the failure is fail-fast at startup. Recorded in the QA [APPROVE of #73](https://github.com/mert494/student-information-system/pull/73#pullrequestreview-6334921671) on `0a085bd`, 2026-12-14 |
 | F-02 | MINOR | PR #73 | Integration test evidence existed only on the author's machine | **Closed by #75**: hosted PostgreSQL jobs green |
 | F-03 | MINOR | PR #72 | `aria-invalid` stays set while the user retypes; password placeholder looks like an entered password | Not rechecked in detail; `aria-invalid` is set after a failed login on `5478b53` |
-| F-04 | MAJOR | #54 | No hosted negative CI evidence | Open; not rechecked in this run |
+| F-04 | MAJOR (CI process evidence, not a product defect) | #54 | No hosted negative CI evidence: the N1–N7 failure exercises (a broken test or a missing report must turn the CI red) have local evidence only | **Open, tracked in #54. Outside the P1 product scope and not blocking the final P1 acceptance** (see §11) |
 | F-05 | MAJOR | PR #71 | `postgres-it` Failsafe also ran `HealthControllerHttpIT`; inventory rejected the duplicate suite ([review](https://github.com/mert494/student-information-system/pull/71#pullrequestreview-6298245332)) | **Fixed in #75** per the hosted run; local inventory re-run NOT RUN |
 | F-06 | MINOR | UI, Student and Offering forms | After an invalid submit (client or server), focus goes to `<body>`; no field gets `aria-invalid` or `aria-describedby`; only a form-level message | Open |
 | F-07 | MINOR | UI messages | An old success message ("Ders kaydedildi.") stays next to a new 409 error; a 409 message stays after "Kayıtlarımı yenile"; the student offering list is not refreshed after enrolling (a full offering is still offered) | Open |
@@ -164,7 +164,24 @@ PR #75 head: `596221b31d3ae3fe6046d7e8f5ca741c8b807797` (one commit after `16c0e
 | F-11 | MINOR | Open, not blocking |
 | F-12 | MINOR | **New**, open, not blocking (mixed English UI text; IDs instead of codes in offering lists) |
 
-No BLOCKER, no MAJOR, no critical security finding.
+No BLOCKER, no MAJOR product finding, no critical security finding. The only open MAJOR item, F-04, is a #54 CI evidence gap and is separated from the P1 decision in §11.
 
 **Final QA decision: ACCEPT the P1 scope on `596221b`.** All QA conditions in §6 are met: native Chrome repeat done (condition 1), F-10 closed (condition 2), MINOR findings listed here for tracking (condition 3), and the release SHA is `596221b` (condition 4). Not run and not blocking: concurrent bootstrap, exact window instants, 200-character course text, an unexpected 500, NVDA, the 320 px reflow repeat and the delivery package (manifest, PDF, ZIP). Final acceptance per feature stays with the PO.
 
+## 11. Scope of F-04 and of the final P1 acceptance, 2026-12-14
+
+**F-04 is not part of the P1 product acceptance.**
+
+- **What it is:** a gap in the evidence for the CI pipeline itself (#54, S3-03). The failure exercises N1–N7 show that the CI turns red when a test fails or a coverage report is missing. They have local evidence only (Mert's table and Barış's dry-run kit on #54); no hosted negative run is recorded.
+- **What it is not:** a defect in the SIS application. It does not change any P1 row result.
+- **Why it does not block the final P1 ACCEPT on `596221b`:** the P1 decision rests on positive evidence that ran on that exact SHA: hosted run 49149086588 (12/12 jobs, including 8 PostgreSQL jobs and the `CI result` gate), Barış's independent PostgreSQL acceptance (126/126), QA's local build and HTTP checks, and the native Chrome run (§10). None of these depends on the negative exercises.
+- **What stays open:** F-04 remains MAJOR and open in #54 until hosted negative runs are recorded. It is not reported as fixed and is not counted as PASS.
+
+**Acceptance by the other roles on the same SHA `596221b31d3ae3fe6046d7e8f5ca741c8b807797`:**
+
+| Role | Decision | Record |
+| --- | --- | --- |
+| Architecture (Arda) | APPROVED for the architecture/API-contract scope | [review](https://github.com/mert494/student-information-system/pull/75#pullrequestreview-6333512902), 2026-12-14 |
+| Product Owner (Nurefşan) | APPROVED for the stated P1 MVP scope; F-06…F-09, F-11, F-12 acknowledged as tracked MINOR findings; F-10 accepted scope limitation | [review](https://github.com/mert494/student-information-system/pull/75#pullrequestreview-6334365264), 2026-12-14 |
+
+Neither decision authorizes merge, release or submission, and a later commit needs a SHA-specific delta check before these decisions, or this QA decision, are carried forward.

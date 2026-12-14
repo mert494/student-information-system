@@ -1,13 +1,13 @@
 # Sprint 3 P1 Demo and Independent Acceptance Checklist
 
-**Version:** Draft 0.2, 2026-12-11 (first QA run recorded)
+**Version:** Draft 0.3, 2026-12-14 (PO statuses in §6 updated to the final PO acceptance on `596221b`; 0.2, 2026-12-11: first QA run recorded)
 **Author:** Ahmet (`ahmetserdar41`), independent QA
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#52](https://github.com/mert494/student-information-system/issues/52)
 **Sources:**
 - [PO acceptance criteria and demo plan, 2026-12-10](https://github.com/mert494/student-information-system/issues/52#issuecomment-7603300118) (CO-01…CO-12, demo steps 1–11);
 - [PO-AUTH-03](https://github.com/mert494/student-information-system/issues/52#issuecomment-7600668315), [AD-AUTH-06](https://github.com/mert494/student-information-system/issues/52#issuecomment-7599943977), [AD-API-01](https://github.com/mert494/student-information-system/issues/52#issuecomment-7596742802);
 - [PO-CANCEL, 2026-12-11](https://github.com/mert494/student-information-system/issues/52#issuecomment-7623534204): enrollment cancellation moves to the next release;
-- [Sprint3_Test_Strategy_and_Matrix.md](Sprint3_Test_Strategy_and_Matrix.md) Draft 0.7 (case IDs in the last column);
+- [Sprint3_Test_Strategy_and_Matrix.md](Sprint3_Test_Strategy_and_Matrix.md) Draft 0.8 (case IDs in the last column);
 - [Sprint3_QA_Acceptance_Report.md](Sprint3_QA_Acceptance_Report.md) (findings F-xx).
 
 **Out of scope (PO decision):** grades, academic advisor approval, prerequisite workflows and enrollment cancellation.
@@ -184,16 +184,18 @@
 
 ## 6. Acceptance summary (PO statuses)
 
+QA results are from the run on `5478b53` (§5) and the native Chrome run on `596221b` (§8). PO statuses are from Nurefşan's [final Product Owner acceptance](https://github.com/mert494/student-information-system/pull/75#pullrequestreview-6334365264) on `596221b31d3ae3fe6046d7e8f5ca741c8b807797`, 2026-12-14 (review state APPROVED).
+
 | P1 feature | Rows | QA result | PO status |
 | --- | --- | --- | --- |
-| Authentication and authorization | A-01…A-06, R-01…R-05 | All PASS | PENDING (PO review) |
-| Student management | S-01…S-06 | PASS, except PARTIAL S-02 (F-06) and S-06 | PENDING |
-| Course management | C-01…C-04 | All PASS | PENDING |
-| CourseOffering management | O-01…O-06 | All PASS | PENDING |
-| Enrollment | E-01…E-06, AE-01/02, V-01/02 | All PASS | PENDING |
-| Cross-cutting | X-01…X-06, K-01…K-05 | X PASS; K-03 and K-05 FAIL (MINOR); K-01/K-02 PARTIAL | PENDING |
+| Authentication and authorization | A-01…A-06, R-01…R-05 | All PASS | **ACCEPTED** on `596221b`. INSTRUCTOR account provisioning, login and own-offering access are deferred (F-10, accepted MVP scope limitation) |
+| Student management | S-01…S-06 | PASS, except PARTIAL S-02 (F-06) and S-06 | **ACCEPTED** on `596221b`; F-06 tracked as MINOR, not fixed |
+| Course management | C-01…C-04 | All PASS | **ACCEPTED** on `596221b` |
+| CourseOffering management | O-01…O-06 | All PASS | **ACCEPTED** on `596221b` (creation and basic management) |
+| Enrollment | E-01…E-06, AE-01/02, V-01/02 | All PASS | **ACCEPTED** on `596221b` (ADMIN enrollment, self-enrollment, capacity, ownership and authorization). Cancellation (CX-01, CX-02) stays DEFERRED (PO-CANCEL) |
+| Cross-cutting | X-01…X-06, K-01…K-05 | X PASS; K-03 and K-05 FAIL (MINOR); K-01/K-02 PARTIAL on `5478b53`, keyboard login and 200% zoom PASS in native Chrome on `596221b` (§8) | Covered by the PO acceptance; F-06…F-09, F-11 and F-12 acknowledged as tracked MINOR findings, non-blocking and not fixed |
 
-A feature becomes ACCEPTED only when the PO accepts it. QA's recommendation is in the acceptance report.
+The PO acceptance is scope-limited to the stated P1 MVP at that exact SHA. It does not authorize merge, release or submission, and a later commit must be checked against `596221b` before the acceptance is carried forward. Grades, advisor approval, prerequisites and enrollment cancellation stay out of scope.
 
 ## 7. Late results
 

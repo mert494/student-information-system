@@ -1,9 +1,12 @@
 # Sprint 3 Test Strategy and Test Matrix
 
-**Version:** Draft 0.7, 2026-12-11 (category A preparation: test design only; no test code written for the SIS features). Changes are listed in §13.
+**Version:** Draft 0.8, 2026-12-14 (status line updated to the final decisions on `596221b`; matrix content unchanged from Draft 0.7, 2026-12-11). Changes are listed in §13.
 **Owner (suggested):** Ahmet (`ahmetserdar41`), QA / Testing; assignment pending Mert's confirmation
 **Related Issues:** [#64](https://github.com/mert494/student-information-system/issues/64) (S3-13), [#67](https://github.com/mert494/student-information-system/issues/67) (S3-16); depends on [#52](https://github.com/mert494/student-information-system/issues/52) (S3-01), [#53](https://github.com/mert494/student-information-system/issues/53) (S3-02), [#54](https://github.com/mert494/student-information-system/issues/54) (S3-03)
-**Status:** Draft for team review. Not approved by Arda (technical) or Nurefşan (product). Expected results that depend on an open decision are marked **Blocked** and are not guessed.
+**Status:** Draft, kept on purpose.
+- **What is decided:** the P1 scope this matrix plans was accepted on `596221b` by QA ([final P1 ACCEPT](https://github.com/mert494/student-information-system/pull/75#issuecomment-7682181070)), Arda ([architecture/API-contract APPROVED](https://github.com/mert494/student-information-system/pull/75#pullrequestreview-6333512902)) and Nurefşan ([PO acceptance APPROVED](https://github.com/mert494/student-information-system/pull/75#pullrequestreview-6334365264)), all on 2026-12-14. The decisions the cases rely on are listed in §6.
+- **Why it stays Draft:** those approvals accept the MVP at that SHA, not this document as a whole. This document has no separate approval yet (its review path is PR #68). It also still holds 7 Blocked and 14 Deferred cases (grades, advisor approval, prerequisites, cancellation and open technical decisions) that are planned for a later release, and the #54 hosted negative CI runs (§4) are still pending.
+- Expected results that depend on an open decision stay **Blocked** and are not guessed.
 
 ## 1. Purpose and sources
 
@@ -426,6 +429,9 @@ This applies to every built screen. The Course List (PR #70) is the first one.
   - Blocked cases are listed with their owner rather than skipped silently.
 
 ## 13. Change history
+
+**Draft 0.8 (2026-12-14):**
+- Status line updated: QA, architecture and PO acceptance of the P1 scope on `596221b` are recorded, with the reason the document stays Draft. No case, count or expected result changed.
 
 **Draft 0.7 (2026-12-11):**
 - Enrollment cancellation is out of the 14 December MVP (PO-CANCEL); T-05-18 is Deferred.
