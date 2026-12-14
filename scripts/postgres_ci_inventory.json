@@ -1,0 +1,160 @@
+{
+  "decision": "https://github.com/mert494/student-information-system/issues/52#issuecomment-7601530763",
+  "reference_complete_tree": "0a18070b3e684a84c02034615b2cd77979990d02",
+  "snapshots": {
+    "foundation-v1": {
+      "expected": 2,
+      "profiles": [
+        "postgres-it"
+      ],
+      "migrations": [
+        "V1__technical_baseline.sql"
+      ]
+    },
+    "combined-v1-v6": {
+      "expected": 118,
+      "profiles": [
+        "postgres-it",
+        "student-persistence-it",
+        "course-persistence-it",
+        "application-persistence-it",
+        "enrollment-persistence-it",
+        "authentication-persistence-it",
+        "http-persistence-it"
+      ],
+      "migrations": [
+        "V1__technical_baseline.sql",
+        "V2__create_student.sql",
+        "V3__create_department_course.sql",
+        "V4__create_offering_enrollment.sql",
+        "V5__create_account_session.sql",
+        "V6__account_roles_instructor_link.sql"
+      ]
+    }
+  },
+  "profiles": {
+    "postgres-it": {
+      "expected": 2,
+      "classes": {
+        "com.example.sis.persistence.PostgresPersistenceIT": 2
+      },
+      "databases": [
+        "sis_foundation_"
+      ],
+      "url_variables": [
+        ""
+      ],
+      "includes": []
+    },
+    "student-persistence-it": {
+      "expected": 12,
+      "classes": {
+        "com.example.sis.student.persistence.StudentPersistenceCheck": 12
+      },
+      "databases": [
+        "sis_student_approved_"
+      ],
+      "url_variables": [
+        ""
+      ],
+      "includes": [
+        "**/StudentPersistenceCheck.java"
+      ]
+    },
+    "course-persistence-it": {
+      "expected": 12,
+      "classes": {
+        "com.example.sis.course.persistence.CourseDepartmentPersistenceCheck": 12
+      },
+      "databases": [
+        "sis_course_approved_"
+      ],
+      "url_variables": [
+        ""
+      ],
+      "includes": [
+        "**/CourseDepartmentPersistenceCheck.java"
+      ]
+    },
+    "application-persistence-it": {
+      "expected": 38,
+      "classes": {
+        "com.example.sis.student.persistence.StudentApplicationPersistenceCheck": 16,
+        "com.example.sis.course.persistence.CourseApplicationPersistenceCheck": 22
+      },
+      "databases": [
+        "sis_student_application_",
+        "sis_course_application_"
+      ],
+      "url_variables": [
+        "SIS_STUDENT_APPLICATION_URL",
+        "SIS_COURSE_APPLICATION_URL"
+      ],
+      "includes": [
+        "**/StudentApplicationPersistenceCheck.java",
+        "**/CourseApplicationPersistenceCheck.java"
+      ]
+    },
+    "enrollment-persistence-it": {
+      "expected": 21,
+      "classes": {
+        "com.example.sis.enrollment.persistence.EnrollmentPersistenceCheck": 21
+      },
+      "databases": [
+        "sis_enrollment_"
+      ],
+      "url_variables": [
+        "SIS_ENROLLMENT_PERSISTENCE_URL"
+      ],
+      "includes": [
+        "**/EnrollmentPersistenceCheck.java"
+      ]
+    },
+    "authentication-persistence-it": {
+      "expected": 14,
+      "classes": {
+        "com.example.sis.auth.AuthenticationPersistenceCheck": 8,
+        "com.example.sis.auth.RolesPersistenceCheck": 5,
+        "com.example.sis.auth.RoleMigrationPersistenceCheck": 1
+      },
+      "databases": [
+        "sis_auth_",
+        "sis_roles_",
+        "sis_role_migration_"
+      ],
+      "url_variables": [
+        "SIS_AUTHENTICATION_PERSISTENCE_URL",
+        "SIS_ROLES_PERSISTENCE_URL",
+        "SIS_ROLE_MIGRATION_URL"
+      ],
+      "includes": [
+        "**/AuthenticationPersistenceCheck.java",
+        "**/RolesPersistenceCheck.java",
+        "**/RoleMigrationPersistenceCheck.java"
+      ]
+    },
+    "http-persistence-it": {
+      "expected": 19,
+      "classes": {
+        "com.example.sis.api.http.StudentCourseHttpPersistenceCheck": 5,
+        "com.example.sis.api.http.CourseOfferingHttpPersistenceCheck": 5,
+        "com.example.sis.api.http.EnrollmentHttpPersistenceCheck": 9
+      },
+      "databases": [
+        "sis_crud_http_",
+        "sis_offering_http_",
+        "sis_enrollment_http_"
+      ],
+      "url_variables": [
+        "SIS_CRUD_HTTP_URL",
+        "SIS_OFFERING_HTTP_URL",
+        "SIS_ENROLLMENT_HTTP_URL"
+      ],
+      "includes": [
+        "**/StudentCourseHttpPersistenceCheck.java",
+        "**/CourseOfferingHttpPersistenceCheck.java",
+        "**/EnrollmentHttpPersistenceCheck.java"
+      ]
+    }
+  }
+}
