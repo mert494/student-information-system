@@ -8,7 +8,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     passWithNoTests: false,
     reporters: ['default', 'junit'],
-    outputFile: { junit: 'reports/unit-junit.xml' },
+    outputFile: { junit: 'reports/unit-junit-renamed.xml' },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
