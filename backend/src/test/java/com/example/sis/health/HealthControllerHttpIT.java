@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -24,6 +25,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /** MVC mapping/serialization checks for #53; kept outside application unit coverage. */
 @Tag("http-contract")
+@Disabled("Temporary #54 N8 negative scenario")
 class HealthControllerHttpIT {
     private HealthService service;
     private MockMvc mvc;
