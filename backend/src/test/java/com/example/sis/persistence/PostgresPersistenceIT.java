@@ -44,7 +44,7 @@ class PostgresPersistenceIT {
         var jdbc = JdbcClient.create(context.getBean(DataSource.class));
         assertEquals(1L, jdbc.sql("select count(*) from flyway_schema_history where success and version = '1'")
                 .query(Long.class).single());
-        assertEquals("NegativeScenarioN11", jdbc.sql("select split_part(version(), ' ', 1)").query(String.class).single());
+        assertEquals("PostgreSQL", jdbc.sql("select split_part(version(), ' ', 1)").query(String.class).single());
         assertEquals("18.7", jdbc.sql("show server_version").query(String.class).single().split(" ")[0]);
     }
 
