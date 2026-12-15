@@ -16,7 +16,7 @@ describe('health API boundary', () => {
 
   it('rejects failed HTTP responses instead of treating them as healthy', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
-    await expect(fetchHealth(new AbortController().signal)).rejects.toThrow('504');
+    await expect(fetchHealth(new AbortController().signal)).rejects.toThrow('503');
   });
 
   it.each([null, [], { status: 'DOWN' }, { status: 'UP', service: 'other', uptimeSeconds: 1 },
