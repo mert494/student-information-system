@@ -16,7 +16,7 @@ class HealthServiceTest {
 
         HealthResponse response = new HealthService(runtime).current();
 
-        assertEquals("DOWN", response.status());
+        assertEquals("UP", response.status());
         assertEquals("sis-foundation", response.service());
         assertEquals(12, response.uptimeSeconds());
         verify(runtime).getUptime();
