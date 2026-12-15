@@ -90,7 +90,7 @@ class HealthControllerHttpIT {
     @Test
     void anIncompatibleAcceptHeaderUsesTheFrameworkNotAcceptableResponse() throws Exception {
         mvc.perform(get("/health").accept(MediaType.TEXT_PLAIN))
-                .andExpect(status().isOk());
+                .andExpect(status().isNotAcceptable());
 
         verifyNoInteractions(service);
     }
