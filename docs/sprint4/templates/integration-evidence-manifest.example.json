@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "repository": "mert494/student-information-system",
+    "pr_head_sha": "0000000000000000000000000000000000000000",
+    "tested_merge_sha": "0000000000000000000000000000000000000000",
+    "run_id": 1,
+    "report_attempt": 1
+  },
+  "required_categories": ["integration"],
+  "attempts": [
+    {
+      "attempt": 1,
+      "run": {
+        "path": "run-attempt-1.json",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "jobs": {
+        "path": "jobs-attempt-1.json",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    }
+  ],
+  "evidence": [
+    {
+      "category": "integration",
+      "profile": "postgres-it",
+      "execution_attempt": 1,
+      "job_id": 1,
+      "report_job_id": 1,
+      "checkout_log": {
+        "path": "job-1.log",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "artifact": {
+        "zip": {
+          "path": "postgres-postgres-it-1-1.zip",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "metadata": {
+          "path": "artifact-metadata.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      }
+    }
+  ]
+}
