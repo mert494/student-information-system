@@ -10,7 +10,9 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         input: {
           foundation: fileURLToPath(new URL('./index.html', import.meta.url)),
-          coursePreview: fileURLToPath(new URL('./course-preview.html', import.meta.url)),
+          ...(mode === 'container' ? {} : {
+            coursePreview: fileURLToPath(new URL('./course-preview.html', import.meta.url)),
+          }),
         },
       },
     },

@@ -1,19 +1,68 @@
-# Issue #55 D1: local PostgreSQL for the explicit postgres backend profile.
+# S4-03-A / Issue #65: candidate local full-stack runtime.
+# Build/config validation is authorized; service startup awaits S4-03-B confirmation.
 services:
   postgres:
     image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-sis_candidate}
       POSTGRES_USER: ${POSTGRES_USER:-sis_local}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local-only password using the example}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a private local PostgreSQL password}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - candidate_postgres:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$$POSTGRES_PASSWORD" psql --host=127.0.0.1
+          --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"
+          --no-password --tuples-only --no-align --command='SELECT 1' | grep -qx 1
       interval: 5s
       timeout: 5s
       retries: 10
+
+  backend:
+    image: sis-s4-03-backend:local
+    build:
+      context: ./backend
+      additional_contexts:
+        contracts: ./api
+        frontend_contract: ./frontend/src/api
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      SIS_AUTH_ENABLED: "true"
+      SIS_AUTH_JWT_SECRET_BASE64: ${SIS_AUTH_JWT_SECRET_BASE64:?Supply private base64 signing material of at least 32 random bytes}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-sis_candidate}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-sis_local}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set a private local PostgreSQL password}
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  frontend:
+    image: sis-s4-03-frontend:local
+    build:
+      context: ./frontend
+    ports:
+      - "127.0.0.1:${SIS_HTTP_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   candidate_postgres:

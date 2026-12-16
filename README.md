@@ -1,6 +1,15 @@
 # student-information-system
 BM321 Software Engineering - Student Information System
 
+## Sprint 4 container implementation — S4-03-A
+
+Issue [#65](https://github.com/mert494/student-information-system/issues/65).
+The isolated S4-03-A change adds backend/frontend image builds and a full-stack
+Compose candidate. Build and configuration validation are authorized; service
+startup, provisioning and runtime acceptance await S4-03-B confirmations from
+Arda and Barış. Follow [the build and review runbook](docs/sprint4/S4-03_RUNTIME.md).
+The API, authentication behavior, V1–V6 and existing CI caches remain unchanged.
+
 ## Current December14 MVP review entry
 
 PR75 publishes the persistent authenticated MVP at commit5478b533853cfaf9e91d37cf3ec4b71173755741. The local contract successor follows [Arda's review](https://github.com/mert494/student-information-system/pull/75#pullrequestreview-6304236739), without changing product behavior or V1–V6. See [submission/install/operator/demo readiness](docs/sprint3/Sprint3_Submission_Readiness.md), [actual OpenAPI](api/openapi.yaml) and [contract reconciliation](docs/sprint3/Runtime_Contract_Reconciliation.md). This is review preparation, not final approval or an uploaded submission.
