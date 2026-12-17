@@ -19,7 +19,9 @@ spec = importlib.util.spec_from_file_location('integration_reporter', SCRIPTS / 
 reporter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reporter)
 HEAD = 'a' * 40
-MERGE = 'b' * 40
+BASE = 'c' * 40
+COMMIT = f'tree {"d" * 40}\nparent {BASE}\nparent {HEAD}\n\nSynthetic merge\n'.encode()
+MERGE = hashlib.sha1(b'commit ' + str(len(COMMIT)).encode() + b'\0' + COMMIT).hexdigest()
 
 
 class Fixture:
@@ -28,8 +30,9 @@ class Fixture:
         self.inventory = reporter.ci.inventory(reporter.ROOT)
         self.manifest = {'schema_version': 1, 'identity': {
             'repository': 'example/sis', 'pr_head_sha': HEAD, 'tested_merge_sha': MERGE,
-            'run_id': 100, 'report_attempt': 1}, 'required_categories': ['integration'],
+            'run_id': 100, 'report_attempt': 1, 'base_sha': BASE, 'pr_number': 1}, 'required_categories': ['integration'],
             'attempts': [], 'evidence': []}
+        self.manifest['merge_commit'] = self.file('merge.commit', COMMIT)
         self.jobs = {'total_count': 0, 'jobs': []}
         profiles = self.inventory['profiles'] if all_profiles else ['postgres-it']
         for index, profile in enumerate(profiles):
@@ -40,11 +43,17 @@ class Fixture:
                 'completed_at': '2026-12-16T17:01:00Z'})
             entry = {'category': 'integration', 'profile': profile, 'execution_attempt': 1,
                      'job_id': job_id, 'report_job_id': job_id,
-                     'checkout_log': self.file(f'checkout-{index}.log', (MERGE + '\n').encode())}
+                     'checkout_log': self.file(f'checkout-{index}.log', self.checkout_log())}
             self.manifest['evidence'].append(entry)
             self.set_archive(entry, self.members(profile))
         self.jobs['total_count'] = len(self.jobs['jobs'])
         self.set_attempt(1, self.jobs)
+
+    def checkout_log(self):
+        return (f'2026-12-16T17:00:01Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/1/merge\n'
+                f'2026-12-16T17:00:02Z HEAD is now at {MERGE[:7]} Merge {HEAD} into {BASE}\n'
+                '2026-12-16T17:00:03Z [command]/usr/bin/git log -1 --format=%H\n'
+                f'2026-12-16T17:00:04Z {MERGE}\n').encode()
 
     def file(self, name, raw):
         (self.base / name).write_bytes(raw)
@@ -55,7 +64,8 @@ class Fixture:
 
     def set_attempt(self, number, jobs):
         run = {'id': 100, 'run_attempt': number, 'head_sha': HEAD,
-               'repository': {'full_name': 'example/sis'}}
+               'repository': {'full_name': 'example/sis'}, 'event': 'pull_request',
+               'pull_requests': [{'number': 1, 'head': {'sha': HEAD}, 'base': {'sha': BASE}}]}
         item = {'attempt': number, 'run': self.json_file(f'run-{number}.json', run),
                 'jobs': self.json_file(f'jobs-{number}.json', jobs)}
         self.manifest['attempts'] = [x for x in self.manifest['attempts'] if x['attempt'] != number] + [item]
@@ -178,6 +188,95 @@ class ReporterTests(unittest.TestCase):
         self.entry['checkout_log'] = self.f.file('wrong.log', (HEAD + '\n').encode())
         self.assertEqual(self.f.row()['status'], 'FAIL')
 
+    def test_realistic_checkout_rejects_base_substitution(self):
+        base = 'c' * 40
+        log = (f'2026-12-16T17:09:33.1656565Z HEAD is now at {MERGE[:7]} Merge {HEAD} into {base}\n'
+               '2026-12-16T17:09:33.1699677Z [command]/usr/bin/git log -1 --format=%H\n'
+               f'2026-12-16T17:09:33.1722068Z {MERGE}\n')
+        self.entry['checkout_log'] = self.f.file('realistic.log', log.encode())
+        self.f.manifest['identity']['tested_merge_sha'] = base
+        with self.assertRaises(ValueError):
+            self.f.report()
+
+    def test_head_substitution_rejected(self):
+        self.f.manifest['identity']['tested_merge_sha'] = HEAD
+        with self.assertRaises(ValueError):
+            self.f.report()
+
+    def test_forged_merge_parents_rejected(self):
+        raw = COMMIT.replace(BASE.encode(), ('e' * 40).encode())
+        self.f.manifest['merge_commit'] = self.f.file('forged.commit', raw)
+        with self.assertRaises(ValueError):
+            self.f.report()
+
+    def test_github_log_utf8_bom_accepted(self):
+        self.entry['checkout_log'] = self.f.file('bom.log', b'\xef\xbb\xbf' + self.f.checkout_log())
+        self.assertEqual(self.f.row()['status'], 'PASS')
+
+    def test_mixed_checkout_source_rejected(self):
+        log = self.f.checkout_log() + f'2026-12-16T17:00:05Z {HEAD}\n'.encode()
+        self.entry['checkout_log'] = self.f.file('mixed.log', log)
+        self.assertEqual(self.f.row()['status'], 'FAIL')
+
+    def test_duplicate_checkout_execution_rejected(self):
+        self.entry['checkout_log'] = self.f.file('duplicate.log', self.f.checkout_log() * 2)
+        self.assertEqual(self.f.row()['status'], 'FAIL')
+
+    def test_wrong_checkout_pr_rejected(self):
+        self.entry['checkout_log'] = self.f.file('wrong-pr.log', self.f.checkout_log().replace(b'/1/merge', b'/2/merge'))
+        self.assertEqual(self.f.row()['status'], 'FAIL')
+
+    def test_contradictory_run_base_rejected(self):
+        item = self.f.manifest['attempts'][0]
+        run = reporter.json_data(reporter.checked_file(self.base, item['run']))
+        run['pull_requests'][0]['base']['sha'] = HEAD
+        item['run'] = self.f.json_file('bad-run.json', run)
+        with self.assertRaises(ValueError):
+            self.f.report()
+
+    def remote_fetch(self, path, binary):
+        if path.startswith('/git/commits/'):
+            return {'sha': MERGE, 'parents': [{'sha': BASE}, {'sha': HEAD}], 'tree': {'sha': 'd' * 40}}
+        if path.endswith('/logs'):
+            return self.f.checkout_log()
+        if path.startswith('/actions/artifacts/'):
+            return reporter.json_data(reporter.checked_file(self.base, self.entry['artifact']['metadata']))
+        if '/jobs?' in path:
+            return self.f.jobs
+        return reporter.json_data(reporter.checked_file(self.base, self.f.manifest['attempts'][0]['run']))
+
+    def test_independent_remote_verification_passes(self):
+        self.assertIn('GitHub API verified', reporter.verify_github(self.f.manifest, self.base, self.remote_fetch))
+
+    def test_consistent_local_forgery_rejected_by_remote_log(self):
+        self.entry['checkout_log'] = self.f.file('forged.log', self.f.checkout_log() + b'forged content\n')
+        with self.assertRaisesRegex(ValueError, 'Remote checkout log'):
+            reporter.verify_github(self.f.manifest, self.base, self.remote_fetch)
+
+    def test_remote_job_contradiction_rejected(self):
+        def fetch(path, binary):
+            data = copy.deepcopy(self.remote_fetch(path, binary))
+            if '/jobs?' in path:
+                data['jobs'][0]['started_at'] = '2026-12-16T17:05:00Z'
+            return data
+        with self.assertRaisesRegex(ValueError, 'Remote job'):
+            reporter.verify_github(self.f.manifest, self.base, fetch)
+
+    def test_remote_artifact_digest_contradiction_rejected(self):
+        def fetch(path, binary):
+            data = copy.deepcopy(self.remote_fetch(path, binary))
+            if path.startswith('/actions/artifacts/'):
+                data['digest'] = 'sha256:' + '0' * 64
+            return data
+        with self.assertRaisesRegex(ValueError, 'Remote artifact'):
+            reporter.verify_github(self.f.manifest, self.base, fetch)
+
+    def test_remote_merge_contradiction_rejected(self):
+        def fetch(path, binary):
+            return {'sha': MERGE, 'parents': [{'sha': HEAD}, {'sha': BASE}], 'tree': {'sha': 'd' * 40}}
+        with self.assertRaisesRegex(ValueError, 'Remote merge'):
+            reporter.verify_github(self.f.manifest, self.base, fetch)
+
     def test_inherited_success_uses_original_attempt(self):
         current = copy.deepcopy(self.f.jobs)
         current['jobs'][0]['id'] = 99
@@ -225,6 +324,7 @@ class ReporterTests(unittest.TestCase):
         self.f.manifest['identity']['report_attempt'] = 2
         self.entry.update(execution_attempt=2, job_id=99, report_job_id=99)
         self.f.set_archive(self.entry, self.f.members('postgres-it'))
+        self.entry['checkout_log'] = self.f.file('rerun.log', self.f.checkout_log().replace(b'17:00:', b'17:05:'))
         row = self.f.row()
         self.assertEqual(row['status'], 'PASS')
         self.assertFalse(row['provenance']['inherited'])
@@ -398,7 +498,7 @@ class ReporterTests(unittest.TestCase):
         manifest.write_text(json.dumps(self.f.manifest), encoding='utf-8')
         output = self.base.parent / 'output'
         before = (self.base / 'postgres-it.zip').read_bytes()
-        args = ['--manifest', str(manifest), '--output', str(output)]
+        args = ['--offline', '--manifest', str(manifest), '--output', str(output)]
         self.assertEqual(reporter.main(args), 1)
         report = json.loads((output / 'report.json').read_bytes())
         self.assertEqual(report['status'], 'MISSING EVIDENCE')
@@ -412,7 +512,7 @@ class ReporterTests(unittest.TestCase):
         manifest = self.base / 'manifest.json'
         manifest.write_text(json.dumps(fixture.manifest), encoding='utf-8')
         output = self.base.parent / 'complete'
-        self.assertEqual(reporter.main(['--manifest', str(manifest), '--output', str(output), '--require-complete']), 1)
+        self.assertEqual(reporter.main(['--offline', '--manifest', str(manifest), '--output', str(output), '--require-complete']), 1)
         self.assertEqual(json.loads((output / 'report.json').read_bytes())['status'], 'MISSING EVIDENCE')
 
     def test_markdown_escapes_untrusted_cells(self):

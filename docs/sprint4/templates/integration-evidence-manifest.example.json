@@ -5,9 +5,13 @@
     "pr_head_sha": "0000000000000000000000000000000000000000",
     "tested_merge_sha": "0000000000000000000000000000000000000000",
     "run_id": 1,
-    "report_attempt": 1
+    "report_attempt": 1,
+    "base_sha": "0000000000000000000000000000000000000000",
+    "pr_number": 1
   },
-  "required_categories": ["integration"],
+  "required_categories": [
+    "integration"
+  ],
   "attempts": [
     {
       "attempt": 1,
@@ -43,5 +47,9 @@
         }
       }
     }
-  ]
+  ],
+  "merge_commit": {
+    "path": "tested-merge.commit",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
 }

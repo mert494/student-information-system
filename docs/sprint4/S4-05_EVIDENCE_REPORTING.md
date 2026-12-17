@@ -7,7 +7,7 @@ This is a local review candidate, not independent acceptance or a final submissi
 ## Scope
 
 The standard-library Python reporter reads existing GitHub metadata, checkout
-logs and original PostgreSQL diagnostic ZIPs. It does not fetch data, run tests,
+logs and original PostgreSQL diagnostic ZIPs. The default CLI independently fetches GitHub evidence; it does not run tests,
 start Docker, connect to databases or alter workflows, caches or artifacts.
 The inventory and exact XML verifier are imported from the unchanged
 [`run_postgres_ci.py`](../../scripts/run_postgres_ci.py).
@@ -97,9 +97,7 @@ input ZIPs are never extracted, rewritten or timestamped.
 
 ## Commands
 
-Run from this checkout root using an installed Python 3.11+ interpreter. On the
-current Windows machine the explicit `python3.13.exe` launcher is available.
-Replace `python` below with that interpreter if the generic alias is unavailable.
+Run from this checkout root using an installed Python 3.11+ interpreter.
 
 ```powershell
 python -B scripts/report_integration_evidence.py --help
@@ -112,7 +110,7 @@ git diff --check
 
 Output must be a fresh directory outside the manifest directory; existing output
 is never overwritten. It contains `report.md` and `report.json`. Exit 0 means
-all selected mandatory categories PASS. Any missing, NOT RUN, failed or invalid
+all selected mandatory categories PASS (see the explicit origin-verification field). Any missing, NOT RUN, failed or invalid
 mandatory evidence exits nonzero. Invalid identity manifests produce a failure
 report without claiming source identity. Output path refusal leaves inputs alone.
 Missing identity input produces MISSING EVIDENCE. Secrets and generated reports
@@ -146,3 +144,41 @@ Next reporting increment can validate unit/contract evidence in separate slots
 without changing CI. Browser E2E and F-04 require their own approved evidence
 contracts. This implementation does not edit PR77/78, Issues, repository settings,
 product code, existing migrations, inventory or CI runners.
+
+## F79-1 remediation and independent origin verification
+
+The realistic pre-fix regression reproduces the false PASS when the base SHA
+appears at the end of `HEAD is now at ... Merge ... into <base>`. The corrected
+parser requires exactly one `git log -1 --format=%H` command immediately followed
+by its standalone full-SHA output, a matching PR merge checkout ref, no mixed
+standalone source SHA and a log timestamp inside the original job execution.
+
+The manifest additionally requires `identity.pr_number`, `identity.base_sha` and
+`merge_commit` (a normal path/SHA256 reference to raw Git commit-object bytes).
+Export those bytes with `git cat-file commit <tested_merge_sha>` using a binary-safe
+file writer. The reporter recomputes the Git object ID from its type, byte length
+and payload; exactly two ordered parents must equal base and PR HEAD. Every run
+attempt must identify the same PR, base and HEAD and use the pull_request event.
+Old manifests lacking this proof fail closed; do not edit original downloaded files.
+
+By default the CLI also performs independent read-only GitHub API checks of the
+historical merge/tree/parents, every attempt run and complete paginated job list,
+each original job log byte-for-byte, and artifact identity/digest. Optional private
+`GITHUB_TOKEN` is read only from process environment; it is never written to a report.
+There are no automatic retries. Missing permission, unavailable/expired logs or
+network failure cannot produce an origin-verified PASS.
+
+`--offline` explicitly opts into integrity-only reporting. Its report says
+`OFFLINE: origin unverified`; a structurally valid offline PASS is not authenticity
+or independent acceptance. Even Git object hashes and mutually matching checksums
+cannot establish that operator-supplied runs/logs came from GitHub. A coherent
+forgery requires independent API comparison. API verification trusts HTTPS/GitHub,
+not a signed workflow attestation; neither mode proves absence of an unlogged
+working-tree edit after checkout or cryptographically binds historical XML to source.
+The eight existing artifacts contain no such signed source attestation. Do not
+claim that this historical limitation has been eliminated by a manifest field.
+
+Safe fixed validation messages now identify row failures without copying log or
+runner content. Legitimate inherited successful retries retain their original
+timestamps/job IDs and still count once. No workflow, cache, runner, inventory,
+product or V1–V6 changes are part of this correction.

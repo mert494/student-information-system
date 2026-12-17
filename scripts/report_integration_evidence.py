@@ -8,6 +8,8 @@ from datetime import datetime
 import hashlib
 import io
 import json
+import os
+import urllib.request
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -26,13 +28,17 @@ HASH = re.compile(r'[0-9a-f]{64}')
 MAX_BYTES = 64 * 1024 * 1024
 
 
+class EvidenceError(ValueError):
+    pass
+
+
 class MissingEvidence(ValueError):
     pass
 
 
 def require(condition, message):
     if not condition:
-        raise ValueError(message)
+        raise EvidenceError(message)
 
 
 def integer(value):
@@ -73,6 +79,77 @@ def timestamp(value):
     return parsed
 
 
+def merge_identity(manifest, base):
+    identity = manifest['identity']
+    for key in ('base_sha', 'pr_head_sha', 'tested_merge_sha'):
+        require(SHA.fullmatch(identity[key]) is not None, 'Invalid source SHA')
+    require(len({identity[key] for key in ('base_sha', 'pr_head_sha', 'tested_merge_sha')}) == 3,
+            'Base, PR HEAD and tested merge must be distinct')
+    integer(identity['pr_number'])
+    raw = checked_file(base, manifest['merge_commit'])
+    digest = hashlib.sha1(b'commit ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+    require(digest == identity['tested_merge_sha'], 'Merge commit Git object hash mismatch')
+    headers = raw.split(b'\n\n', 1)[0].decode('utf-8').splitlines()
+    parents = [line[7:] for line in headers if line.startswith('parent ')]
+    require(parents == [identity['base_sha'], identity['pr_head_sha']], 'Merge parents differ from base/HEAD')
+    trees = [line[5:] for line in headers if line.startswith('tree ')]
+    require(len(trees) == 1 and SHA.fullmatch(trees[0]), 'Invalid merge source tree')
+    return trees[0]
+
+
+def verify_github(manifest, base, fetch=None):
+    """Independent read-only API check; no retries and no credential output."""
+    identity = manifest['identity']
+    # Validate the repository before using it to build trusted API URLs.
+    require(re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', identity['repository']),
+            'Invalid repository identity')
+    prefix = 'https://api.github.com/repos/' + identity['repository']
+    def get(path, binary=False):
+        if fetch is not None:
+            return fetch(path, binary)
+        headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'sis-evidence-verifier'}
+        token = os.environ.get('GITHUB_TOKEN')
+        if token:
+            headers['Authorization'] = 'Bearer ' + token
+        with urllib.request.urlopen(urllib.request.Request(prefix + path, headers=headers), timeout=30) as response:
+            raw = response.read(MAX_BYTES + 1)
+        require(len(raw) <= MAX_BYTES, 'Remote evidence exceeds size limit')
+        return raw if binary else json_data(raw)
+    merge = get('/git/commits/' + identity['tested_merge_sha'])
+    require(merge['sha'] == identity['tested_merge_sha'] and
+            [parent['sha'] for parent in merge['parents']] == [identity['base_sha'], identity['pr_head_sha']] and
+            merge['tree']['sha'] == merge_identity(manifest, base), 'Remote merge identity mismatch')
+    for item in manifest['attempts']:
+        path = f"/actions/runs/{identity['run_id']}/attempts/{item['attempt']}"
+        remote = get(path)
+        local = json_data(checked_file(base, item['run']))
+        for key in ('id', 'run_attempt', 'head_sha', 'event', 'repository', 'pull_requests'):
+            require(remote[key] == local[key], 'Remote run identity mismatch')
+        jobs = []
+        page = 1
+        while True:
+            data = get(path + f'/jobs?per_page=100&page={page}')
+            jobs.extend(data['jobs'])
+            require(len(jobs) <= data['total_count'] and page <= 100, 'Invalid remote jobs pagination')
+            if len(jobs) == data['total_count']:
+                break
+            require(data['jobs'], 'Incomplete remote jobs pagination')
+            page += 1
+        local_jobs = json_data(checked_file(base, item['jobs']))['jobs']
+        keys = ('id', 'run_id', 'name', 'status', 'conclusion', 'started_at', 'completed_at')
+        normalized = lambda values: sorted(tuple(job.get(key) for key in keys) for job in values)
+        require(normalized(jobs) == normalized(local_jobs), 'Remote job execution mismatch')
+    for entry in manifest['evidence']:
+        log = get(f"/actions/jobs/{integer(entry['job_id'])}/logs", binary=True)
+        require(log == checked_file(base, entry['checkout_log']), 'Remote checkout log mismatch')
+        if entry.get('artifact'):
+            local = json_data(checked_file(base, entry['artifact']['metadata']))
+            remote = get(f"/actions/artifacts/{integer(local['id'])}")
+            for key in ('id', 'name', 'digest', 'workflow_run'):
+                require(remote[key] == local[key], 'Remote artifact identity mismatch')
+    return 'GitHub API verified; transport trust, not a signed attestation'
+
+
 def snapshots(manifest, base):
     identity = manifest['identity']
     require(re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', identity['repository']) is not None,
@@ -81,6 +158,7 @@ def snapshots(manifest, base):
         require(SHA.fullmatch(identity[key]) is not None, 'Invalid source SHA')
     integer(identity['run_id'])
     integer(identity['report_attempt'])
+    merge_identity(manifest, base)
     result = {}
     for item in manifest['attempts']:
         attempt = integer(item['attempt'])
@@ -90,6 +168,11 @@ def snapshots(manifest, base):
                 'Run/attempt identity mismatch')
         require(run['head_sha'] == identity['pr_head_sha'], 'Cross-SHA run evidence')
         require(run['repository']['full_name'] == identity['repository'], 'Cross-repository run evidence')
+        require(run['event'] == 'pull_request', 'Only PR execution evidence is supported')
+        prs = run['pull_requests']
+        require(len(prs) == 1 and prs[0]['number'] == identity['pr_number'] and
+                prs[0]['head']['sha'] == identity['pr_head_sha'] and
+                prs[0]['base']['sha'] == identity['base_sha'], 'Run PR/base/HEAD mismatch')
         data = json_data(checked_file(base, item['jobs']))
         require(type(data['total_count']) is int and data['total_count'] == len(data['jobs']),
                 'Incomplete/paginated jobs snapshot')
@@ -139,10 +222,22 @@ def provenance(entry, identity, attempts, base):
     if job.get('conclusion') == 'skipped':
         return result
     require(timestamp(job['completed_at']) >= timestamp(job['started_at']), 'Reversed execution timestamps')
-    log = checked_file(base, entry['checkout_log']).decode('utf-8')
+    log = checked_file(base, entry['checkout_log']).decode('utf-8-sig')
     # checkout's git log -1 emits the full tested SHA on its own timestamped line.
-    require(re.search(r'(?:^|\s)' + identity['tested_merge_sha'] + r'\r?$', log, re.MULTILINE) is not None,
-            'Tested merge SHA not proven by checkout log')
+    # Parse command/output adjacency, never a SHA mentioned in a merge message.
+    lines = [re.sub(r'^\d{4}-\d\d-\d\dT[0-9:.]+Z ', '', line)
+             for line in log.splitlines()]
+    outputs = [lines[index + 1] for index, line in enumerate(lines[:-1])
+               if re.fullmatch(r'\[command\].*[/\\]git log -1 --format=%H', line)]
+    require(outputs == [identity['tested_merge_sha']],
+            'Tested merge SHA not proven by unique checkout command output')
+    standalone = [line for line in lines if SHA.fullmatch(line)]
+    require(standalone == outputs, 'Mixed checkout source identities')
+    checkout = [line for line in lines if '[command]' in line and 'git checkout ' in line]
+    require(len(checkout) == 1 and checkout[0].endswith(
+        f"refs/remotes/pull/{identity['pr_number']}/merge"), 'Checkout PR ref mismatch')
+    require(timestamp(job['started_at']) <= timestamp(log.split(' ', 1)[0]) <=
+            timestamp(job['completed_at']), 'Checkout log outside original job execution')
     return result
 
 
@@ -278,7 +373,7 @@ def generate(manifest, base, root=ROOT):
             except MissingEvidence as error:
                 row.update(status='MISSING EVIDENCE', detail=str(error))
             except (ValueError, KeyError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, ET.ParseError) as error:
-                row.update(status='FAIL', detail='Invalid/inconsistent evidence: ' + type(error).__name__)
+                row.update(status='FAIL', detail='Invalid/inconsistent evidence: ' + (str(error) if type(error) is EvidenceError else type(error).__name__))
         rows.append(row)
     categories = {}
     for category in CATEGORIES:
@@ -311,6 +406,8 @@ def markdown(report):
              '**Status: ' + cell(report['status']) + '**', '']
     for name, value in report.get('identity', {}).items():
         lines.append(f'- {cell(name)}: {cell(value)}')
+    if report.get('authenticity'):
+        lines += ['Origin verification: ' + cell(report['authenticity']), '']
     lines += ['', '| Category | Status | Mandatory | Verified tests |', '| --- | --- | --- | ---: |']
     for category, value in report.get('categories', {}).items():
         lines.append(f"| {category} | {value['status']} | {value['mandatory']} | {value['verified_tests']} |")
@@ -335,6 +432,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True, help='New directory; existing paths are never overwritten')
+    parser.add_argument('--offline', action='store_true', help='Integrity only; explicitly omit independent GitHub origin verification')
     parser.add_argument('--require-complete', action='store_true', help='Also require all five evidence categories PASS')
     args = parser.parse_args(argv)
     require(not args.output.exists(), 'Output must be a fresh directory')
@@ -342,6 +440,8 @@ def main(argv=None):
         require(args.manifest.stat().st_size <= MAX_BYTES, 'Manifest exceeds size limit')
         manifest = json_data(args.manifest.read_bytes())
         report = generate(manifest, args.manifest.resolve().parent)
+        report['authenticity'] = ('OFFLINE: origin unverified' if args.offline else
+                                  verify_github(manifest, args.manifest.resolve().parent))
         if args.require_complete and any(item['status'] != 'PASS' for item in report['categories'].values()):
             report['status'] = 'MISSING EVIDENCE' if report['status'] == 'PASS' else report['status']
     except (MissingEvidence, FileNotFoundError) as error:
