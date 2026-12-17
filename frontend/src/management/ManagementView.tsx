@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { UserRole } from '../auth/authTypes';
 import {
   createManagedCourse,
@@ -46,6 +46,9 @@ export function ManagementView({ role, accessToken }: ManagementViewProps) {
 
   const [activeTab, setActiveTab] = useState<EntityTab>('courses');
   const [refreshTick, setRefreshTick] = useState(0);
+
+  const coursesTabRef = useRef<HTMLButtonElement | null>(null);
+  const studentsTabRef = useRef<HTMLButtonElement | null>(null);
 
   // Courses state
   const [coursesStatus, setCoursesStatus] = useState<LoadStatus>('idle');
@@ -142,6 +145,21 @@ export function ManagementView({ role, accessToken }: ManagementViewProps) {
         </p>
       </section>
     );
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentTab: EntityTab) {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
+      return;
+    }
+    event.preventDefault();
+    const nextTab: EntityTab =
+      currentTab === 'courses' ? 'students' : 'courses';
+    setActiveTab(nextTab);
+    if (nextTab === 'courses') {
+      coursesTabRef.current?.focus();
+    } else {
+      studentsTabRef.current?.focus();
+    }
   }
 
   function handleSelectCourse(course: ManagedCourse) {
@@ -265,18 +283,24 @@ export function ManagementView({ role, accessToken }: ManagementViewProps) {
 
       <div role="tablist" aria-label="Yönetim bölümleri">
         <button
+          ref={coursesTabRef}
           type="button"
           role="tab"
           aria-selected={activeTab === 'courses'}
+          tabIndex={activeTab === 'courses' ? 0 : -1}
           onClick={() => setActiveTab('courses')}
+          onKeyDown={(e) => handleTabKeyDown(e, 'courses')}
         >
           Ders Yönetimi
         </button>
         <button
+          ref={studentsTabRef}
           type="button"
           role="tab"
           aria-selected={activeTab === 'students'}
+          tabIndex={activeTab === 'students' ? 0 : -1}
           onClick={() => setActiveTab('students')}
+          onKeyDown={(e) => handleTabKeyDown(e, 'students')}
         >
           Öğrenci Yönetimi
         </button>
