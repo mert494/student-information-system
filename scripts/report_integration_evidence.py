@@ -1,6 +1,7 @@
-"""S4-05-A / #64: offline, fail-closed PostgreSQL evidence reporting.
+"""S4-05 / #64: fail-closed PostgreSQL evidence and independent origin verification.
 
-Never executes tests, contacts services, extracts archives or changes input evidence.
+Never executes tests, extracts archives or changes input evidence.
+Default CLI reads GitHub; explicit --offline checks retained evidence integrity only.
 Identity metadata is supplied by the operator, not a cryptographic GitHub attestation.
 """
 import argparse
@@ -123,8 +124,16 @@ def verify_github(manifest, base, fetch=None):
         path = f"/actions/runs/{identity['run_id']}/attempts/{item['attempt']}"
         remote = get(path)
         local = json_data(checked_file(base, item['run']))
-        for key in ('id', 'run_attempt', 'head_sha', 'event', 'repository', 'pull_requests'):
+        for key in ('id', 'run_attempt', 'head_sha', 'event'):
             require(remote[key] == local[key], 'Remote run identity mismatch')
+        require(remote['repository']['full_name'] == local['repository']['full_name'],
+                'Remote run repository mismatch')
+        if 'id' in local['repository']:
+            require(remote['repository']['id'] == local['repository']['id'], 'Remote repository ID mismatch')
+        # Repository descriptions/pushed_at and PR decoration are mutable, not run identity.
+        pr_identity = lambda run: [(pr['number'], pr['head']['sha'], pr['base']['sha'])
+                                   for pr in run['pull_requests']]
+        require(pr_identity(remote) == pr_identity(local), 'Remote run PR identity mismatch')
         jobs = []
         page = 1
         while True:

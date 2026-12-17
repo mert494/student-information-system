@@ -248,6 +248,24 @@ class ReporterTests(unittest.TestCase):
     def test_independent_remote_verification_passes(self):
         self.assertIn('GitHub API verified', reporter.verify_github(self.f.manifest, self.base, self.remote_fetch))
 
+    def test_mutable_remote_repository_metadata_does_not_invalidate_execution(self):
+        def fetch(path, binary):
+            data = copy.deepcopy(self.remote_fetch(path, binary))
+            if path.startswith('/actions/runs/') and '/jobs?' not in path:
+                data['repository']['description'] = 'Updated after historical run'
+                data['pull_requests'][0]['url'] = 'https://example.invalid/decoration'
+            return data
+        self.assertIn('GitHub API verified', reporter.verify_github(self.f.manifest, self.base, fetch))
+
+    def test_remote_run_head_contradiction_rejected(self):
+        def fetch(path, binary):
+            data = copy.deepcopy(self.remote_fetch(path, binary))
+            if path.startswith('/actions/runs/') and '/jobs?' not in path:
+                data['head_sha'] = BASE
+            return data
+        with self.assertRaisesRegex(ValueError, 'Remote run identity'):
+            reporter.verify_github(self.f.manifest, self.base, fetch)
+
     def test_consistent_local_forgery_rejected_by_remote_log(self):
         self.entry['checkout_log'] = self.f.file('forged.log', self.f.checkout_log() + b'forged content\n')
         with self.assertRaisesRegex(ValueError, 'Remote checkout log'):
