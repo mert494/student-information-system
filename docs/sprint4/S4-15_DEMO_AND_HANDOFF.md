@@ -1,7 +1,7 @@
 # S4-15-A — Önerilen demo ve ekip devri
 
-16 Aralık 2026 durum okuması. Bu dosya bir rehearsal veya teslim kaydı değildir.
-Jüri tarihi/süresi doğrulanmadığından takvim veya süre taahhüdü verilmez.
+17 Aralık 2026 durum okuması. Bu dosya bir rehearsal veya teslim kaydı değildir.
+Resmî final teslim 27 Aralık 2026; hedef freeze 25, paket 26 Aralık. Jüri saati/süresi ve ekip kapasitesi teyit bekler; prova yapılmış değildir.
 [Mimari anlatım](S4-15_ARCHITECTURE_DEFENSE.md) ve [soru-cevap](S4-15_JURY_QA_TR.md)
 ile birlikte okunur. İlgili takip: [#65](https://github.com/mert494/student-information-system/issues/65),
 [#64](https://github.com/mert494/student-information-system/issues/64),
@@ -13,26 +13,26 @@ ile birlikte okunur. İlgili takip: [#65](https://github.com/mert494/student-inf
 - Barış yeni/izole project-volume, boş loopback portları, host kaynağı, private env/DB parolası/JWT key ve veri sahipliğini teyit etmeli. Bu hazırlık hiçbirini provision etmedi.
 - S4-03-B runtime doğrulaması ve bağımsız review; ardından kullanılacak deployment yöntemi açıkça seçilmeli. Accepted baseline'ın PostgreSQL-only Compose'u full-stack komut diye sunulmamalı.
 - Demo ADMIN/STUDENT hesapları ve güncel, açık enrollment pencereli Offering onaylı yoldan hazırlanmalı. S4-04 repeat-execution sözleşmesi PENDING; idempotent seed varmış gibi davranılmamalı.
-- [Eski demo][OLDDEMO] Offering #2 penceresi **15 Aralık 2026 00:00 Europe/Istanbul** tarihinde biter (end exclusive). 16 Aralık'ta geçerli kayıt penceresi değildir. Eski veriyi değiştirmek/resetlemek yerine ayrıca yetkili yeni sentetik veri hazırlanmalı.
+- [Eski demo][OLDDEMO] kaynağı taşınabilir, kesin bir Offering kimliği veya bitiş tarihi kanıtlamaz. Demo öncesi onaylı fixture manifestindeki gerçek ID, server zamanı ve start-inclusive/end-exclusive pencere doğrulanmalı; geçmiş veriler değiştirilmemeli/resetlenmemeli.
 - Credential/token/screenshot/trace mahremiyeti kontrol edilmeli; Browser UI authority ile server authorization birbirinden ayrılmalı.
 - Demo yazma ve koltuk tüketme eylemleri için ayrıca runtime/data authorization gerekir. Bugünkü doküman yetkisi bunları kapsamaz.
 
 ## 2. Önerilen canlı akış — bu oturumda tüm runtime adımları NOT RUN
 
-| Adım | Gösterilecek davranış / kanıt | Önkoşul ve bugünkü durum |
-| --- | --- | --- |
-| 1 | SHA/scope ve Arda'nın mevcut C4 container çizimi; actual source eşlemesi | Doküman/kaynak incelemesi yapıldı; jüri sunumu NOT RUN. |
-| 2 | Onaylı runtime yöntemiyle startup; frontend/process/PG health farkını açıklama | Private resources + S4-03-B teyidi; startup NOT RUN. |
-| 3 | ADMIN login; session/key/role sınırlarını açıklama | Yetkili sentetik hesap; live login NOT RUN. |
-| 4 | ADMIN Student/Course oluşturma veya onaylı readback; gerçek lookup ile Offering gösterme | Veri yazma yetkisi; önceki ID'ler ve doluluk varsayılmaz; NOT RUN. |
-| 5 | Ayrı sentetik Student için ADMIN on-behalf enrollment | Güncel pencere, yeterli koltuk; gerçek response201 ve persisted ID; NOT RUN. |
-| 6 | Logout, Student login, kendi enrollment'ını oluşturma ve okuma | Ayrı onaylı Student/Offering; body yalnız courseOfferingId; NOT RUN. |
-| 7 | Duplicate conflict ve foreign/admin erişim reddi; kayıt sayısının değişmemesi | Private token ekrana/loga dökülmez; kontrollü negatif API senaryosu; NOT RUN. |
-| 8 | Logout sonrası korumalı isteğin reddi; UI memory reset | Güvenli replay yöntemi QA tarafından seçilmeli; NOT RUN. |
-| 9 | Concurrency savunması: kilit protokolünü kaynak ve retained test raporuyla açıklama | Canlı yarış/jüri ortamında yeni DB testi varsayılmaz. Yeni execution NOT RUN. |
-| 10 | Stop/restart sonrası aynı veriyi readback | Barış'ın onaylı persistence senaryosu; volume silme yok; NOT RUN. |
-| 11 | 126-test gerçek evidence raporu ile synthetic Playwright raporunu ayrı gösterme | Retained dosyalar yerelde incelendi; jüri gösterimi NOT RUN. Sentetik browser sonucu ürün E2E değildir. |
-| 12 | SonarQube/debt ve açık borçları açıklama; tamamlanmamışı tamamlandı dememe | Sonar analizi/debt raporu henüz yok; hazırlanmış teslim gibi gösterilemez. |
+| Adım | Gösterilecek davranış / kanıt | Önkoşul ve bugünkü durum | Sorumlu rol | Beklenen çıktı |
+| --- | --- | --- | --- | --- |
+| 1 | SHA/scope ve Arda'nın mevcut C4 container çizimi; actual source eşlemesi | Doküman/kaynak incelemesi yapıldı; jüri sunumu NOT RUN. | Mert sunum, Arda teknik savunma | Exact SHA/tree + diagram kaynak linkleri |
+| 2 | Onaylı runtime yöntemiyle startup; frontend/process/PG health farkını açıklama | Private resources + S4-03-B teyidi; startup NOT RUN. | Barış runtime, Ahmet gözlem | Build exit/image ID, compose ps, PG migration+health ve timestamp |
+| 3 | ADMIN login; session/key/role sınırlarını açıklama | Yetkili sentetik hesap; live login NOT RUN. | Mert demo, Ahmet QA | Sansürlü başarılı login sonucu; secret/token yok |
+| 4 | ADMIN Student/Course oluşturma veya onaylı readback; gerçek lookup ile Offering gösterme | Veri yazma yetkisi; önceki ID'ler ve doluluk varsayılmaz; NOT RUN. | Mert demo, Nurefşan ürün kontrolü | 201/200 + generated Student/Course/Offering ID ve readback |
+| 5 | Ayrı sentetik Student için ADMIN on-behalf enrollment | Güncel pencere, yeterli koltuk; gerçek response201 ve persisted ID; NOT RUN. | Mert demo, Ahmet QA | 201 receipt + persisted Enrollment ID |
+| 6 | Logout, Student login, kendi enrollment'ını oluşturma ve okuma | Ayrı onaylı Student/Offering; body yalnız courseOfferingId; NOT RUN. | Mert demo, Ahmet QA | Kendi generated Enrollment ID ve GET readback |
+| 7 | Duplicate conflict ve foreign/admin erişim reddi; kayıt sayısının değişmemesi | Private token ekrana/loga dökülmez; kontrollü negatif API senaryosu; NOT RUN. | Ahmet kontrollü negatif test, Mert demo | 409/403 ve değişmeyen kayıt/occupancy kanıtı |
+| 8 | Logout sonrası korumalı isteğin reddi; UI memory reset | Güvenli replay yöntemi QA tarafından seçilmeli; NOT RUN. | Ahmet QA, Mert demo | Logout sonrası401 + bellek/odak gözlemi |
+| 9 | Concurrency savunması: kilit protokolünü kaynak ve retained test raporuyla açıklama | Canlı yarış/jüri ortamında yeni DB testi varsayılmaz. Yeni execution NOT RUN. | Arda transaction savunması, Ahmet kanıt | Exact kaynak satırları + retained concurrency XML/test ID |
+| 10 | Stop/restart sonrası aynı veriyi readback | Barış'ın onaylı persistence senaryosu; volume silme yok; NOT RUN. | Barış runtime, Ahmet readback | Aynı volume/record ID ile restart sonrası readback |
+| 11 | 126-test gerçek evidence raporu ile synthetic Playwright raporunu ayrı gösterme | Retained dosyalar yerelde incelendi; jüri gösterimi NOT RUN. Sentetik browser sonucu ürün E2E değildir. | Mert kanıt indeksi, Ahmet doğrulama | 126 exact PG XML indeksi; synthetic1-case raporu ayrı |
+| 12 | SonarQube/debt ve açık borçları açıklama; tamamlanmamışı tamamlandı dememe | Sonar analizi/debt raporu henüz yok; hazırlanmış teslim gibi gösterilemez. | Barış Sonar, Arda teknik borç savunması | Exact SHA, CE task/analysis ID, Quality Gate ve ölçülmüş debt raporu (yoksa NOT RUN) |
 
 Bir önkoşul sağlanmazsa ilgili adım atlanıp NOT RUN sebebi söylenir; fallback
 sunumu kaynak ve geçmiş kanıtla sınırlanır. Instructor/Grade/cancellation,
@@ -44,12 +44,12 @@ komutları çalıştırılmadı; [PR #78 runbook][RUNBOOK78] ayrıca izin sını
 
 | İş | Doğrulanmış durum | Bir sonraki sahip/review sınırı |
 | --- | --- | --- |
-| PR #78 / S4-03-A | Draft, develop hedefi, unmerged; HEAD `e692c231fce64f24099310319e5435336eb9a09f`. Review listesi kontrolde boş; Arda/Ahmet/Barış requested. | Arda architecture, Ahmet QA, Barış operational review. Arda same-origin topology yönünü kabul etti; bu implementation review yerine geçmez. |
-| PR #78 kanıtı | [Run 49855260166 attempt2][RUN78] SUCCESS. Sekiz PG artifact: 2+12+12+38+21+14+19+8=126; altı inherited attempt1, iki yeni attempt2. | Tested merge `7f847313b8aa70d0f9b988a750679fd529d1b7c9` ile PR HEAD ayrı tutulur; Arda/Ahmet bağımsız kabulü gerekir. |
+| PR #78 / S4-03-A | Draft, develop hedefi, unmerged; HEAD `05090daf264ee849e73dd2d6d3d8af85fe563673`. Ahmet önceki HEAD için COMMENT verdi; Docker bağımsız build kabulü yok. Yeni HEAD için Arda/Ahmet/Barış review yeniden istendi. | Arda architecture, Ahmet QA, Barış operational review. Arda same-origin topology yönünü kabul etti; bu implementation review yerine geçmez. |
+| PR #78 tarihsel e692c231 kanıtı | [Run 49855260166 attempt2][RUN78] SUCCESS. Sekiz PG artifact: 2+12+12+38+21+14+19+8=126; altı inherited attempt1, iki yeni attempt2. | Tested merge `7f847313b8aa70d0f9b988a750679fd529d1b7c9` ile PR HEAD ayrı tutulur; Arda/Ahmet bağımsız kabulü gerekir. |
 | S4-03-B | Live Compose startup, routing/auth, persistence/recovery NOT RUN. | Barış private kaynak/port/volume/key teyidi; Mert scoped runtime yetkisi. |
-| PR #79 / S4-05 | Draft, unmerged; HEAD `4e065ff299ae4d6cfcca8f9694e49202b676e8c2`. Dört dosya; 94 Python testi yerelde ve ilk hosted aggregate adımlarında PASS. Review listesi boş; Arda/Ahmet requested. | Bağımsız reporter/provenance review. Gerçek report PASS yalnız integration kategorisini kapsar. |
-| PR #79 CI reliability | [Run 49861722195][RUN79] FAILURE: HTTP 153648124640 + aggregate. Daha yeni [run 49862308588][RUN79NEW] de FAILURE: Course 153650210192, Student 153650210205 + aggregate 153651425507. | Yeni run'ın job nedenleri bu mimari hazırlıkta teşhis edilmedi; önceki sebep otomatik taşınmaz. Barış'ın mevcut reliability çalışması sürer. |
-| S4-06-A | Yalnız yerel yedi dosya; exact Playwright 1.66.0; 105 unit testi korunmuş; sentetik 1 PASS/exit 0 ve 1 deliberate FAIL/exit 1, retry 0, JUnit/HTML/JSON doğrulanmış. | Arda formal tooling kabulü PENDING; Ahmet bağımsız tekrar; ürün 14-senaryo matrisi ve fixture/live stack ayrı. |
+| PR #79 / S4-05 | Draft, unmerged; HEAD `2ba94256c1d4e53398c34c419e7839831e5ea738`. Odaklı dört dosya düzeltmesi; 83+24 Python testi yerelde PASS. Ahmet eski HEAD F79-1 için kabulü bekletti; yeni HEAD için Arda/Ahmet review yeniden istendi. | [Yeni run50089947195](https://github.com/mert494/student-information-system/actions/runs/50089947195) SUCCESS; yenilenen bağımsız review PENDING. Gerçek report PASS yalnız integration kategorisini kapsar. |
+| PR #79 CI reliability | [Run 49861722195][RUN79] FAILURE: HTTP 153648124640 + aggregate. Daha yeni [run 49862308588][RUN79NEW] de FAILURE: Course 153650210192, Student 153650210205 + aggregate 153651425507. | Ahmet'in bağımsız review'ü ve yeni job/artifact incelemesi: Student/Course Failsafe3.6.1 resolution/HTTP429; ilk HTTP hatası yalnız dependency resolution,429 kanıtlamaz. Yeni reporter HEAD CI yeşil olsa da Barış'ın cache/reliability işi ve partial-skip açığı ayrı sürer. |
+| S4-06-A | Draft PR #81 / `4c996468c5be4cb6f2d9eb6bdbd5b0c49d8cb09a`, yedi dosya; exact Playwright 1.66.0; 105 unit testi korunmuş; sentetik 1 PASS/exit 0 ve 1 deliberate FAIL/exit 1, retry 0, JUnit/HTML/JSON doğrulanmış. | Arda formal tooling kabulü PENDING; Ahmet bağımsız tekrar; ürün 14-senaryo matrisi ve fixture/live stack ayrı. |
 | S4-15-A | Üç yeni Türkçe savunma belgesi; eski çizimler ve kaynaklar salt okunur eşlendi. | Arda teknik doğruluk; Ahmet kanıt/NOT RUN ayrımı; Nurefşan ürün kapsam dili. Jüri provası yapılmadı. |
 
 ## 4. CI reliability için Barış'a aktarılabilir bulgu
@@ -80,14 +80,13 @@ raporunu kapatmaz. Maven/npm cache'leri veya CI workflow'u burada değiştirilme
 | Mert / integration | PR #78/79 review sırasını ve exact SHA kanıtını takip; D-01 gerçek kapasite/tarih/jüri formatı; scoped runtime ve sonraki Git yetkilerini ayrı tut. |
 | Arda / architecture | PR #78/79 review; S4-06 formal tooling; D-03 create-new-only/repeat verify sözleşmesi; D-04 Sonar Community Build/Cloud rubric eşlemesi; bu ekin diagram drift tablosunu doğrula. |
 | Barış / DB-DevOps | S4-03-B private kaynaklar; mevcut cache correction + PR #77 negatif controls; D-05 backup/restore hedefleri ve isolated restore kanıtı. |
-| Ahmet / QA | 126-test provenance ve reporter review; 94 tool testini product testinden ayır; D-14 real-stack14-senaryo matrisi, F-04 kabulü, kalan MINOR/waiver kararları. |
-| Azra / UI-UX | F-03/F-06/07/08/09/11/12 seçimi ve gerçek baseline'da retest; PR #76'daki 72 test beyanını 105-test baseline ile eşlemeden aday kabul etme; provenance korunarak seçici reconciliation. |
-| Nurefşan / PO | D-06/07/08 kesin Instructor/Grade/publication/correction kuralları; D-09 cancellation kapasite/cutoff/history kararı; advisor/prerequisite deferral yönünü kaydet. Öneri implementation yetkisi değildir. |
+| Ahmet / QA | 126-test provenance ve reporter review; 107 tool testini product testinden ayır; D-14 real-stack14-senaryo matrisi, F-04 kabulü, kalan MINOR/waiver kararları. |
+| Azra / UI-UX | F-03/F-06/07/08/09/11/12 seçimi ve gerçek baseline'da retest; `feature/sprint4-a11y-develop` HEAD `4f63325a59392234e75d784759439f06adb6a4ff`: iki CSS değişikliği; MvpApp/API aynı, 105/105 ve build bağımsız yerel PASS.72-test sayısı eski #76 türevidir. F-08/F-11 PO+QA olmadan kapanmaz; kendi PR'ı ve authorship korunur. |
+| Nurefşan / PO | Bağlayıcı Instructor/Grade/cancellation ürün kuralları alınmıştır; Arda kesin teknik sözleşmeyi kurmalı. 0–100/en çok2 ondalık, draft/tekil publish/korunan published snapshot+audit; own/window/capacity cancellation. Advisor/prerequisite deferred. Ürün kararı tek başına endpoint onayı değildir. |
 
 Mandatory kalanlar: canlı tek komut runtime kanıtı, güvenli repeat fixture,
 bağımsız integration ve gerçek browser E2E raporu, SonarQube/debt raporu,
-deployment/backup/recovery ve jüri rehearsal/architecture defense. Bu liste
-completion yüzdesi, teslim tarihi veya ekip onayı içermez.
+deployment/backup/recovery ve jüri rehearsal/architecture defense. Bu liste yeni completion veya ekip onayı iddiası içermez; resmî teslim tarihi yukarıda belirtilmiştir.
 
 Bir sonraki bağımsız adım Arda/Ahmet'in bu belgeleri ve mevcut adayları kaynak
 üzerinden incelemesidir. Canlı demo provası için önce S4-03-B private girdileri
@@ -104,16 +103,16 @@ artifact ID ve digest birlikte tutulmalıdır. Artifact erişimi GitHub erişim 
 saklama süresine bağlıdır; süre uzatma veya yeni artifact upload yapılmadı.
 
 Üretilmiş Markdown/JSON rapor dosyaları Git'te yayımlanmış değildir; bunlar için
-var olmayan bir public URL verilmez. Sentetik Playwright kaynak/runbook'u da
-yalnız yereldedir; bu yayın provisional branch'i veya browser artifact'lerini
-yayımlamaz. Belgeler yalnız doğrulanmış sonucu ve sınırını özetler. Asıl
+var olmayan bir public URL verilmez. Sentetik Playwright kaynak/runbook'u Draft PR #81 ile yayımlanmıştır; browser artifact'leri Git'e eklenmemiştir. Belgeler yalnız doğrulanmış sonucu ve sınırını özetler. Asıl
 report/ZIP dosyaları değiştirilmedi veya bu doküman yayınına eklenmedi.
 
 [OLDDEMO]: ../sprint3/December14_Demo.md
-[RUNBOOK78]: https://github.com/mert494/student-information-system/blob/e692c231fce64f24099310319e5435336eb9a09f/docs/sprint4/S4-03_RUNTIME.md
+[RUNBOOK78]: https://github.com/mert494/student-information-system/blob/05090daf264ee849e73dd2d6d3d8af85fe563673/docs/sprint4/S4-03_RUNTIME.md
 [RUN78]: https://github.com/mert494/student-information-system/actions/runs/49855260166/attempts/2
 [RUN79]: https://github.com/mert494/student-information-system/actions/runs/49861722195
 [RUN79NEW]: https://github.com/mert494/student-information-system/actions/runs/49862308588
 [EVIDENCE79]: https://github.com/mert494/student-information-system/pull/79
-[REPORTER79]: https://github.com/mert494/student-information-system/blob/4e065ff299ae4d6cfcca8f9694e49202b676e8c2/scripts/report_integration_evidence.py
-[REPORTDOC79]: https://github.com/mert494/student-information-system/blob/4e065ff299ae4d6cfcca8f9694e49202b676e8c2/docs/sprint4/S4-05_EVIDENCE_REPORTING.md
+[REPORTER79]: https://github.com/mert494/student-information-system/blob/2ba94256c1d4e53398c34c419e7839831e5ea738/scripts/report_integration_evidence.py
+[REPORTDOC79]: https://github.com/mert494/student-information-system/blob/2ba94256c1d4e53398c34c419e7839831e5ea738/docs/sprint4/S4-05_EVIDENCE_REPORTING.md
+
+Güncel #78 CI sorgusu run50090335330 SUCCESS; #79 run50089947195 SUCCESS. Jüri öncesi PR #78/#79/#81 HEAD, merge, CI, bağımsız review ve runtime kanıtını yeniden doğrulayın. F-04 için72 ZIP (64 PG+8 ek) 17 Aralıkta digest/CRC ile yerel korundu; N1–N8,N10,N11=10 senaryo, N9 partial-skip ayrı açık; N6 temiz kodda değil N3 commit'inde iptal kontrolüdür. Bu doküman QA kabulünün yerine geçmez.

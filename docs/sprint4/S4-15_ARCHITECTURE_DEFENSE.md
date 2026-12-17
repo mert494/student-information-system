@@ -3,17 +3,17 @@
 İlgili çalışma: [#34 — mimari](https://github.com/mert494/student-information-system/issues/34),
 [#65 — runtime](https://github.com/mert494/student-information-system/issues/65),
 [#64 — doğrulama](https://github.com/mert494/student-information-system/issues/64).
-16 Aralık 2026 durum okuması; bağımsız inceleme adayıdır, Arda'nın yeni onayı değildir.
+17 Aralık 2026 durum okuması; bağımsız inceleme adayıdır, Arda'nın yeni onayı değildir.
 
 ## 1. Sürüm ve kapsam sınırı
 
 | Durum | Kaynak | Savunmada kullanılacak ifade |
 | --- | --- | --- |
 | Kabul edilmiş Sprint 3 | `f50d76f5a98f377ad9b59b017d9c3d3f20a5ca69`; tree `1fabfd888e3f28de782e101c74eb101f8c650b7d` | ADMIN/STUDENT MVP; aşağıdaki yerel kaynak bağlantıları bu snapshot'a aittir. |
-| Unmerged Sprint 4 | [PR #78](https://github.com/mert494/student-information-system/pull/78), `e692c231fce64f24099310319e5435336eb9a09f` | Full-stack Compose build/config adayı; canlı S4-03-B doğrulaması NOT RUN. |
-| Unmerged Sprint 4 | [PR #79](https://github.com/mert494/student-information-system/pull/79), `4e065ff299ae4d6cfcca8f9694e49202b676e8c2` | Offline integration evidence reporter; teknik aday kanıtı kabul edildi, bağımsız QA bekliyor. |
-| Yalnız yerelde, provisional | `codex/s4-06-playwright-harness`, taban `f50d76f…`, yedi uncommitted dosya | Playwright 1.66.0 sentetik feasibility; Arda formal tooling kabulü ve ürün E2E kabulü yok. |
-| Önerilen, ürün olarak uygulanmamış | Instructor provisioning/assigned offerings, Grade draft/publication/correction/Student read, cancellation | Sprint 4 sözleşme/PO/kapasite kararları bekliyor; geçmişteki sınırlı role/binding altyapısı yeni ürün akışı değildir. |
+| Unmerged Sprint 4 | [PR #78](https://github.com/mert494/student-information-system/pull/78), `05090daf264ee849e73dd2d6d3d8af85fe563673` | Full-stack Compose build/config adayı; canlı S4-03-B doğrulaması NOT RUN. |
+| Unmerged Sprint 4 | [PR #79](https://github.com/mert494/student-information-system/pull/79), `2ba94256c1d4e53398c34c419e7839831e5ea738` | Offline integration evidence reporter; F79-1 düzeltildi; yeni bağımsız QA/Arda kabulü bekliyor. Yeni HEAD CI başarılı; final kabul değildir. |
+| Yayımlanmış provisional, unmerged | [Draft PR #81](https://github.com/mert494/student-information-system/pull/81), `4c996468c5be4cb6f2d9eb6bdbd5b0c49d8cb09a`, yedi dosya | Playwright 1.66.0 sentetik feasibility; Arda formal tooling kabulü ve ürün E2E kabulü yok. |
+| Önerilen, ürün olarak uygulanmamış | Instructor provisioning/assigned offerings, Grade draft/publication/correction/Student read, cancellation | PO ürün kuralları bu oturumdaki kullanıcı talebiyle bağlayıcıdır; kesin Arda API/DB/transaction sözleşmesi ve kapasite kararı bekliyor; geçmişteki sınırlı role/binding altyapısı yeni ürün akışı değildir. |
 
 Bu ek geçmiş kararları yeniden yazmaz. SRS/mimari belgelerindeki Draft/Proposed
 etiketleri ve SHA'ya bağlı review kayıtları korunur; bütün eski çizimlerin bütün
@@ -116,20 +116,19 @@ DB authenticated SQL health initial startup sırasını destekler; backend healt
 sonradan DB kaybını ölçmez. depends_on devamlı recovery garantisi değildir.
 Image build/config kanıtı canlı S4-03-B startup/persistence kanıtı değildir.
 
-PR #79: [Reporter][REPORTER] offline çalışır; orijinal ZIP'leri değiştirmeden
+PR #79: [Reporter][REPORTER] varsayılan olarak bağımsız GitHub API kontrolü, açık --offline ile yalnız bütünlük kontrolü yapar; orijinal ZIP'leri değiştirmeden
 digest/CRC/member checksums, run/head/tested merge SHA, job/attempt/timestamp,
 result JSON ve exact XML inventory kontrol eder. Run 49855260166 attempt2'den
 altı inherited attempt1 + iki yeni attempt2 execution, toplam 126 test bir kez
-sayılmıştır. Bu kaynak HEAD'i `e692c…`, reporter implementation HEAD'i `4e065…`dir.
+sayılmıştır. Bu tarihsel artifact kaynağı `e692c231fce64f24099310319e5435336eb9a09f`, tested merge `7f847313b8aa70d0f9b988a750679fd529d1b7c9`dır. Güncel reporter HEAD'i `2ba9425…`dir; 126-test sonucu yeni Docker HEAD'ine taşınmaz.
 Unit/contract/browser/F-04 kategorileri bu raporda ayrıca MISSING EVIDENCE kalır.
 Offline metadata signed attestation değildir; bağımsız provenance incelemesi gerekir.
 
-S4-06-A: henüz yayımlanmamış yerel runner ve runbook, exact Playwright 1.66.0,
+S4-06-A: [Draft PR #81](https://github.com/mert494/student-information-system/pull/81) ile yayımlanmış provisional runner ve runbook, exact Playwright 1.66.0,
 tek sentetik Chromium etkileşimi, worker 1/retry 0. Pozitif exit 0 ve kasıtlı assertion
 exit1; JUnit/HTML/JSON doğrulandı. 105 unit testi korunur. Gerçek ürün, Linux/CI,
 authentication fixture'ları ve önerilen 14 senaryo bu kanıtın dışında kalır.
-Bu provisional dosyaların repository'de yayımlanmış bir kaynak URL'si yoktur;
-bu belge yerel feasibility sonucunu özetler, kaynaklarının yayımlandığını iddia etmez.
+[Harness kaynağı](https://github.com/mert494/student-information-system/blob/4c996468c5be4cb6f2d9eb6bdbd5b0c49d8cb09a/frontend/playwright.config.ts) yayımlanmıştır; üretilmiş browser raporları yerel kalır. Yayın formal tooling kabulü değildir.
 
 ## 7. Borçlar, trade-off'lar ve savunulacak sınırlar
 
@@ -140,7 +139,7 @@ bu belge yerel feasibility sonucunu özetler, kaynaklarının yayımlandığın�
 - JPA CRUD ile JDBC authoritative locking birlikte kullanılır; transaction protokolünün yeni yazıcılarda korunması gerekir.
 - [QA raporundaki][QA] F-03/F-06/07/08/09/11/12 UI/accessibility bulguları final-scope disposition bekler; F-10 kabul edilmiş ertelemedir. Eski “nonblocking” kararı yeni final kabulü değildir.
 - CI dependency reliability ve F-04 negatif evidence kabulü ayrıdır. SonarQube analizi/debt ölçümü yok; debt saati/yüzdesi icat edilmez.
-- D-03 repeat provisioning, D-04 rubrik/Sonar seçimi, D-05 recovery, D-14 ürün E2E matrisi ve final kapasite/tarih kararları açıktır.
+- D-03 repeat provisioning, D-04 rubrik/Sonar seçimi, D-05 recovery, D-14 ürün E2E matrisi ve ekip kapasitesi/jüri süresi kararları açıktır. Resmî teslim 27 Aralık 2026; hedef feature freeze 25 Aralık, paket 26 Aralık (kullanıcı talebi).
 
 Devamı: [Türkçe jüri soru-cevap](S4-15_JURY_QA_TR.md),
 [demo ve ekip devri](S4-15_DEMO_AND_HANDOFF.md).
@@ -173,7 +172,9 @@ Devamı: [Türkçe jüri soru-cevap](S4-15_JURY_QA_TR.md),
 [V4]: ../../backend/src/main/resources/db/migration/V4__create_offering_enrollment.sql
 [V5]: ../../backend/src/main/resources/db/migration/V5__create_account_session.sql
 [V6]: ../../backend/src/main/resources/db/migration/V6__account_roles_instructor_link.sql
-[COMPOSE]: https://github.com/mert494/student-information-system/blob/e692c231fce64f24099310319e5435336eb9a09f/compose.yaml
-[PROXY]: https://github.com/mert494/student-information-system/blob/e692c231fce64f24099310319e5435336eb9a09f/frontend/nginx.conf
-[REPORTER]: https://github.com/mert494/student-information-system/blob/4e065ff299ae4d6cfcca8f9694e49202b676e8c2/scripts/report_integration_evidence.py
+[COMPOSE]: https://github.com/mert494/student-information-system/blob/05090daf264ee849e73dd2d6d3d8af85fe563673/compose.yaml
+[PROXY]: https://github.com/mert494/student-information-system/blob/05090daf264ee849e73dd2d6d3d8af85fe563673/frontend/nginx.conf
+[REPORTER]: https://github.com/mert494/student-information-system/blob/2ba94256c1d4e53398c34c419e7839831e5ea738/scripts/report_integration_evidence.py
 [QA]: ../sprint3/Sprint3_QA_Acceptance_Report.md
+
+17 Aralık yenilemesi: PR #78 güncel HEAD için [run50090335330](https://github.com/mert494/student-information-system/actions/runs/50090335330) 17 Aralık sorgusunda SUCCESS. Yeni Docker image/nginx syntax/runtime NOT RUN (engine unavailable). PR #79 run50089947195 SUCCESS; Ahmet/Arda yeni review PENDING. Jüri öncesi exact HEAD, tested merge, CI ve review tekrar okunmalı; bu tablo canlı durum kaynağı değildir.

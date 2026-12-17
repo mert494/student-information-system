@@ -108,7 +108,7 @@ Kaynak: [PR #78 Compose][COMPOSE], [demo önkoşulları][DEMO].
 **20. 126 test neyi kanıtlıyor?** PR #78 HEAD `e692c…` için run 49855260166 attempt2'deki
 sekiz PostgreSQL profile ait 126 exact testin artifact/provenance doğrulamasını.
 Altı eski başarılı execution devralındı; iki profil yeni çalıştı. Unit/contract
-tekrarları eklenmez. Reporter'ın kendisi PR #79 HEAD `4e065…` ile ayrı kaynaktır.
+tekrarları eklenmez. Reporter PR #79 güncel HEAD `2ba9425…` ile ayrı kaynaktır; tarihsel base-SHA false PASS düzeltmesi yeni bağımsız review bekler.
 Kaynak: [reporter][REPORTER], [run](https://github.com/mert494/student-information-system/actions/runs/49855260166/attempts/2).
 
 **21. PASS / FAIL / NOT RUN / MISSING EVIDENCE farkı?** PASS doğrulanmış kanıt;
@@ -119,14 +119,13 @@ Offline hash origin imzası değildir. Kaynak: [reporter][REPORTER], [PR #79 bel
 **22. CI kırmızıysa uygulama bozuk mu?** Önce failure aşaması incelenir. Run 49861722195
 HTTP job'ının artifact'i Failsafe 3.6.1 JAR resolution failure gösterir, HTTP 429
 göstermez. Cache restore başarılı olsa da içerik kanıtı yok; transient nedeni
-kesinleşmediği için retry yapılmadı. Daha yeni run 49862308588 Student/Course
-failure'ları ayrıca teşhis edilmelidir. Kaynak: [handoff][DEMO], [CI workflow][CI].
+kesinleşmediği için retry yapılmadı. Run49862308588 Student/Course retained build.log'ları Failsafe dependency resolution/HTTP429 gösterir. Yeni HEAD run50089947195 SUCCESS; bu cache düzeltmesi veya bütün eski arızaların giderildiği iddiası değildir. Kaynak: [handoff][DEMO], [CI workflow][CI].
 
 **23. Playwright sonucu gerçek SIS E2E mi?** Hayır. Yerel provisional harness yalnız
 synthetic HTML etkileşimidir. Pozitif exit 0, kasıtlı assertion exit 1 ve retry 0 ile
 runner/report davranışı gösterildi. Ürün fixture, live stack, 14 senaryo ve Arda'nın
 formal tooling kabulü ayrı bekliyor. Kayıt: [mimari ekteki provisional özet][DEF].
-Harness kaynakları henüz yayımlanmadığından public repository kaynak bağlantısı yoktur.
+[Harness Draft PR #81](https://github.com/mert494/student-information-system/pull/81) yayımlanmıştır; formal tooling kabulü bekler.
 
 **24. Instructor/Grade/cancellation niye gösterilmiyor?** INSTRUCTOR enum/binding/
 internal guard mevcut, fakat desteklenen ürün provisioning ve assigned listing
@@ -168,7 +167,7 @@ waiver iddia edilmiyor. Kaynak: [LOOKUP], [QA], [mimari riskler][DEF].
 [CONTRACT]: ../sprint3/Runtime_Contract_Reconciliation.md
 [OPERATOR]: ../../backend/src/main/java/com/example/sis/operator/OperatorCli.java
 [QA]: ../sprint3/Sprint3_QA_Acceptance_Report.md
-[COMPOSE]: https://github.com/mert494/student-information-system/blob/e692c231fce64f24099310319e5435336eb9a09f/compose.yaml
-[RUNBOOK78]: https://github.com/mert494/student-information-system/blob/e692c231fce64f24099310319e5435336eb9a09f/docs/sprint4/S4-03_RUNTIME.md
-[REPORTER]: https://github.com/mert494/student-information-system/blob/4e065ff299ae4d6cfcca8f9694e49202b676e8c2/scripts/report_integration_evidence.py
-[REPORTDOC]: https://github.com/mert494/student-information-system/blob/4e065ff299ae4d6cfcca8f9694e49202b676e8c2/docs/sprint4/S4-05_EVIDENCE_REPORTING.md
+[COMPOSE]: https://github.com/mert494/student-information-system/blob/05090daf264ee849e73dd2d6d3d8af85fe563673/compose.yaml
+[RUNBOOK78]: https://github.com/mert494/student-information-system/blob/05090daf264ee849e73dd2d6d3d8af85fe563673/docs/sprint4/S4-03_RUNTIME.md
+[REPORTER]: https://github.com/mert494/student-information-system/blob/2ba94256c1d4e53398c34c419e7839831e5ea738/scripts/report_integration_evidence.py
+[REPORTDOC]: https://github.com/mert494/student-information-system/blob/2ba94256c1d4e53398c34c419e7839831e5ea738/docs/sprint4/S4-05_EVIDENCE_REPORTING.md
