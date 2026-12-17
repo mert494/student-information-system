@@ -17,14 +17,11 @@ COPY nginx.conf /etc/nginx/nginx.conf
 RUN rm -f /usr/share/nginx/html/index.html /usr/share/nginx/html/50x.html
 COPY --from=build /workspace/dist/ /usr/share/nginx/html/
 USER 101:101
-# Syntax validation only; substitute DNS solely in this temporary validation copy.
-# No server is started and the shipped configuration keeps the Compose service name.
-RUN sed 's/backend:8080/127.0.0.1:8080/g' /etc/nginx/nginx.conf > /tmp/nginx-config-test.conf \
-    && nginx -t -c /tmp/nginx-config-test.conf \
-    && rm /tmp/nginx-config-test.conf
+# Variable upstream resolution is deferred to requests; no temporary DNS rewrite.
+# Syntax validation only: no server is started.
+RUN nginx -t
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=6 \
     CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
 ENTRYPOINT ["nginx"]
 CMD ["-g", "daemon off;"]
-

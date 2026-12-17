@@ -42,7 +42,12 @@ backend/frontend product source, API contract and V1–V6 bytes remain unchanged
 
 ## Health and configuration boundary
 
-PostgreSQL health uses authenticated loopback TCP SQL SELECT1, not only pg_isready.
+Fresh clusters explicitly initialize all host rules with SCRAM, including loopback.
+The image's default loopback trust rules would otherwise allow a wrong password
+to pass a TCP SELECT. The health probe now requires psql success AND exact SELECT1
+output, ignores psqlrc and stops on SQL error. Initialization settings do not
+rewrite an existing pg_hba.conf or rotate an existing role password. An existing
+project/volume or unexpected auth policy is a STOP; no repair/reset is authorized.
 Backend HTTP health is a small image-only Java21 client for existing GET/health.
 It proves process liveness, not continued database readiness. Flyway/JPA startup
 must succeed before the server starts, but later DB loss is not detected by that
@@ -103,8 +108,7 @@ python -B scripts/verify_coverage.py backend --coverage _local/s4-03/backend/sit
 python -B scripts/verify_coverage.py frontend --coverage _local/s4-03/frontend/coverage/unit/coverage-summary.json --tests _local/s4-03/frontend/reports/unit-junit.xml
 ~~~
 
-Use an installed Python3 interpreter; on this machine the explicit python3.13.exe
-launcher was identified. The Windows build verifier also requires an installed
+Use an installed Python 3.11+ interpreter. The Windows build verifier also requires an installed
 JDK21 and an available ASCII short-path alias; it is not assumed to be configured.
 Image builds avoid that host-path/JDK ambiguity.
 
@@ -133,7 +137,7 @@ startup; unattended demo provisioning belongs to separately authorized S4-04.
 
 ## Review and evidence
 
-### Observed S4-03-A validation
+### Historical S4-03-A validation on e692c231 (not the remediation HEAD)
 
 | Check | Observed result |
 | --- | --- |
@@ -164,3 +168,78 @@ The generated `_local/s4-03/` logs/reports and validation summary contain actual
 build/config results. No result or independent sign-off is inferred from this
 runbook. Stage, commit, push, PR/Issue/settings/release changes are unauthorized.
 
+
+## 17 December remediation candidate and S4-03-B handoff
+
+Related #65 / PR #78. This supersedes the e692c231 runtime candidate; evidence
+from that SHA remains historical and cannot establish acceptance of the new HEAD.
+Barış must acknowledge the new exact candidate before independently starting it.
+The new config/build checks and their limitations are reported in the PR comment.
+No existing database was started, modified or reset by this correction.
+
+Nginx adds nosniff, frame denial, no-referrer and a same-origin CSP with `always`,
+including error responses. Inline styles remain allowed for existing React styling;
+inline scripts/eval, remote scripts, frames and plugins are not allowed. HTTP
+loopback does not establish TLS, so HSTS is not asserted. A 1 MiB body limit bounds
+current small JSON requests; there is no approved upload route. Oversize requests
+receive Nginx 413 before the backend; its HTML response is an edge error, not a
+change to the four-field application Error DTO.
+
+The proxy uses Docker DNS 127.0.0.11 with a five-second validity and two-second
+resolver timeout; request-time variable upstream resolution permits recovery
+after a backend address change. API request_uri (including query arguments) is
+preserved; /api/health maps to /health and preserves its query. A transient 502
+during outage/DNS cache validity is possible. Recovery timing is NOT RUN until
+measured; no automatic retry of a POST is configured.
+
+Sources: [Nginx variable proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass),
+[headers](https://nginx.org/en/docs/http/ngx_http_headers_module.html#add_header),
+[body limit](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size),
+[official PostgreSQL image initialization](https://hub.docker.com/_/postgres).
+
+Before execution, record `git rev-parse HEAD` and require equality with the SHA
+in Mert's latest PR #78 remediation comment. Use a NEW project name containing
+that SHA's first seven characters, such as sis-s4-03b-<shortsha>; its dedicated
+volume is <project>_candidate_postgres. Do not reuse sis-s4-03b-e692c23 or its
+volume. Proposed loopback HTTP18080 and PostgreSQL15432 require fresh conflict
+checks. These are instructions for Barış after private/runtime authorization:
+
+```powershell
+$s4Candidate = (git rev-parse HEAD).Trim()
+$s4Project = 'sis-s4-03b-' + $s4Candidate.Substring(0,7)
+$s4PrivateEnv = Read-Host 'Absolute path to confirmed private env file'
+docker info --format '{{.OSType}}'
+docker ps -a --filter "label=com.docker.compose.project=$s4Project"
+docker volume ls --filter "name=${s4Project}_candidate_postgres"
+Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 18080,15432
+# STOP on ANY existing project/container/volume, occupied port, wrong SHA,
+# invalid private input, missing resource authorization or unexpected migration.
+docker compose -p $s4Project --env-file $s4PrivateEnv config --quiet
+docker compose -p $s4Project --env-file $s4PrivateEnv up --build --wait --wait-timeout 180 -d
+docker compose -p $s4Project --env-file $s4PrivateEnv ps
+curl.exe --fail http://127.0.0.1:18080/healthz
+curl.exe --fail http://127.0.0.1:18080/api/health
+curl.exe -i http://127.0.0.1:18080/api/v1/enrollments
+# Expected anonymous business-route status: 401. Never print real bearer tokens.
+docker compose -p $s4Project --env-file $s4PrivateEnv restart backend
+# Record process/DB health separately; measure proxy recovery after restart.
+docker compose -p $s4Project --env-file $s4PrivateEnv up -d --no-deps --force-recreate backend
+# Record old/new backend address privately; verify GET recovery without restarting frontend.
+docker compose -p $s4Project --env-file $s4PrivateEnv stop
+docker compose -p $s4Project --env-file $s4PrivateEnv up --wait --wait-timeout 180 -d
+# Read back the same approved synthetic record ID using the same retained volume.
+docker compose -p $s4Project --env-file $s4PrivateEnv stop
+```
+
+Private env requires POSTGRES_DB=sis_candidate, POSTGRES_USER=sis_local,
+POSTGRES_PORT=15432, SIS_HTTP_PORT=18080, a unique private POSTGRES_PASSWORD and
+SIS_AUTH_JWT_SECRET_BASE64 encoding >=32 random bytes. Keep it outside Git/build
+contexts with operator-only access. Never upload resolved config/inspect/env.
+Privately verify a wrong password fails TCP psql on this fresh cluster and the
+correct password succeeds; restore no credentials because none may be overwritten.
+Use only confirmed scratch inputs; suppress passwords and environment in output.
+Record versions, exact SHA, image IDs/digests, migration/checksum output, health
+transitions, headers/413 behavior, anonymous denial, exit codes, recovery time
+and persistence evidence. Account provisioning/authenticated-record acceptance
+remain blocked on S4-04 approval. No down -v, clean/repair, reseed or destructive
+recovery. Stop and retain resources/logs privately on any unexpected result.

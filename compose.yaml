@@ -4,6 +4,9 @@ services:
   postgres:
     image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     environment:
+      # Fresh isolated clusters must authenticate loopback TCP too.
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
       POSTGRES_DB: ${POSTGRES_DB:-sis_candidate}
       POSTGRES_USER: ${POSTGRES_USER:-sis_local}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a private local PostgreSQL password}
@@ -15,9 +18,10 @@ services:
       test:
         - CMD-SHELL
         - >-
-          PGPASSWORD="$$POSTGRES_PASSWORD" psql --host=127.0.0.1
+          result=$$(PGPASSWORD="$$POSTGRES_PASSWORD" psql --no-psqlrc --host=127.0.0.1
           --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"
-          --no-password --tuples-only --no-align --command='SELECT 1' | grep -qx 1
+          --no-password --set=ON_ERROR_STOP=1 --tuples-only --no-align --command='SELECT 1')
+          && [ "$$result" = "1" ]
       interval: 5s
       timeout: 5s
       retries: 10
