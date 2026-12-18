@@ -10,6 +10,8 @@ import hashlib
 import io
 import json
 import os
+import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path, PurePosixPath
 import re
@@ -98,6 +100,65 @@ def merge_identity(manifest, base):
     return trees[0]
 
 
+def trusted_github_url(url):
+    """Fixed HTTPS API and GitHub Actions log storage; never operator-selected hosts."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname or ''
+        return (parts.scheme == 'https' and parts.port in (None, 443)
+                and parts.username is None and parts.password is None and not parts.fragment
+                and not any(ord(char) <= 32 or ord(char) == 127 for char in url)
+                and (host == 'api.github.com' or any(
+                    host.endswith(suffix) and len(host) > len(suffix)
+                    for suffix in ('.blob.core.windows.net', '.actions.githubusercontent.com'))))
+    except ValueError:
+        return False
+
+
+class GitHubRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        require(trusted_github_url(newurl), 'Untrusted GitHub evidence redirect')
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None:
+            # Drop even same-origin credentials; never restore them on a later hop.
+            for name in list(redirected.headers) + list(redirected.unredirected_hdrs):
+                if name.lower() in ('authorization', 'proxy-authorization', 'cookie'):
+                    redirected.remove_header(name)
+        return redirected
+
+
+def github_get(url, binary=False):
+    require(trusted_github_url(url) and urllib.parse.urlsplit(url).hostname == 'api.github.com',
+            'Untrusted GitHub API URL')
+    request = urllib.request.Request(url, headers={
+        'Accept': 'application/vnd.github+json', 'User-Agent': 'sis-evidence-verifier'})
+    token = os.environ.get('GITHUB_TOKEN')
+    if token:
+        request.add_unredirected_header('Authorization', 'Bearer ' + token)
+    # Scoped opener retains normal TLS validation, urllib redirect bounds and timeout.
+    opener = urllib.request.build_opener(GitHubRedirectHandler())
+    try:
+        with opener.open(request, timeout=30) as response:
+            raw = response.read(MAX_BYTES + 1)
+    except (OSError, ValueError) as error:
+        if isinstance(error, urllib.error.HTTPError):
+            error.close()
+        # HTTP errors can contain signed Location URLs; never expose their text.
+        raise EvidenceError('GitHub evidence request failed') from None
+    require(len(raw) <= MAX_BYTES, 'Remote evidence exceeds size limit')
+    return raw if binary else json_data(raw)
+
+
+def check_pr_decoration(run, identity):
+    # This association can disappear after merge. Nested head/base SHAs track
+    # current PR state, not the historical execution proved by head_sha/parents.
+    prs = run['pull_requests']
+    require(isinstance(prs, list) and (not prs or (
+        len(prs) == 1 and isinstance(prs[0], dict)
+        and type(prs[0].get('number')) is int and prs[0]['number'] == identity['pr_number'])),
+        'Run PR association mismatch')
+
+
 def verify_github(manifest, base, fetch=None):
     """Independent read-only API check; no retries and no credential output."""
     identity = manifest['identity']
@@ -108,14 +169,7 @@ def verify_github(manifest, base, fetch=None):
     def get(path, binary=False):
         if fetch is not None:
             return fetch(path, binary)
-        headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'sis-evidence-verifier'}
-        token = os.environ.get('GITHUB_TOKEN')
-        if token:
-            headers['Authorization'] = 'Bearer ' + token
-        with urllib.request.urlopen(urllib.request.Request(prefix + path, headers=headers), timeout=30) as response:
-            raw = response.read(MAX_BYTES + 1)
-        require(len(raw) <= MAX_BYTES, 'Remote evidence exceeds size limit')
-        return raw if binary else json_data(raw)
+        return github_get(prefix + path, binary)
     merge = get('/git/commits/' + identity['tested_merge_sha'])
     require(merge['sha'] == identity['tested_merge_sha'] and
             [parent['sha'] for parent in merge['parents']] == [identity['base_sha'], identity['pr_head_sha']] and
@@ -131,9 +185,8 @@ def verify_github(manifest, base, fetch=None):
         if 'id' in local['repository']:
             require(remote['repository']['id'] == local['repository']['id'], 'Remote repository ID mismatch')
         # Repository descriptions/pushed_at and PR decoration are mutable, not run identity.
-        pr_identity = lambda run: [(pr['number'], pr['head']['sha'], pr['base']['sha'])
-                                   for pr in run['pull_requests']]
-        require(pr_identity(remote) == pr_identity(local), 'Remote run PR identity mismatch')
+        check_pr_decoration(local, identity)
+        check_pr_decoration(remote, identity)
         jobs = []
         page = 1
         while True:
@@ -178,10 +231,7 @@ def snapshots(manifest, base):
         require(run['head_sha'] == identity['pr_head_sha'], 'Cross-SHA run evidence')
         require(run['repository']['full_name'] == identity['repository'], 'Cross-repository run evidence')
         require(run['event'] == 'pull_request', 'Only PR execution evidence is supported')
-        prs = run['pull_requests']
-        require(len(prs) == 1 and prs[0]['number'] == identity['pr_number'] and
-                prs[0]['head']['sha'] == identity['pr_head_sha'] and
-                prs[0]['base']['sha'] == identity['base_sha'], 'Run PR/base/HEAD mismatch')
+        check_pr_decoration(run, identity)
         data = json_data(checked_file(base, item['jobs']))
         require(type(data['total_count']) is int and data['total_count'] == len(data['jobs']),
                 'Incomplete/paginated jobs snapshot')
@@ -403,7 +453,8 @@ def generate(manifest, base, root=ROOT):
             'limitations': ['Offline operator-supplied metadata is not a signed GitHub attestation.',
                             'PASS covers selected mandatory categories only; no final product acceptance.',
                             'Only PostgreSQL integration artifacts are validated in S4-05-A.',
-                            'Failure diagnostics do not by themselves classify an application regression.']}
+                            'Failure diagnostics do not by themselves classify an application regression.',
+                            'PR decoration may change or be absent; execution head, merge parents and checkout PR ref bind historical evidence.']}
 
 
 def cell(value):

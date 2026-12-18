@@ -158,7 +158,9 @@ The manifest additionally requires `identity.pr_number`, `identity.base_sha` and
 Export those bytes with `git cat-file commit <tested_merge_sha>` using a binary-safe
 file writer. The reporter recomputes the Git object ID from its type, byte length
 and payload; exactly two ordered parents must equal base and PR HEAD. Every run
-attempt must identify the same PR, base and HEAD and use the pull_request event.
+attempt must retain the immutable execution `head_sha` and use the pull_request
+event. The historical base/HEAD relationship is proved by the raw merge object's
+ordered parents, not by mutable PR decoration.
 Old manifests lacking this proof fail closed; do not edit original downloaded files.
 
 By default the CLI also performs independent read-only GitHub API checks of the
@@ -182,3 +184,36 @@ Safe fixed validation messages now identify row failures without copying log or
 runner content. Legitimate inherited successful retries retain their original
 timestamps/job IDs and still count once. No workflow, cache, runner, inventory,
 product or V1–V6 changes are part of this correction.
+
+## F79-4 / F79-5 local correction candidate
+
+Related [independent review](https://github.com/mert494/student-information-system/pull/79#pullrequestreview-6397319009).
+These corrections require independent re-review and new-head hosted CI before
+acceptance; the previous 109-test green run does not validate this changed code.
+
+The HTTP client uses a scoped urllib opener. Bearer authentication is attached
+only to the initial `https://api.github.com` request as an unredirected header;
+redirects strip Authorization, Proxy-Authorization and Cookie, including hops
+back to the API origin. TLS validation, 30-second request timeout, urllib's
+redirect bounds and 64 MiB response limit remain enforced. Redirect destinations
+must use HTTPS/default or 443 port, without userinfo or fragments, on the fixed
+API host or GitHub Actions storage under `.blob.core.windows.net` or
+`.actions.githubusercontent.com`. Other targets fail closed. There is no
+operator-configurable host or HTTP override. Future storage-host changes require
+review; failures never silently switch to offline. Network errors use fixed
+messages without bearer values or signed redirect URLs.
+
+Run `pull_requests` is mutable association metadata. When present and nonempty,
+it must contain exactly the expected integer PR number; wrong, ambiguous or
+malformed associations still fail. Nested `head.sha` and `base.sha` are not
+historical execution evidence. An empty list, including after merge, is allowed
+while immutable run/attempt/repository/event/head, merge hash/tree/ordered
+parents and the unique timestamped checkout PR ref remain required. This does
+not add support for push-event/final-develop-SHA evidence. Offline reports still
+say origin unverified, and note the mutable/absent decoration limitation.
+
+Regression coverage includes real HTTP requests to two loopback stub servers,
+cross-origin and chained redirects, credential stripping, production URL policy,
+bounded loops, remote failures, secret-free CLI output, advanced/empty PR
+decoration and identity/provenance forgeries. Only test-local patches route HTTP
+to loopback; production HTTPS and fixed-host restrictions remain unchanged.

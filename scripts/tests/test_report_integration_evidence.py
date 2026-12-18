@@ -226,13 +226,12 @@ class ReporterTests(unittest.TestCase):
         self.entry['checkout_log'] = self.f.file('wrong-pr.log', self.f.checkout_log().replace(b'/1/merge', b'/2/merge'))
         self.assertEqual(self.f.row()['status'], 'FAIL')
 
-    def test_contradictory_run_base_rejected(self):
+    def test_mutable_run_base_decoration_ignored(self):
         item = self.f.manifest['attempts'][0]
         run = reporter.json_data(reporter.checked_file(self.base, item['run']))
         run['pull_requests'][0]['base']['sha'] = HEAD
         item['run'] = self.f.json_file('bad-run.json', run)
-        with self.assertRaises(ValueError):
-            self.f.report()
+        self.assertEqual(self.f.row()['status'], 'PASS')
 
     def remote_fetch(self, path, binary):
         if path.startswith('/git/commits/'):
