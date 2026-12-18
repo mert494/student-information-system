@@ -1,18 +1,20 @@
-:root {
-  font-family: system-ui, sans-serif;
-  color: #172438;
-  background: #f3f5f8;
-  line-height: 1.55;
-}
-body { margin: 0; }
-main { max-width: 44rem; margin: 8vh auto; padding: 1.5rem; }
+﻿:root { font-family: system-ui, sans-serif; color: #172438; background: #f3f5f8; line-height: 1.55; }
+html, body { margin: 0; max-width: 100%; overflow-x: hidden; }
+main { max-width: 44rem; margin: 8vh auto; padding: 1.5rem; box-sizing: border-box; }
 .eyebrow { color: #425474; font-size: .8rem; letter-spacing: .08em; font-weight: 700; }
 h1 { line-height: 1.15; font-size: clamp(2rem, 5vw, 3rem); }
-section { margin: 2rem 0; padding: 1.5rem; background: white; border: 1px solid #ced6e3; border-radius: .75rem; }
+section { margin: 2rem 0; padding: 1.5rem; background: white; border: 1px solid #ced6e3; border-radius: .75rem; min-width: 0; }
 h2 { margin-top: 0; font-size: 1.2rem; }
 button { font: inherit; padding: .6rem 1rem; color: white; background: #244d91; border: 0; border-radius: .35rem; cursor: pointer; }
 button:disabled { background: #65758e; cursor: wait; }
 button:focus-visible { outline: 3px solid #8a4800; outline-offset: 4px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 3px solid #8a4800; outline-offset: 2px; }
 .connected { color: #17613b; font-weight: 700; }
+[role="status"], [role="alert"] { overflow-wrap: anywhere; }
 [role="alert"] { color: #9b2525; }
 .note { color: #425474; font-size: .9rem; }
+@media (max-width: 40rem) {
+  main { margin: 2rem auto; padding: 1rem; }
+  section { margin: 1.25rem 0; padding: 1rem; }
+  button, input, select, textarea { max-width: 100%; box-sizing: border-box; }
+}
