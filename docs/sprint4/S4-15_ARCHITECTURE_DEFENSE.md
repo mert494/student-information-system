@@ -10,8 +10,8 @@
 | Durum | Kaynak | Savunmada kullanılacak ifade |
 | --- | --- | --- |
 | Kabul edilmiş Sprint 3 | `f50d76f5a98f377ad9b59b017d9c3d3f20a5ca69`; tree `1fabfd888e3f28de782e101c74eb101f8c650b7d` | ADMIN/STUDENT MVP; aşağıdaki yerel kaynak bağlantıları bu snapshot'a aittir. |
-| Unmerged Sprint 4 | [PR #78](https://github.com/mert494/student-information-system/pull/78), `05090daf264ee849e73dd2d6d3d8af85fe563673` | Full-stack Compose build/config adayı; canlı S4-03-B doğrulaması NOT RUN. |
-| Unmerged Sprint 4 | [PR #79](https://github.com/mert494/student-information-system/pull/79), `2ba94256c1d4e53398c34c419e7839831e5ea738` | Offline integration evidence reporter; F79-1 düzeltildi; yeni bağımsız QA/Arda kabulü bekliyor. Yeni HEAD CI başarılı; final kabul değildir. |
+| Unmerged Sprint 4 | [PR #78](https://github.com/mert494/student-information-system/pull/78), `05090daf264ee849e73dd2d6d3d8af85fe563673` | Full-stack Compose build/config adayı; Barış runtime kontrollerini raporladı; gerçek login/RBAC/iş verisi readback NOT RUN, Arda final review PENDING. |
+| Unmerged Sprint 4 | [PR #79](https://github.com/mert494/student-information-system/pull/79), `fc3be4a6d7c725a9f8da9d24f7c875b7948fd85a` | Offline integration evidence reporter; F79-1 RESOLVED; F79-4/F79-5 MAJOR OPEN; Arda kabulü bekliyor. Yeni HEAD CI başarılı; final kabul değildir. |
 | Yayımlanmış provisional, unmerged | [Draft PR #81](https://github.com/mert494/student-information-system/pull/81), `4c996468c5be4cb6f2d9eb6bdbd5b0c49d8cb09a`, yedi dosya | Playwright 1.66.0 sentetik feasibility; Arda formal tooling kabulü ve ürün E2E kabulü yok. |
 | Önerilen, ürün olarak uygulanmamış | Instructor provisioning/assigned offerings, Grade draft/publication/correction/Student read, cancellation | PO ürün kuralları bu oturumdaki kullanıcı talebiyle bağlayıcıdır; kesin Arda API/DB/transaction sözleşmesi ve kapasite kararı bekliyor; geçmişteki sınırlı role/binding altyapısı yeni ürün akışı değildir. |
 
@@ -37,7 +37,7 @@ ve commit tamamlanmadan başarı dönülmez. Unique pair constraint aynı öğre
 aynı offering'e iki kez yazılmasını ayrıca engeller.
 
 Sprint 4'te tek komutluk Compose adayı ve integration evidence reporter ayrı
-Draft PR'lardadır. 126 gerçek PostgreSQL testi ayrı artifact/provenance kontrolüyle
+Draft PR'lardadır. 126 gerçek PostgreSQL testi offline bütünlük kontrolüyle
 doğrulandı; bu browser E2E, SonarQube, recovery veya final teslim kabulü değildir.”
 
 ## 3. Mevcut çizimleri yeniden kullanma ve kaynak eşlemesi
@@ -116,11 +116,11 @@ DB authenticated SQL health initial startup sırasını destekler; backend healt
 sonradan DB kaybını ölçmez. depends_on devamlı recovery garantisi değildir.
 Image build/config kanıtı canlı S4-03-B startup/persistence kanıtı değildir.
 
-PR #79: [Reporter][REPORTER] varsayılan olarak bağımsız GitHub API kontrolü, açık --offline ile yalnız bütünlük kontrolü yapar; orijinal ZIP'leri değiştirmeden
+PR #79: [Reporter][REPORTER] varsayılan online GitHub API kontrolünü dener; F79-4/F79-5 nedeniyle bu yol FAIL olur. Açık --offline yalnız bütünlük kontrolü yapar; orijinal ZIP'leri değiştirmeden
 digest/CRC/member checksums, run/head/tested merge SHA, job/attempt/timestamp,
 result JSON ve exact XML inventory kontrol eder. Run 49855260166 attempt2'den
 altı inherited attempt1 + iki yeni attempt2 execution, toplam 126 test bir kez
-sayılmıştır. Bu tarihsel artifact kaynağı `e692c231fce64f24099310319e5435336eb9a09f`, tested merge `7f847313b8aa70d0f9b988a750679fd529d1b7c9`dır. Güncel reporter HEAD'i `2ba9425…`dir; 126-test sonucu yeni Docker HEAD'ine taşınmaz.
+sayılmıştır. Bu tarihsel artifact kaynağı `e692c231fce64f24099310319e5435336eb9a09f`, tested merge `7f847313b8aa70d0f9b988a750679fd529d1b7c9`dır. Güncel reporter HEAD'i `fc3be4a…`dir; 126-test sonucu yeni Docker HEAD'ine taşınmaz.
 Unit/contract/browser/F-04 kategorileri bu raporda ayrıca MISSING EVIDENCE kalır.
 Offline metadata signed attestation değildir; bağımsız provenance incelemesi gerekir.
 
@@ -174,7 +174,47 @@ Devamı: [Türkçe jüri soru-cevap](S4-15_JURY_QA_TR.md),
 [V6]: ../../backend/src/main/resources/db/migration/V6__account_roles_instructor_link.sql
 [COMPOSE]: https://github.com/mert494/student-information-system/blob/05090daf264ee849e73dd2d6d3d8af85fe563673/compose.yaml
 [PROXY]: https://github.com/mert494/student-information-system/blob/05090daf264ee849e73dd2d6d3d8af85fe563673/frontend/nginx.conf
-[REPORTER]: https://github.com/mert494/student-information-system/blob/2ba94256c1d4e53398c34c419e7839831e5ea738/scripts/report_integration_evidence.py
+[REPORTER]: https://github.com/mert494/student-information-system/blob/fc3be4a6d7c725a9f8da9d24f7c875b7948fd85a/scripts/report_integration_evidence.py
 [QA]: ../sprint3/Sprint3_QA_Acceptance_Report.md
 
-17 Aralık yenilemesi: PR #78 güncel HEAD için [run50090335330](https://github.com/mert494/student-information-system/actions/runs/50090335330) 17 Aralık sorgusunda SUCCESS. Yeni Docker image/nginx syntax/runtime NOT RUN (engine unavailable). PR #79 run50089947195 SUCCESS; Ahmet/Arda yeni review PENDING. Jüri öncesi exact HEAD, tested merge, CI ve review tekrar okunmalı; bu tablo canlı durum kaynağı değildir.
+18 Aralık kanıt yenilemesi: PR #78 güncel HEAD için [run50090335330](https://github.com/mert494/student-information-system/actions/runs/50090335330) 17 Aralık sorgusunda SUCCESS. Önceki yerel engine-unavailable kaydından sonra Barış image/nginx/runtime PASS raporladı; aşağıdaki exact-head sınırları geçerlidir. PR #79 run50092772013 SUCCESS; Ahmet COMMENT: F79-1 RESOLVED, F79-4/F79-5 MAJOR OPEN; Arda review PENDING. Jüri öncesi exact HEAD, tested merge, CI ve review tekrar okunmalı; bu tablo canlı durum kaynağı değildir.
+
+## 18 Aralık 2026 — bağımsız kanıt güncellemesi
+
+[Ahmet'in QA re-review'ü](https://github.com/mert494/student-information-system/pull/79#pullrequestreview-6397319009), reporter HEAD
+`fc3be4a6d7c725a9f8da9d24f7c875b7948fd85a`: **F79-1 RESOLVED**;
+**F79-4 MAJOR OPEN** (job-log redirect sırasında Authorization aktarımı),
+**F79-5 MAJOR OPEN** (mutable PR head decoration kimlik kontrolü).
+Karar COMMENT; APPROVE değildir. 85 script + 24 submission = **109/109**
+Ahmet tarafından tekrar çalıştırıldı. [CI run 50092772013](https://github.com/mert494/student-information-system/actions/runs/50092772013)
+bu HEAD için SUCCESS; CI yeşili açık bulguları kapatmaz.
+
+Ahmet'in özgün sekiz artifact ile `--offline` sonucu PASS/126, exit 0 ve
+`OFFLINE: origin unverified`; varsayılan online ve `--require-complete` online
+exit 1. Offline bütünlük başarısı online provenance kabulü değildir.
+F79-1'in on negatif regresyonu, ilk review'ün on negatifi ve dropped-test
+forgery reddedildi. F79-3 hata ayrıntısı MINOR kısmen açık. Yeni kaynak düzeltmesi,
+gerçek redirect testi, yeni HEAD CI ve Ahmet'in online/offline tekrar incelemesi
+bekleniyor; offline-only kullanım kararı alınmış değildir.
+
+[Barış'ın S4-03-B raporu](https://github.com/mert494/student-information-system/pull/78#issuecomment-7816744367), exact HEAD
+`05090daf264ee849e73dd2d6d3d8af85fe563673`: config/eksik secret reddi,
+image build, startup (19 s), authenticated SCRAM readiness, hardening, routing,
+anonymous/invalid-bearer 401, security headers ve body-limit kontrolleri PASS.
+Backend restart (6.2 s), yeni IP ile recreation (5.5 s), DB outage sonrası
+recovery (1.1 s) ve aynı volume/system identifier/migration timestamp ile
+stop/start ve tüm container recreation PASS olarak raporlandı. Bu oturumda
+runtime yeniden çalıştırılmadı. Recovery ölçümü health ve **olmayan hesapla**
+login denemesine dayanır; gerçek hesap login'i değildir.
+
+Gerçek hesapla login, RBAC/roller, logout ve persisted iş verisi readback'i
+**NOT RUN** (S4-04 bekleniyor). Browser E2E, container operator CLI ve crash/host
+restart recovery de NOT RUN. Rapor sekiz PG profilini çalıştırmadı; onlar ayrı CI
+kanıtıdır. Aynı boş volume'un korunması iş kaydı readback kanıtı değildir.
+Duplicate security headers MINOR açık; DB outage sırasında health 200 liveness
+sınırıdır; 401 charset gözlemi mevcut davranıştır. Barış'ın kararı COMMENT,
+merge onayı değildir. **Arda'nın S4-03-B nihai değerlendirmesi PENDING**.
+
+Tarihsel reporter snapshot: `2ba94256c1d4e53398c34c419e7839831e5ea738`,
+[run 50089947195](https://github.com/mert494/student-information-system/actions/runs/50089947195) SUCCESS
+ve 83+24=107 Python sonucu önceki HEAD kaydıdır; güncel HEAD/109 sonucu değildir.

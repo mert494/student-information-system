@@ -91,9 +91,7 @@ karar değildir. Kaynak: [V3], [SisApi][API].
 ## Docker, CI/CD ve test kanıtı
 
 **17. Sistem şu an tek Compose komutuyla kanıtlandı mı?** PR #78 bunun build/config
-adayıdır, merge edilmemiştir. Nginx → backend → PG; private key/DB girdileri ve
-resource teyidi bekleniyor. S4-03-B live startup, proxy/auth ve restart veri
-readback bu aşamada NOT RUN. Kaynak: [PR #78 runbook][RUNBOOK78].
+adayıdır, merge edilmemiştir. Nginx → backend → PG; Barış exact HEAD için build/startup/readiness/proxy/anonymous-denial/restart/recreation/recovery PASS raporladı. Gerçek login, RBAC, logout ve iş verisi readback NOT RUN; Arda final review PENDING. Kaynak: [PR #78 runbook][RUNBOOK78].
 
 **18. Health yeşilse DB ve tüm iş akışları sağlıklı mı?** Hayır. Backend `/health`
 DB sorgulamaz. Compose'da PG authenticated SQL health başlangıç sırasını destekler;
@@ -106,9 +104,9 @@ RPO/RTO ayrı işlerdir. Bu hazırlıkta hiçbir restore veya DB reset yapılmad
 Kaynak: [PR #78 Compose][COMPOSE], [demo önkoşulları][DEMO].
 
 **20. 126 test neyi kanıtlıyor?** PR #78 HEAD `e692c…` için run 49855260166 attempt2'deki
-sekiz PostgreSQL profile ait 126 exact testin artifact/provenance doğrulamasını.
+sekiz PostgreSQL profile ait 126 exact testin offline artifact bütünlüğünü; online provenance kabulünü değil.
 Altı eski başarılı execution devralındı; iki profil yeni çalıştı. Unit/contract
-tekrarları eklenmez. Reporter PR #79 güncel HEAD `2ba9425…` ile ayrı kaynaktır; tarihsel base-SHA false PASS düzeltmesi yeni bağımsız review bekler.
+tekrarları eklenmez. Reporter PR #79 güncel HEAD `fc3be4a…` ile ayrı kaynaktır; F79-1 RESOLVED, F79-4/F79-5 MAJOR OPEN; online FAIL, offline origin-unverified.
 Kaynak: [reporter][REPORTER], [run](https://github.com/mert494/student-information-system/actions/runs/49855260166/attempts/2).
 
 **21. PASS / FAIL / NOT RUN / MISSING EVIDENCE farkı?** PASS doğrulanmış kanıt;
@@ -119,7 +117,7 @@ Offline hash origin imzası değildir. Kaynak: [reporter][REPORTER], [PR #79 bel
 **22. CI kırmızıysa uygulama bozuk mu?** Önce failure aşaması incelenir. Run 49861722195
 HTTP job'ının artifact'i Failsafe 3.6.1 JAR resolution failure gösterir, HTTP 429
 göstermez. Cache restore başarılı olsa da içerik kanıtı yok; transient nedeni
-kesinleşmediği için retry yapılmadı. Run49862308588 Student/Course retained build.log'ları Failsafe dependency resolution/HTTP429 gösterir. Yeni HEAD run50089947195 SUCCESS; bu cache düzeltmesi veya bütün eski arızaların giderildiği iddiası değildir. Kaynak: [handoff][DEMO], [CI workflow][CI].
+kesinleşmediği için retry yapılmadı. Run49862308588 Student/Course retained build.log'ları Failsafe dependency resolution/HTTP429 gösterir. Yeni HEAD run50092772013 SUCCESS; bu cache düzeltmesi veya bütün eski arızaların giderildiği iddiası değildir. Kaynak: [handoff][DEMO], [CI workflow][CI].
 
 **23. Playwright sonucu gerçek SIS E2E mi?** Hayır. Yerel provisional harness yalnız
 synthetic HTML etkileşimidir. Pozitif exit 0, kasıtlı assertion exit 1 ve retry 0 ile
@@ -169,5 +167,45 @@ waiver iddia edilmiyor. Kaynak: [LOOKUP], [QA], [mimari riskler][DEF].
 [QA]: ../sprint3/Sprint3_QA_Acceptance_Report.md
 [COMPOSE]: https://github.com/mert494/student-information-system/blob/05090daf264ee849e73dd2d6d3d8af85fe563673/compose.yaml
 [RUNBOOK78]: https://github.com/mert494/student-information-system/blob/05090daf264ee849e73dd2d6d3d8af85fe563673/docs/sprint4/S4-03_RUNTIME.md
-[REPORTER]: https://github.com/mert494/student-information-system/blob/2ba94256c1d4e53398c34c419e7839831e5ea738/scripts/report_integration_evidence.py
-[REPORTDOC]: https://github.com/mert494/student-information-system/blob/2ba94256c1d4e53398c34c419e7839831e5ea738/docs/sprint4/S4-05_EVIDENCE_REPORTING.md
+[REPORTER]: https://github.com/mert494/student-information-system/blob/fc3be4a6d7c725a9f8da9d24f7c875b7948fd85a/scripts/report_integration_evidence.py
+[REPORTDOC]: https://github.com/mert494/student-information-system/blob/fc3be4a6d7c725a9f8da9d24f7c875b7948fd85a/docs/sprint4/S4-05_EVIDENCE_REPORTING.md
+
+## 18 Aralık 2026 — bağımsız kanıt güncellemesi
+
+[Ahmet'in QA re-review'ü](https://github.com/mert494/student-information-system/pull/79#pullrequestreview-6397319009), reporter HEAD
+`fc3be4a6d7c725a9f8da9d24f7c875b7948fd85a`: **F79-1 RESOLVED**;
+**F79-4 MAJOR OPEN** (job-log redirect sırasında Authorization aktarımı),
+**F79-5 MAJOR OPEN** (mutable PR head decoration kimlik kontrolü).
+Karar COMMENT; APPROVE değildir. 85 script + 24 submission = **109/109**
+Ahmet tarafından tekrar çalıştırıldı. [CI run 50092772013](https://github.com/mert494/student-information-system/actions/runs/50092772013)
+bu HEAD için SUCCESS; CI yeşili açık bulguları kapatmaz.
+
+Ahmet'in özgün sekiz artifact ile `--offline` sonucu PASS/126, exit 0 ve
+`OFFLINE: origin unverified`; varsayılan online ve `--require-complete` online
+exit 1. Offline bütünlük başarısı online provenance kabulü değildir.
+F79-1'in on negatif regresyonu, ilk review'ün on negatifi ve dropped-test
+forgery reddedildi. F79-3 hata ayrıntısı MINOR kısmen açık. Yeni kaynak düzeltmesi,
+gerçek redirect testi, yeni HEAD CI ve Ahmet'in online/offline tekrar incelemesi
+bekleniyor; offline-only kullanım kararı alınmış değildir.
+
+[Barış'ın S4-03-B raporu](https://github.com/mert494/student-information-system/pull/78#issuecomment-7816744367), exact HEAD
+`05090daf264ee849e73dd2d6d3d8af85fe563673`: config/eksik secret reddi,
+image build, startup (19 s), authenticated SCRAM readiness, hardening, routing,
+anonymous/invalid-bearer 401, security headers ve body-limit kontrolleri PASS.
+Backend restart (6.2 s), yeni IP ile recreation (5.5 s), DB outage sonrası
+recovery (1.1 s) ve aynı volume/system identifier/migration timestamp ile
+stop/start ve tüm container recreation PASS olarak raporlandı. Bu oturumda
+runtime yeniden çalıştırılmadı. Recovery ölçümü health ve **olmayan hesapla**
+login denemesine dayanır; gerçek hesap login'i değildir.
+
+Gerçek hesapla login, RBAC/roller, logout ve persisted iş verisi readback'i
+**NOT RUN** (S4-04 bekleniyor). Browser E2E, container operator CLI ve crash/host
+restart recovery de NOT RUN. Rapor sekiz PG profilini çalıştırmadı; onlar ayrı CI
+kanıtıdır. Aynı boş volume'un korunması iş kaydı readback kanıtı değildir.
+Duplicate security headers MINOR açık; DB outage sırasında health 200 liveness
+sınırıdır; 401 charset gözlemi mevcut davranıştır. Barış'ın kararı COMMENT,
+merge onayı değildir. **Arda'nın S4-03-B nihai değerlendirmesi PENDING**.
+
+Tarihsel reporter snapshot: `2ba94256c1d4e53398c34c419e7839831e5ea738`,
+[run 50089947195](https://github.com/mert494/student-information-system/actions/runs/50089947195) SUCCESS
+ve 83+24=107 Python sonucu önceki HEAD kaydıdır; güncel HEAD/109 sonucu değildir.
