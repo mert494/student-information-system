@@ -11,7 +11,6 @@
   background: #f4f6f9;
   color: #18202c;
   font-family: system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
 }
 
 .auth-card {
@@ -69,6 +68,7 @@
 
 .auth-input {
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   height: 40px;
   padding: 0 12px;
@@ -106,10 +106,6 @@
 .auth-button[aria-disabled="true"] {
   opacity: 0.65;
   cursor: not-allowed;
-}
-
-.auth-button[aria-disabled="true"] {
-  cursor: wait;
 }
 
 .auth-submission-status {
@@ -174,8 +170,10 @@
 .session-bar__meta {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .session-bar__user {
@@ -192,11 +190,11 @@
 
 @media (max-width: 36rem) {
   .auth-shell {
-    padding: 12px;
+    padding: 10px;
   }
 
   .auth-card {
-    padding: 18px;
+    padding: 14px;
     border-radius: 10px;
   }
 
