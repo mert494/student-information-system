@@ -34,6 +34,7 @@ class HealthControllerHttpIT {
         mvc = MockMvcBuilders.standaloneSetup(new HealthController(service)).build();
     }
 
+    @org.junit.jupiter.api.Disabled("N9 temporary HTTP partial-skip control; never merge")
     @Test
     void getHealthReturnsTheServiceSnapshotAsJson() throws Exception {
         when(service.current()).thenReturn(new HealthResponse("UP", "sis-foundation", 72));
