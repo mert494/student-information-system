@@ -20,7 +20,7 @@ class CoverageGateTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.tests = self.root / "unit.xml"
         self.tests.write_text('<testsuites><testsuite tests="2" skipped="0" failures="0" '
-                              'errors="0"/></testsuites>', encoding="utf-8")
+                              'errors="0"><testcase name="a"/><testcase name="b"/></testsuite></testsuites>', encoding="utf-8")
 
     def run_gate(self, component, report, minimum="50"):
         with patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": ""}), \

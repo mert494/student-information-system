@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 
 class FieldUpdateTest {
+    @org.junit.jupiter.api.Disabled("N9 temporary backend partial-skip control; never merge")
     @Test
     void omittedRetainsTheCurrentValue() {
         var field = FieldUpdate.<String>omitted();

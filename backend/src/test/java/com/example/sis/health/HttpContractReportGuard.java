@@ -80,7 +80,10 @@ class HttpContractReportGuard {
         assertEquals(errors, actualErrors, "HTTP report guard FAILED: inconsistent error count");
         assertTrue(skipped <= tests, "HTTP report guard FAILED: skipped count exceeds tests");
         assertEquals(0, failures + errors, "HTTP report guard FAILED: reported HTTP failures or errors");
-        return tests - skipped;
+        int disabled = suite.hasAttribute("disabled") ? count(suite, "disabled") : 0;
+        assertEquals(0, skipped + disabled + suite.getElementsByTagName("disabled").getLength(),
+                "HTTP report guard FAILED: skipped or disabled HTTP tests are not allowed");
+        return tests;
     }
 
     private static int count(Element suite, String attribute) {
