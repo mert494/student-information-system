@@ -37,7 +37,14 @@ def test_count(paths):
                 raise ValueError("Failing tests in " + str(path))
             if skipped + disabled > tests:
                 raise ValueError("Invalid skipped-test counts")
-            executed += tests - skipped - disabled
+            cases = list(suite.iter("testcase"))
+            if skipped or disabled or any(c.find("skipped") is not None or c.find("disabled") is not None for c in cases):
+                raise ValueError("Skipped or disabled unit tests are not allowed")
+            if len(cases) != tests:
+                raise ValueError("Inconsistent unit testcase count")
+            if any(c.find("failure") is not None or c.find("error") is not None for c in cases):
+                raise ValueError("Failing tests in " + str(path))
+            executed += tests
     if executed <= 0:
         raise ValueError("No non-skipped unit tests")
     return executed

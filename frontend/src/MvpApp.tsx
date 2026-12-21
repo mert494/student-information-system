@@ -22,6 +22,7 @@ export default function MvpApp() {
   const [live, setLive] = useState<Live | null>(null); const [path, setPath] = useState(pathFromHash);
   const [status, setStatus] = useState<'idle' | 'submitting' | 'error' | 'session-expired'>('idle');
   const [notice, setNotice] = useState(''); const [loginError, setLoginError] = useState<string | null>(null); const [loggingOut, setLoggingOut] = useState(false);
+  const loginFailureNotice = useRef(false);
   const active = useRef<Live | null>(null); const loginAbort = useRef<AbortController | null>(null); const generation = useRef(0);
   const navigate = (next: string) => { window.location.hash = next; setPath(next); };
   function expire() {
@@ -41,7 +42,7 @@ export default function MvpApp() {
   }, [live]);
   async function login(credentials: LoginCredentials) {
     loginAbort.current?.abort(); const abort = new AbortController(); loginAbort.current = abort;
-    const current = ++generation.current; const started = Date.now(); setStatus('submitting'); setLoginError(null); setNotice('');
+    const current = ++generation.current; const started = Date.now(); setStatus('submitting'); setLoginError(null); setNotice(''); loginFailureNotice.current = false;
     try {
       const result = await new SisApi({ signal: abort.signal }).login(credentials.identifier, credentials.password);
       if (current !== generation.current || abort.signal.aborted) return;
@@ -52,7 +53,7 @@ export default function MvpApp() {
     } catch (failure) {
       if (current !== generation.current || abort.signal.aborted) return;
       setStatus('error'); setLoginError('Giriş başarısız.');
-      if (!(failure instanceof ApiProblem) || failure.status !== 401) setNotice(errorText(failure));
+      if (!(failure instanceof ApiProblem) || failure.status !== 401) { loginFailureNotice.current = true; setNotice(errorText(failure)); }
     }
   }
   async function logout() {
@@ -76,7 +77,11 @@ export default function MvpApp() {
     {!live ? <>
       {notice && <p role="status">{notice}</p>}
       {status === 'session-expired' ? <SessionPanel status="session-expired" user={null} sessionNotice={notice} onLogout={() => {}} onReLogin={() => { setStatus('idle'); setNotice(''); }} /> :
-        <LoginView status={status} errorMessage={loginError} onLogin={login} />}
+        <LoginView status={status} errorMessage={loginError} onCredentialEdit={() => {
+          if (status === 'submitting') return;
+          setLoginError(null);
+          if (loginFailureNotice.current) { setNotice(''); loginFailureNotice.current = false; }
+        }} onLogin={login} />}
       <p>Oturum anahtarı yalnızca bu sekmenin belleğinde tutulur. Sayfa yenilenince yeniden giriş gerekir.</p>
     </> : <>
       <SessionPanel status="authenticated" user={user} sessionNotice={null} onLogout={logout} onReLogin={() => {}} />
