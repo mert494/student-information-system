@@ -6,6 +6,7 @@ const GENERIC_LOGIN_ERROR = 'Geçersiz kullanıcı adı/e-posta veya şifre.';
 export interface LoginViewProps {
   status: AuthStatus;
   errorMessage: string | null;
+  onCredentialEdit?: () => void;
   onLogin: (credentials: LoginCredentials) => void | Promise<void>;
 }
 
@@ -13,6 +14,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
   status,
   errorMessage,
   onLogin,
+  onCredentialEdit,
 }) => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -94,6 +96,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             onChange={(e) => {
               if (!isSubmitting) {
                 setIdentifier(e.target.value);
+                setValidationError(null); setSubmissionFailed(false); onCredentialEdit?.();
               }
             }}
             placeholder="ornek@universite.edu.tr"
@@ -118,9 +121,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
             onChange={(e) => {
               if (!isSubmitting) {
                 setPassword(e.target.value);
+                setValidationError(null); setSubmissionFailed(false); onCredentialEdit?.();
               }
             }}
-            placeholder="••••••••"
           />
         </div>
 
