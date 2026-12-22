@@ -15,6 +15,8 @@
   <name>SIS candidate technical foundation</name>
   <description>Local candidate scaffold; architecture approval pending; related Issue #53</description>
   <properties>
+    <!-- Local D-H2 lifecycle candidate; inventory ownership/review authority is not decided here. -->
+    <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss.SSSXXX</maven.build.timestamp.format>
     <java.version>21</java.version>
     <jacoco.version>0.8.16</jacoco.version>
     <coverage.minimum>0.50</coverage.minimum>
@@ -112,6 +114,10 @@
               <includes><include>**/*HttpIT.java</include></includes>
               <reportsDirectory>${project.build.directory}/http-contract-reports</reportsDirectory>
               <argLine>@{httpContractArgLine}</argLine>
+              <systemPropertyVariables>
+                <http.contract.buildToken>${maven.build.timestamp}</http.contract.buildToken>
+                <http.contract.reportsDirectory>${project.build.directory}/http-contract-reports</http.contract.reportsDirectory>
+              </systemPropertyVariables>
             </configuration>
           </execution>
           <execution>
@@ -130,6 +136,8 @@
               <skip>false</skip>
               <systemPropertyVariables>
                 <http.contract.reportsDirectory>${project.build.directory}/http-contract-reports</http.contract.reportsDirectory>
+                <http.contract.buildToken>${maven.build.timestamp}</http.contract.buildToken>
+                <http.contract.inventory>${project.basedir}/src/test/resources/http-contract-inventory-v1.tsv</http.contract.inventory>
               </systemPropertyVariables>
             </configuration>
           </execution>

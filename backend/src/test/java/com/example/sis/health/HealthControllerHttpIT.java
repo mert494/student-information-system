@@ -25,6 +25,15 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 /** MVC mapping/serialization checks for #53; kept outside application unit coverage. */
 @Tag("http-contract")
 class HealthControllerHttpIT {
+    @org.junit.jupiter.api.BeforeAll
+    static void bindReportsToBuild() throws Exception {
+        String token=System.getProperty("http.contract.buildToken");
+        if(token==null||token.isBlank())throw new IllegalStateException("Missing HTTP build token");
+        java.time.Instant.parse(token);
+        var dir=java.nio.file.Path.of(System.getProperty("http.contract.reportsDirectory"));
+        java.nio.file.Files.createDirectories(dir);
+        java.nio.file.Files.writeString(dir.resolve(".executed-build-token"),token);
+    }
     private HealthService service;
     private MockMvc mvc;
 
