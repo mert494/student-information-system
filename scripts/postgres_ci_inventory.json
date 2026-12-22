@@ -32,7 +32,7 @@
       ]
     },
     "combined-runtime-v1-v6": {
-      "expected": 126,
+      "expected": 127,
       "profiles": [
         "postgres-it",
         "student-persistence-it",
@@ -180,10 +180,10 @@
       ]
     },
     "runtime-persistence-it": {
-      "expected": 8,
+      "expected": 9,
       "classes": {
         "com.example.sis.auth.BootstrapPersistenceCheck": 1,
-        "com.example.sis.auth.RuntimePersistenceCheck": 7
+        "com.example.sis.auth.RuntimePersistenceCheck": 8
       },
       "databases": [
         "sis_bootstrap_",

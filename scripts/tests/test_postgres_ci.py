@@ -74,11 +74,11 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(7, len(value['profiles'])); self.assertEqual(118, value['expected'])
             self.assertEqual(12, sum(len(item['databases']) for item in value['definitions'].values()))
 
-    def test_released_runtime_snapshot_has_eight_profiles_and_126_checks(self):
+    def test_released_runtime_snapshot_has_eight_profiles_and_127_checks(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); fixture(root, 'combined-runtime-v1-v6')
             value = ci.inventory(root)
-            self.assertEqual(8, len(value['profiles'])); self.assertEqual(126, value['expected'])
+            self.assertEqual(8, len(value['profiles'])); self.assertEqual(127, value['expected'])
             self.assertEqual(14, sum(len(item['databases']) for item in value['definitions'].values()))
 
     def test_partial_profiles_or_migrations_fail_without_fallback(self):

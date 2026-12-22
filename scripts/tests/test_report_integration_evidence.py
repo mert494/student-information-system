@@ -131,7 +131,7 @@ class ReporterTests(unittest.TestCase):
         fixture = Fixture(self.base, all_profiles=True)
         report = fixture.report()
         self.assertEqual(report['status'], 'PASS')
-        self.assertEqual(report['categories']['integration']['verified_tests'], 126)
+        self.assertEqual(report['categories']['integration']['verified_tests'], 127)
         self.assertEqual(report['categories']['unit']['status'], 'MISSING EVIDENCE')
         self.assertEqual(len(report['results']), 8)
 
