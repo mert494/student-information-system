@@ -1,0 +1,170 @@
+# Sprint 4: Backup/restore planı ve izole prova (S4-14)
+
+**Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
+**Tarih:** 21 Aralık 2026, prova sonucu 22 Aralık'ta eklendi
+**Durum:** Mert'in onayıyla izole prova yapıldı (bölüm 8), tekrar kullanılabilir araç denendi (bölüm 9). Operasyonel kabul değildir; gerçek hesapla giriş S4-04'ü bekliyor.
+**İlgili Issue:** [TODO] (backup/restore için açık bir Issue bulamadım)
+
+## 1. Hedefler
+
+| Hedef | Değer | Bu planda nasıl ölçülür? |
+| --- | --- | --- |
+| RPO | ≤ 24 saat | Kesinti anı − son **doğrulanmış** yedeğin `pg_dump` başlangıcı |
+| RTO | ≤ 4 saat | Kesinti anından, geri yüklenen veritabanıyla açılan API'nin doğrulanmasına kadar |
+
+Nurefşan bu hedefleri ve **günlük** yedek sıklığını 22 Aralık'ta [#65'te onayladı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330). Karar yalnızca hedefleri kaydeder; uygulama veya test kabulü değildir. `docs/sprint2/NFR_Quality_Measures.md` içinde NFR-AVAIL-01 (OQ-10) hâlâ **Open** görünüyor.
+
+**Tam 24 saatte bir yedek, RPO'yu tek başına garanti etmez.** Kesinti bir sonraki yedek bitmeden hemen önce olursa kayıp, 24 saat artı yedek süresi ve gecikme olur. Bu yüzden **12 saatte bir** öneriyorum. Normal durumda kayıp en fazla yaklaşık 12 saat olur. Bir yedek başarısız olursa, sıradaki yedek saati gelmeden elle tekrarlanmalıdır; yoksa hedef yine aşılabilir.
+
+## 2. 21 Aralık ön provasının değerlendirmesi
+
+Mert'in ilettiği `OPERATIONAL_QA.zip` (SHA-256 `5d7bce4e…8cc061fa`) içindeki prova incelendi. Paketteki 39 dosyanın hash'i manifestle aynı. Betik okundu, yeniden çalıştırılmadı.
+
+**Gösterdiği:** PostgreSQL 18.7'de custom-format dump alınıp ayrı bir container'a geri yüklenebiliyor. 12 + 120 sentetik satır ve kısıtlar aynı, yarım dump reddediliyor. Ağ kapalıydı ve önceki container'lar ile volume'lar değişmedi.
+
+**Göstermediği:**
+
+| No | Eksik | Neden önemli? | Bu plandaki karşılığı |
+| --- | --- | --- | --- |
+| B1 | SIS şeması kullanılmadı; iki deneme tablosu vardı | Flyway geçmişi ve 10 SIS tablosu denenmedi | Bölüm 5, adım 2 |
+| B2 | `pg_dump -n qa_restore` tek şema alıyor | SIS verisi `public` ve `sis_technical` şemalarında. Aynı kalıp tek şemayla kullanılırsa diğeri yedeğe girmez | Tüm veritabanı yedeklenir |
+| B3 | Tablolarda identity sütunu yoktu | SIS tablolarının çoğu kimliği otomatik üretiyor. Sayaç geri gelmezse ilk yeni kayıt çakışır | Bölüm 5, adım 6 |
+| B4 | Backend, JWT anahtarı ve oturumlar yoktu | RTO, yalnızca veritabanının değil servisin geri gelmesidir | Bölüm 5, adım 7 |
+| B5 | 0,30 sn ve 0,40 sn, hedeflerin tuttuğunu göstermez | Yedekle kesinti arasında zaman geçmedi, zamanlayıcı yoktu | Bölüm 1 ve 3 |
+| B6 | Hazır olma kontrolü `pg_isready` ile soketten yapılıyor | PostgreSQL imajı ilk açılışta geçici bir sunucu başlatıp kapatıyor; kontrol ona denk gelirse sonraki komut kesilebilir | TCP üzerinden `SELECT 1` (PR #78'deki healthcheck) |
+
+**Sonuç:** Teknik ön prova olarak yeterli, operasyonel kabul için yeterli değil. Paketin kendi raporu da aynı sınırı koyuyor.
+
+## 3. Yedekleme
+
+1. `pg_dump` sunucuyla aynı imajdan, container içinde çalışır: `pg_dump -Fc --no-owner --no-privileges`. Şema filtresi (`-n`) kullanılmaz.
+2. Çıktı önce `.partial` adıyla yazılır. `pg_dump` sıfır kodla biter **ve** `pg_restore --file=/dev/null` dosyanın tamamını okuyabilirse kalıcı adını alır, SHA-256 dosyası yazılır. `pg_restore --list` yetmez: provada %90'ında kesilmiş yedeği de hatasız listeledi, çünkü yalnızca baştaki içindekiler bölümünü okuyor.
+3. Dosya PowerShell yönlendirmesiyle (`>`) yazılmaz; PowerShell 5.1 ikili dosyayı bozar.
+4. Yedeğin yanına bir kayıt yazılır: başlangıç ve bitiş (UTC), boyut, SHA-256, PostgreSQL sürümü, son Flyway sürümü, kaynak commit.
+5. Yedek, veritabanı volume'undan ayrı bir yerde durur. Aynı diskteki kopya, disk veya makine kaybına karşı korumaz (karar B-K2).
+
+**Erişim:** Yedek, parola hash'leri, oturumlar ve öğrenci bilgileri içerir. Klasör 700, dosyalar 600 izinli olur; depoya, CI artifact'ine veya PR'a konmaz. JWT anahtarı ve veritabanı parolası yedekte yoktur; ayrı saklanır.
+
+## 4. Geri yükleme kuralları
+
+- Her zaman **yeni ve boş** bir veritabanına yüklenir. Mevcut veritabanının üzerine yazılmaz; `--clean` kullanılmaz.
+- Önce SHA-256 doğrulanır, tutmazsa durulur.
+- **Backend, geri yükleme bitmeden başlatılmaz.** Önce başlarsa Flyway boş veritabanında V1–V6'yı kurar ve geri yükleme var olan tablolarla çakışır.
+- `pg_restore --exit-on-error --single-transaction` kullanılır: hata olursa hiçbir şey yüklenmiş sayılmaz.
+- **JWT anahtarı değiştirilir.** Yedekten sonra çıkış yapmış bir oturum, eski yedekte hâlâ açık görünür; token'ı 15 dakikalık süresi dolana kadar yeniden geçerli olurdu. Yeni anahtar eski token'ların tümünü geçersiz kılar; herkes yeniden giriş yapar.
+- Eski veritabanı ve volume, doğrulama kabul edilene kadar silinmez.
+
+## 5. İzole prova
+
+### Sınırlar
+
+| Konu | Sınır |
+| --- | --- |
+| Kaynaklar | Yalnızca yeni `sis-s4-14-src` ve `sis-s4-14-dst` projeleri, kendi volume ve ağlarıyla |
+| Mevcut kaynaklar | 21 Aralık'ta makinede bulunan 13 container ve 12 volume başlatılmaz, bağlanmaz, değiştirilmez |
+| İmajlar | Makinedeki `postgres:18.7` (`64c8b0d3…`) ve backend `57b6dcce…` (`56fd54a`). Build ve pull yok. V1–V6 bu commit'te `develop` (`2df1fa1`) ile aynı |
+| Portlar | Host'a port açılmaz; kontroller container ağından yapılır |
+| Veri | Yalnızca sentetik. Parola ve JWT anahtarı prova için rastgele üretilir, ekrana ve loglara yazılmaz |
+| Host | Ayar değişmez. `prune`, `down -v` ve volume silme yok |
+| Bitiş | Container'lar durdurulur, volume'lar inceleme için kalır |
+
+### Adımlar
+
+1. Container, volume ve ağ listesi kaydedilir. `sis-s4-14-*` adında bir şey varsa durulur.
+2. Kaynak PostgreSQL ve backend açılır; Flyway V1–V6'yı kurar. Backend durdurulur ve bütün SIS tablolarına sentetik kayıt eklenir.
+3. Kaynağın özeti alınır: tablo başına satır sayısı ve içerik hash'i, `flyway_schema_history`, kısıtlar, indeksler, identity sayaçları.
+4. Bölüm 3'e göre yedek alınır.
+5. Yedekten **sonra** kaynağa birkaç kayıt daha eklenir. Bunlar geri yüklemede **olmamalıdır**; böylece veri kaybı penceresi gerçekten gösterilir. Ardından kaynak durdurulur ve RTO süresi başlar.
+6. Boş hedef PostgreSQL açılır, yedek yüklenir ve özet 3. adımdakiyle karşılaştırılır. Her identity tablosuna geri alınan bir transaction içinde yeni kayıt eklenerek sayaçlar denenir.
+7. Backend yeni JWT anahtarıyla hedefe bağlanır. Beklenen: 6 migration doğrulanır, yeni migration çalışmaz, `/health` 200 ve kimliksiz `/api/v1/students` 401 döner. RTO süresi burada durur.
+8. Olumsuz kontroller: bir baytı değişmiş yedek SHA-256'da, yarım yedek tam okumada ve yüklemede, dolu hedefe yükleme de hatayla durmalı.
+9. 1. adımdaki liste yeniden alınır; önceki kaynaklar aynı olmalıdır.
+
+### Kabul ölçütleri
+
+- 6. adımdaki özetler birebir aynı, 5. adımdaki sonraki kayıtlar yok.
+- 7. adımdaki dört kontrol geçiyor, 8. adımdaki üç olumsuz kontrol hatayla duruyor.
+- Ölçülen süre 4 saatin altında ve hangi adımları kapsadığı yazılı.
+- Loglarda ve kanıtlarda parola veya anahtar yok; her kanıt dosyasının SHA-256'sı var.
+
+### Provanın kapsamadıkları
+
+- **Gerçek hesapla giriş, rol kontrolü ve API'den kayıt okuma:** S4-04 onayını bekliyor. Bu yapılmadan operasyonel kabul istenmez.
+- **RPO'nun sürekli sağlandığı:** Zamanlanmış yedeklerin bir süre izlenmesi gerekir.
+- **Makine kaybı:** Yedek başka bir yere kopyalanıp oradan yüklenmeden gösterilmiş olmaz.
+- **Gerçekçi veri boyutu:** Süre, küçük sentetik veriyle ölçülür.
+
+## 6. Bekleyen kararlar
+
+| No | Karar | Kim | Önerim |
+| --- | --- | --- | --- |
+| B-K1 | İzole prova bölüm 5'teki sınırlarla başlayabilir mi? | Mert | **Onaylandı ve yapıldı** (22 Aralık) |
+| B-K2 | Yedeğin ikinci kopyası nerede duracak? | Mert, Arda | Makine dışında, erişimi kısıtlı ve şifreli bir yer |
+| B-K3 | Yedek aralığı ve saklama süresi. Günlük sıklık onaylandı; kalan soru, RPO'yu garanti etmek için aralığın kısaltılması (bölüm 1) | Nurefşan, Arda | 12 saatte bir (günlük hedefi de karşılar); 7 gün |
+| B-K4 | Zamanlayıcı ders kapsamında gerekli mi, yoksa belgelenmiş elle yedek yeter mi? | Nurefşan, Mert | Elle çalışan tek komut ve belge. Zamanlayıcı istenirse WSL içinde kurulmamalı (bölüm 8) |
+| B-K5 | Geri yüklemeden sonra JWT anahtarının değişmesi kabul mü? | Arda | Evet |
+| B-K6 | RPO/RTO onayının GitHub'a kaydı | Nurefşan | **Yapıldı** ([#65](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330), 22 Aralık) |
+
+## 7. Tahmini süre
+
+| İş | Tahmin | Önkoşul |
+| --- | --- | --- |
+| Yedekleme ve geri yükleme aracı | Hazır ve denendi (bölüm 9) | |
+| İzole prova ve kanıt paketi | Yapıldı | |
+| Gerçek hesap ve API ile son doğrulama | 1–2 saat | S4-04 |
+
+## 8. Prova sonucu, 22 Aralık 2026
+
+Bölüm 5'teki sınırlarla `sis-s4-14-src` ve `sis-s4-14-dst` üzerinde yapıldı: V1–V6 şeması, `56fd54a` backend imajı, 2.000 öğrenci ve 10.000 ders kaydı dahil 11 tabloda sentetik veri. Plandan bir fark var: yedek alınırken backend durdurulmadı, yani yedek çalışan sistemden alındı.
+
+| Konu | Sonuç |
+| --- | --- |
+| İçerik | 11 tablonun satır sayısı ve içerik hash'i aynı |
+| İlişkiler | 9 yabancı anahtarın hiçbirinde sahipsiz kayıt yok |
+| Yapı | İndeksler, sütunlar ve identity sayaçları aynı; 91 kısıttan 86'sının metni aynı (aşağıya bakın) |
+| Yeni kayıt | 9 identity tablosunda yeni kimlik, geri yüklenen en büyük değerin üstünde |
+| Backend | Flyway 6 migration'ı doğruladı, yenisini uygulamadı. `/health` 200, kimliksiz `/api/v1/students` 401 |
+| Anahtar değişimi | Eski anahtarla imzalı token 401, aynı oturum yeni anahtarla 200 |
+| Anahtar değişmezse | Yedekten sonra çıkış yapılmış oturumun token'ı yeniden **200** aldı. Bölüm 4'teki kuralın gerekçesi böylece doğrulandı |
+| Veri kaybı penceresi | Yedekten sonra eklenen 3 öğrenci ve 1 çıkış geri gelmedi (beklenen) |
+| Olumsuz kontroller | Bozuk yedek SHA-256'da, yarım yedek tam okumada ve yüklemede, dolu hedefe yükleme hatayla durdu; geride kısmi veri kalmadı |
+| Süre | Yedek 0,9 sn; kesintiden doğrulanmış servise 18,5 sn |
+
+**Karşılanmayan ölçüt:** 29 kontrolün 28'i geçti. "Özetler birebir aynı" ölçütü harfiyen sağlanmadı: beş `CHECK` kısıtını PostgreSQL dump sonrası farklı yazıyor. Kaynakta ve hedefte 50 değer denemesinin 50'si aynı sonucu verdi, yani işlevsel fark bulunmadı. Bunun kabulü Ahmet ve Arda'ya bırakıldı.
+
+**Sürelerin anlamı:** 18,5 saniye küçük veriyle ve betikle ölçüldü. Kesintinin fark edilmesi, yedeğin başka yerden getirilmesi ve insan kararları dahil değil. RPO için ölçüm yok; bunu yalnızca düzenli yedekler gösterebilir.
+
+**Yeni bulgu:** Bu makinede WSL boşta kalınca kapanıyor ve Docker da duruyor. WSL içindeki bir zamanlayıcı bu yüzden yedek saatini kaçırabilir. Zamanlayıcı istenirse Windows Görev Zamanlayıcı veya sürekli açık bir sunucu gerekir (B-K4).
+
+**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/s4-14-restore-rehearsal-20261222.zip` (depoda değil).
+
+## 9. Tekrarlanabilir araç, 22 Aralık 2026
+
+Provadaki adımlar tek komutluk bir araca dönüştürüldü: [sis_backup.sh](tools/sis_backup.sh). Kullanımı [Docker runbook](S4_Docker_Runbook.md) bölüm 5 ve 6'da. Aynı izole projelerde iki kez çalıştırıldı; her koşuda 16 kontrolün 16'sı geçti. Bunların 9'u yedek aracına, 7'si [S4-04 hedef kontrolüne](S4-04_Resource_Inventory.md) ait.
+
+| Kontrol | Sonuç |
+| --- | --- |
+| Backend çalışırken ve o sırada kayıt eklenirken yedek | Alındı. Dump ve özet aynı veritabanı anından; geri yüklenen içerik özetle aynı |
+| Yedeğin doğrulanması ve yaşı | Geçti |
+| Yeni veritabanına geri yükleme | Geçti; satırlar, içerik hash'leri, kimlik sayaçları ve kısıt doğrulaması kontrol edildi |
+| Var olan veritabanına yükleme | Reddedildi |
+| `sis_candidate` adına yükleme | Reddedildi |
+| Bozuk yedek | SHA-256 kontrolünde reddedildi |
+| Hash'i yeniden hesaplanmış yarım yedek | Tam okumada reddedildi |
+| 25 saatlik yedek | RPO aşıldı uyarısı ve hata kodu |
+| Geri yüklenen veritabanıyla backend | 6 migration doğrulandı, yenisi yok; `/health` 200, kimliksiz istek 401 |
+
+Son satır 16 kontrolün dışında ayrıca okundu. Yedek 0,6–0,7 saniye sürdü. Araç yedek zamanlamaz, eski yedekleri silmez ve makine dışına kopyalamaz. Önceki 13 container, 12 volume, imajlar ve kaydedilen host ayarları iki koşuda da değişmedi.
+
+**Satır sonu:** Betikler LF satır sonuyla kalmalı. `.gitattributes` şu an `docs/sprint4/tools` klasörünü kapsamıyor; Windows'ta CRLF'e dönerse WSL'de çalışmazlar.
+
+**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/s4-ops-tools-20261222.zip` (depoda değil).
+
+## 10. PO'nun istediği kanıtlar
+
+| İstenen | Karşılığı |
+| --- | --- |
+| Yedek zamanı | Her yedeğin `meta.txt` dosyasında başlangıç ve bitiş (UTC). Son araç denemesi: `2026-12-22T19:11:38Z` |
+| Geri yükleme süresi | Provada veritabanı yüklemesi 0,3 sn; kesintiden doğrulanmış servise 18,5 sn (küçük sentetik veri) |
+| Okunabilirlik ve tutarlılık | Tam dosya okuması, satır sayıları, içerik hash'leri, ilişkiler ve kimlik sayaçları (bölüm 8 ve 9). Gerçek hesapla API'den okuma **NOT RUN** |
+| Ortam ve commit | WSL2 Ubuntu 24.04, Docker 29.1.3, PostgreSQL 18.7; backend imajı `56fd54a` |
