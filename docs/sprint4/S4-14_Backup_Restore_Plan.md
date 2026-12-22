@@ -130,7 +130,9 @@ Bölüm 5'teki sınırlarla `sis-s4-14-src` ve `sis-s4-14-dst` üzerinde yapıld
 | Olumsuz kontroller | Bozuk yedek SHA-256'da, yarım yedek tam okumada ve yüklemede, dolu hedefe yükleme hatayla durdu; geride kısmi veri kalmadı |
 | Süre | Yedek 0,9 sn; kesintiden doğrulanmış servise 18,5 sn |
 
-**Karşılanmayan ölçüt:** 29 kontrolün 28'i geçti. "Özetler birebir aynı" ölçütü harfiyen sağlanmadı: beş `CHECK` kısıtını PostgreSQL dump sonrası farklı yazıyor. Kaynakta ve hedefte 50 değer denemesinin 50'si aynı sonucu verdi, yani işlevsel fark bulunmadı. Bunun kabulü Ahmet ve Arda'ya bırakıldı.
+**Karşılanmayan ölçüt:** 29 kontrolün 28'i geçti. "Özetler birebir aynı" ölçütü harfiyen sağlanmadı: beş `CHECK` kısıtını PostgreSQL dump sonrası farklı yazıyor. Kaynakta ve hedefte 50 değer denemesinin 50'si aynı sonucu verdi, yani işlevsel fark bulunmadı.
+
+**QA değerlendirmesi:** Ahmet farkı PostgreSQL 18'de bağımsız olarak yeniden üretti ve [PR #91 incelemesinde](https://github.com/mert494/student-information-system/pull/91) işlevsel olmayan, bilinen bir fark olarak kabul etti. İsteği üzerine beş kısıtın önceki ve sonraki tam metni [known_check_rewrites.tsv](tools/known_check_rewrites.tsv) dosyasına yazıldı. Bu kural provanın kayıtlı verisine uygulandığında 91 kısıtın tamamı eşleşiyor. Sonuç bu yüzden **belgelenmiş bir istisnayla 29/29** olarak okunabilir; `result.json` içindeki ilk sonuç 28/29 olarak duruyor. Arda'nın değerlendirmesi bekleniyor.
 
 **Sürelerin anlamı:** 18,5 saniye küçük veriyle ve betikle ölçüldü. Kesintinin fark edilmesi, yedeğin başka yerden getirilmesi ve insan kararları dahil değil. RPO için ölçüm yok; bunu yalnızca düzenli yedekler gösterebilir.
 
@@ -156,9 +158,18 @@ Provadaki adımlar tek komutluk bir araca dönüştürüldü: [sis_backup.sh](to
 
 Son satır 16 kontrolün dışında ayrıca okundu. Yedek 0,6–0,7 saniye sürdü. Araç yedek zamanlamaz, eski yedekleri silmez ve makine dışına kopyalamaz. Önceki 13 container, 12 volume, imajlar ve kaydedilen host ayarları iki koşuda da değişmedi.
 
-**Satır sonu:** Betikler LF satır sonuyla kalmalı. `.gitattributes` şu an `docs/sprint4/tools` klasörünü kapsamıyor; Windows'ta CRLF'e dönerse WSL'de çalışmazlar.
+**Satır sonu:** `.gitattributes`, `docs/sprint4/tools` altındaki dosyaları LF olarak sabitler; CRLF'e dönen betik WSL'de çalışmaz.
 
-**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/s4-ops-tools-20261222.zip` (depoda değil).
+### QA sonrası düzeltmeler, 23 Aralık 2026
+
+- **F91-1:** `restore`, çalıştırma izni olmayan temiz bir checkout'ta "Permission denied" (exit 126) ile duruyordu. Hata yeniden üretildi ve düzeltildi. İlk iki koşu bunu göstermemişti, çünkü betikler izinlerin farklı göründüğü Windows klasöründen çalıştırılmıştı.
+- **Kısıt karşılaştırması:** Yedek artık kısıtların tam metnini `constraints.txt` dosyasında saklıyor. Geri yüklemede yalnızca beş bilinen dönüşüm kabul edilir; başka her fark hatadır. 23 Aralık'tan önce alınmış yedeklerde bu dosya yoktur ve araç onları yüklemez (yalnızca deneme yedekleri vardı).
+- **F91-3, F91-4:** Satır sonu kuralı eklendi; boşluk içeren yedek yolları çalışıyor.
+- Yedek sırasında oluşan veritabanı hatası artık ekrana yazılıyor.
+
+Linux'ta temiz bir clone'dan yapılan yeni koşuda **14/14** kontrol geçti. Ek olarak: ham metinde tam 5 kısıt farklıydı; geri yüklenen veritabanı ikinci kez yedeklenip yüklendiğinde metin değişmedi; beşten birinin değeri değiştiğinde, bir kısıt eksik olduğunda ve başka bir kısıt değiştiğinde araç durdu. `sis_target_check.sh` değişmedi. Backend bu koşuda yeniden açılmadı.
+
+**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/s4-ops-tools-20261222.zip` (depoda değil). QA için dump içermeyen birleşik paket: `s4-14-qa-evidence-20261223.zip`.
 
 ## 10. PO'nun istediği kanıtlar
 

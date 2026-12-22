@@ -87,7 +87,7 @@ bash "$TOOLS/sis_backup.sh" backup "$P" "$B"
 bash "$TOOLS/sis_backup.sh" age "$B"
 ```
 
-- Her yedek kendi klasörüne yazılır: `sis.dump`, `manifest.txt`, `meta.txt`, `SHA256SUMS`.
+- Her yedek kendi klasörüne yazılır: `sis.dump`, `manifest.txt`, `constraints.txt`, `meta.txt`, `SHA256SUMS`.
 - `age`, son **geçerli** yedeğin yaşını gösterir. 12 saatten eskiyse uyarır, 24 saatten eskiyse hata verir.
 - Araç yedek silmez. Yedek parola hash'leri ve kişisel veri içerir; depoya, PR'a veya CI artifact'ine konmaz.
 - **Sıklık:** [PO kararı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330) günlük yedek ve RPO ≤ 24 saat. Yalnızca 24 saatte bir yedek, kesinti bir sonraki yedekten hemen önce olursa hedefi yedek süresi kadar aşar. Bu yüzden 12 saatte bir öneriyorum.
@@ -102,7 +102,7 @@ bash "$TOOLS/sis_backup.sh" age "$B"
    NEWDB=sis_restore_$(date -u +%Y%m%d_%H%M)
    ```
 
-2. Yeni bir veritabanına yükle. Araç önce yedeği doğrular; sonra satır sayılarını, içerik hash'lerini ve kimlik sayaçlarını karşılaştırır. Var olan veritabanının üzerine yazmaz.
+2. Yeni bir veritabanına yükle. Araç önce yedeği doğrular; sonra satır sayılarını, içerik hash'lerini, kısıtları ve kimlik sayaçlarını karşılaştırır. Var olan veritabanının üzerine yazmaz.
 
    ```bash
    bash "$TOOLS/sis_backup.sh" restore "$P" "$K" "$NEWDB"
@@ -121,7 +121,7 @@ bash "$TOOLS/sis_backup.sh" age "$B"
 
 Eski veritabanı silinmez. Bundan sonraki bütün Compose komutlarında aynı iki `-f` dosyası kullanılmalıdır; yoksa backend eski veritabanına döner. Yedeklemede de veritabanı adı verilir: `sis_backup.sh backup "$P" "$B" "$NEWDB"`.
 
-**Hata olursa:** bozuk yedek yükleme başlamadan reddedilir. Yükleme yarıda kalırsa geri alınır. Bir önceki geçerli yedekle, yeni bir veritabanı adıyla tekrar denenir.
+**Hata olursa:** bozuk yedek yükleme başlamadan reddedilir. Yükleme yarıda kalırsa geri alınır. Karşılaştırma hata verirse veritabanı yüklenmiş olarak kalır ama **kullanılmaz**. Bir önceki geçerli yedekle, yeni bir veritabanı adıyla tekrar denenir.
 
 ## 7. Sık görülen durumlar
 
@@ -140,7 +140,7 @@ Eski veritabanı silinmez. Bundan sonraki bütün Compose komutlarında aynı ik
 | --- | --- |
 | 2: env dosyası ve `config --quiet` | 22 Aralık'ta geçici bir proje adıyla denendi, container açılmadı |
 | 3 ve 4 | 17 Aralık (`05090da`) ve 18 Aralık (`56fd54a`) S4-03-B testlerinde çalıştırıldı |
-| 5 ve 6: araç | 22 Aralık'ta iki koşu, her birinde 16/16 kontrol ([S4-14 planı](S4-14_Backup_Restore_Plan.md), bölüm 9) |
+| 5 ve 6: araç | 22 Aralık'ta iki koşu, her birinde 16/16; QA düzeltmelerinden sonra 23 Aralık'ta 14/14 ([S4-14 planı](S4-14_Backup_Restore_Plan.md), bölüm 9) |
 | 6, adım 4–5 | Backend, override dosyası ve farklı anahtarla ayrı hedef projede açıldı: 200 ve 401. Frontend üzerinden denenmedi |
 | Gerçek hesapla giriş ve kayıt okuma | **NOT RUN**, S4-04 bekleniyor |
 | Zamanlanmış yedek ve makine dışı kopya | **NOT RUN**, B-K2 ve B-K4 bekleniyor |

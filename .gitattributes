@@ -6,3 +6,4 @@ docs/sprint3/** text=auto
 backend/mvnw text eol=lf
 backend/mvnw.cmd text eol=crlf
 .github/workflows/ci.yml text eol=lf
+docs/sprint4/tools/** text eol=lf

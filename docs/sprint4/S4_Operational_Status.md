@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | S4-04 kaynak envanteri | Öneri hazır, onaylı hedef yok | [Envanter](S4-04_Resource_Inventory.md) | Arda: E1–E6 |
 | #83 runtime QA paketi | Tamam, PR'a eklendi | [Yorum](https://github.com/mert494/student-information-system/pull/83#issuecomment-7963646045), [ZIP](https://github.com/mert494/student-information-system/pull/83#issuecomment-7963940316) | Ahmet: yeniden inceleme |
-| Backup/restore | Prova 28/29, araç iki koşuda 16/16 | [Plan](S4-14_Backup_Restore_Plan.md), bölüm 8 ve 9 | Ahmet ve Arda: kısıt metni farkı; B-K2–B-K5 |
+| Backup/restore | Prova: belgelenmiş bir istisnayla 29/29 (ilk sonuç 28/29). Araç: 16/16 iki koşu, QA düzeltmelerinden sonra 14/14 | [Plan](S4-14_Backup_Restore_Plan.md), bölüm 8 ve 9 | Ahmet: düzeltmelerin kontrolü. Arda: kısıt metni farkı. B-K2–B-K5 |
 | SonarQube | **NOT RUN** | [Plan](S4_SonarQube_Community_Build_Plan.md), bölüm 10 | Arda: S3, S5 |
 | Playwright hosted runner | Değerlendirme hazır, hosted koşu **NOT RUN** | [Değerlendirme](S4-06_Hosted_Runner_Evaluation.md) | Mert ve Arda: pilot |
 | Docker runbook | Taslak hazır | [Runbook](S4_Docker_Runbook.md) | #78 ve #83 kabulü |
