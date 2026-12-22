@@ -3,6 +3,11 @@
   box-sizing: border-box;
 }
 
+.mvp .auth-card,
+.mvp .auth-card * {
+  box-sizing: border-box;
+}
+
 .auth-shell {
   min-height: 100vh;
   display: grid;
