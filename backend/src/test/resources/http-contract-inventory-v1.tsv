@@ -1,0 +1,7 @@
+inventory-version=1
+# LOCAL CANDIDATE authority/owner/review PENDING Arda/Ahmet; observed exact Surefire identities.
+com.example.sis.health.HealthControllerHttpIT	eachHttpRequestReadsAFreshServiceSnapshot
+com.example.sis.health.HealthControllerHttpIT	getHealthReturnsTheServiceSnapshotAsJson
+com.example.sis.health.HealthControllerHttpIT	anIncompatibleAcceptHeaderUsesTheFrameworkNotAcceptableResponse
+com.example.sis.health.HealthControllerHttpIT	postHealthUsesTheFrameworkMethodNotAllowedResponse
+com.example.sis.health.HealthControllerHttpIT	anUnmappedPathUsesTheFrameworkNotFoundResponse

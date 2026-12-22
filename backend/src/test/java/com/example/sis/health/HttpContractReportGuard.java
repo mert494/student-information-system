@@ -20,6 +20,8 @@ class HttpContractReportGuard {
         String configured = System.getProperty("http.contract.reportsDirectory");
         assertTrue(configured != null && !configured.isBlank(), "HTTP report directory is not configured");
         Path reports = Path.of(configured);
+        HttpEvidenceInventory.verify(reports, Path.of(System.getProperty("http.contract.inventory")),
+                System.getProperty("http.contract.buildToken"));
         assertTrue(Files.isDirectory(reports, LinkOption.NOFOLLOW_LINKS),
                 "HTTP report guard FAILED: missing current-build report directory: " + reports);
 
