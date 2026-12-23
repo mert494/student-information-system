@@ -121,6 +121,8 @@ bash "$TOOLS/sis_backup.sh" age "$B"
 
 Eski veritabanı silinmez. Bundan sonraki bütün Compose komutlarında aynı iki `-f` dosyası kullanılmalıdır; yoksa backend eski veritabanına döner. Yedeklemede de veritabanı adı verilir: `sis_backup.sh backup "$P" "$B" "$NEWDB"`.
 
+**PostgreSQL imajı değişirse:** [known_check_rewrites.tsv](tools/known_check_rewrites.tsv) PostgreSQL 18.7'nin yazdığı metinleri içerir. Sürüm yükseltilirse metinler farklı olabilir ve araç geri yüklemeyi durdurur. Yeni sürüm kullanılmadan önce dosya izole bir provayla yeniden doğrulanmalıdır.
+
 **Hata olursa:** bozuk yedek yükleme başlamadan reddedilir. Yükleme yarıda kalırsa geri alınır. Karşılaştırma hata verirse veritabanı yüklenmiş olarak kalır ama **kullanılmaz**. Bir önceki geçerli yedekle, yeni bir veritabanı adıyla tekrar denenir.
 
 ## 7. Sık görülen durumlar

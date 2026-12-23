@@ -2,7 +2,7 @@
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
 **Tarih:** 18 Aralık 2026
-**Durum:** Plan, 19 Aralık'ta Mert'in kararlarıyla güncellendi. İmajlar indirildi ve coverage kaynakları korundu (bölüm 9). Kurulum yapılmadı, container başlatılmadı, sistem ayarı değiştirilmedi; kurulum S5 için Arda'nın teknik onayını bekliyor. Bölüm 3'teki makine değerleri salt okunur kontrollerle alındı.
+**Durum:** Plan, 19 Aralık'ta Mert'in, 23 Aralık'ta Arda'nın kararlarıyla güncellendi. İmajlar indirildi ve coverage kaynakları korundu (bölüm 9). Arda S3 ve S5'i [karara bağladı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800); kurulum çakışma kontrolünden sonra yapılabilir. Kurulum henüz yapılmadı, container başlatılmadı, sistem ayarı değiştirilmedi; analiz **NOT RUN**. Bölüm 3'teki makine değerleri salt okunur kontrollerle alındı.
 **İlgili Issue:** [TODO] (SonarQube için açık bir Issue bulamadım)
 
 ## 1. Kapsam ve karar sınırları
@@ -15,17 +15,27 @@ Mert'in 17 ve 18 Aralık'taki kararları:
 
 Bu plan şunları değiştirmez: `pom.xml`, `package.json`, `ci.yml`, mevcut %50 coverage kapıları, uygulama kodu ve var olan veritabanları. Scanner'lar komut satırından çağrılır, projeye bağımlılık eklenmez.
 
-Açık kararlar:
+Kararlar:
 
-| No | Karar | Kim | Önerim | Durum (19 Aralık) |
+| No | Karar | Kim | Önerim | Durum (23 Aralık) |
 | --- | --- | --- | --- | --- |
-| S1 | Kuruluma başlanabilir mi? İmajlar indirilecek (bölüm 2) | Mert, Barış | Evet | **Kısmen karar verildi.** Mert digest ile sabitlenmiş Sonar ve scanner imajlarının indirilmesini onayladı. Kurulum S5'e bağlı |
+| S1 | Kuruluma başlanabilir mi? İmajlar indirilecek (bölüm 2) | Mert, Barış | Evet | **Karar verildi.** Mert digest ile sabitlenmiş Sonar ve scanner imajlarının indirilmesini, Arda izole yerel kurulumu ve bilgi amaçlı ilk analizi onayladı |
 | S2 | Hangi commit analiz edilecek? | Mert | `v0.3.0-mvp` (`f50d76f`, bugünkü `develop`) | **Karar verildi.** Baseline `v0.3.0-mvp` (`f50d76f`). Analiz final Sprint 4 SHA'sında tekrarlanacak |
-| S3 | Sonar yapılandırması depoya girecek mi? | Arda | Önce yerelde; ilk rapordan sonra karar | Açık |
+| S3 | Sonar yapılandırması depoya girecek mi? | Arda | Önce yerelde; ilk rapordan sonra karar | **Karar verildi (Arda).** İlk analizde Compose, env ve scanner yapılandırması Git dışında kalır. İlk rapordan sonra yalnızca en küçük, tekrarlanabilir ve sır içermeyen yapılandırma ayrı incelemeye sunulur |
 | S4 | Sonar sonucu bir kapı olacak mı? | Ekip | Hayır; ilk raporlar bilgi amaçlı | **Karar verildi (Mert).** İlk analiz bilgi amaçlı; Quality Gate CI'da zorunlu yapılmaz |
-| S5 | Sonar'ın kendi veritabanı | Barış, Arda | Ayrı ve geçici bir PostgreSQL container'ı; H2 değil | Mert seçimi destekliyor; **Arda'nın teknik onayı bekleniyor** |
+| S5 | Sonar'ın kendi veritabanı | Barış, Arda | Ayrı ve geçici bir PostgreSQL container'ı; H2 değil | **Karar verildi (Arda).** Yalnızca Sonar'a ait geçici PostgreSQL 18.7; H2 değil. Sınırlar aşağıda |
 
 Mert'in 19 Aralık sınırları: mevcut SIS veritabanlarına ve volume'larına dokunulmaz, host ayarları değiştirilmez, coverage artifact'lerinin özgün kopyaları ve provenance bilgileri süreleri dolmadan korunur.
+
+[Arda'nın 23 Aralık sınırları](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800):
+
+- Ayrı `sis-sonar` projesi, kendi volume'ları ve ağı, yalnızca bu kuruluma ait rastgele parolalar. Hiçbir SIS projesi, veritabanı veya volume'u kullanılmaz.
+- PostgreSQL yalnızca Sonar'ın ağından erişilir; arayüz yalnızca `127.0.0.1:9000`.
+- İmajlar digest ile sabitlenir; veritabanı UTF-8 ve SCRAM kullanır. `nofile` 131072 container'da verilir, host `sysctl` ayarları değişmez.
+- `down -v` kullanılmaz; durdurulduğunda volume'lar korunur.
+- CI, Maven/npm bağımlılıkları, coverage kapıları ve Quality Gate zorunluluğu değişmez.
+- Backend ve frontend ayrı Sonar projeleridir. Yalnızca analiz edilen SHA'nın doğrulanmış CI unit coverage artifact'leri kullanılır.
+- Bir önkoşul farklı çıkarsa, host ayarı veya depo yapılandırması değiştirilmeden önce durulur ve sorulur.
 
 ## 2. Sürümler
 
@@ -61,7 +71,7 @@ Kontrol 18 Aralık'ta Barış'ın makinesinde (WSL2 Ubuntu 24.04, Docker 29.1.3)
 
 ## 4. Kurulum
 
-S4-03-B'deki gibi izole kaynaklarla çalışılır.
+S4-03-B'deki gibi izole kaynaklarla çalışılır. Aşağıdaki taslakta ağ ayrıca tanımlanmadı; Compose projeye özel `sis-sonar_default` ağını kendisi oluşturur ve `sonar-db` dışarıya port açmaz.
 
 1. **Çakışma kontrolü.** `sis-sonar` projesi, volume'ları ve 9000 portu yeniden kontrol edilir. Var olan container, volume ve network listesi kaydedilir. Herhangi bir çakışmada durulur.
 2. **Özel dosyalar.** WSL'de `~/sis-sonar/` (izin 700) altında compose dosyası ve bir env dosyası (izin 600) tutulur. Veritabanı parolası rastgele üretilir ve ekrana yazılmaz. Depoya hiçbir şey eklenmez (S3).
@@ -166,6 +176,10 @@ Artifact'ler silinirse coverage aynı commit'te, CI'daki komutlarla yeniden üre
 - Sonar'daki **satır coverage'ı** ve **kapsanacak satır** değerleri raporlarla aynıdır: backend %84,5 ve 1137, frontend %95,8 ve 402. Sonar'ın tek başına "Coverage" diye gösterdiği değer satır ve dal coverage'ını birleştirir, o yüzden bizim satır kapımızla doğrudan karşılaştırılmaz.
 - Değerler tutmazsa durulur ve fark kaydedilir. Hariç tutmalar ekip incelemesi olmadan değiştirilmez.
 
+### Saklanacak kanıtlar
+
+Arda'nın istediği kayıtlar, her analiz için: analiz edilen tam SHA, artifact'lerin kaynağı ve digest'leri, scanner logları, proje ölçümleri ve backend ile frontend için ayrı raporlar. Loglar paylaşılmadan önce token ve parola için kontrol edilir.
+
 ## 6. Teknik borç raporu
 
 İlk analizden sonra her proje için ayrı hazırlanır:
@@ -189,7 +203,7 @@ Artifact'ler silinirse coverage aynı commit'te, CI'daki komutlarla yeniden üre
 
 | Adım | Tahmini süre | Önkoşul |
 | --- | --- | --- |
-| İmajları indirme, kurulum ve ilk açılış | 1–1,5 saat | S1 |
+| Çakışma kontrolü, kurulum ve ilk açılış | 1–1,5 saat | S1, S5 (karar verildi) |
 | Admin parolası ve token | 10 dakika | Barış kendisi yapar |
 | Artifact'leri indirme, doğrulama ve iki analiz | 1–2 saat | S2 |
 | Teknik borç raporu | 2–3 saat | İlk analiz |
@@ -206,9 +220,9 @@ Artifact'ler silinirse coverage aynı commit'te, CI'daki komutlarla yeniden üre
 | `sonarqube:26.12.0.136340-community` | `sha256:823d10b1…7e941dc` | 2,4 GB |
 | `sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0` | `sha256:8bb84373…de03c84` | 1,44 GB |
 
-**Yapılmayanlar:** compose dosyası ve özel env oluşturulmadı, container ve volume açılmadı, analiz yapılmadı. Sıradaki adım, Arda'nın S5 onayından sonra bölüm 4'teki kurulum.
+**Yapılmayanlar:** compose dosyası ve özel env oluşturulmadı, container ve volume açılmadı, analiz yapılmadı. Sıradaki adım bölüm 4'teki kurulum; S5 onayı 23 Aralık'ta verildi.
 
-## 10. Durum, 22 Aralık 2026
+## 10. Durum, 23 Aralık 2026
 
 **SonarQube analizi: NOT RUN.** Sunucu kurulmadı; bu yüzden paylaşılabilecek Sonar bulgusu, Quality Gate sonucu veya güvenlik bulgusu yok.
 
@@ -222,7 +236,7 @@ Artifact'ler silinirse coverage aynı commit'te, CI'daki komutlarla yeniden üre
 | GitHub secret scanning | Bu hesapla görülemiyor | API: 404 |
 | Coverage (Sonar'dan değil, CI'dan) | Backend satır %84,52, frontend satır %95,77 | `f50d76f`, bölüm 5 ve 9 |
 
-Bulgu olmaması kodun temiz olduğunu göstermez; henüz tarama yapılmadı. Analiz S5'i (Sonar'a özel geçici PostgreSQL) bekliyor. S3 ilk yerel analizi engellemez, çünkü yapılandırma depoya eklenmeden çalışılabilir.
+Bulgu olmaması kodun temiz olduğunu göstermez; henüz tarama yapılmadı. S3 ve S5 kararları bir bulgu veya Quality Gate sonucu değildir. Sıradaki adım, çakışma kontrolünden sonra yerel kurulum ve `f50d76f` için bilgi amaçlı ilk analiz.
 
 ## Kaynaklar
 
