@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 
@@ -37,6 +38,9 @@ class PlaywrightEvidenceTest(unittest.TestCase):
         return verify(self.directory,'unit-positive',self.nonce,self.head)
     def test_complete_exact_execution_passes(self):
         self.write(self.valid);self.assertEqual(2,self.check())
+    def test_owned_runtime_configuration_isolation(self):
+        result=subprocess.run(['node','--test',str(Path(__file__).with_name('product_runtime_env.test.mjs'))],capture_output=True,text=True)
+        self.assertEqual(0,result.returncode,result.stdout+result.stderr)
     def test_bad_execution_json_vectors_are_rejected(self):
         mutations = {
             'retry-config': lambda d:d['results.json']['config']['projects'][0].update(retries=1),

@@ -5,6 +5,7 @@ import net from 'node:net';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as pause} from 'node:timers/promises';
+import {runtimeEnvironment} from './product_runtime_env.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const runId=process.env.SIS_PRODUCT_E2E_RUN_ID;
@@ -51,7 +52,7 @@ try {
   directory=path.join(root,'_local/product-e2e',runId);mkdirSync(directory); // existing ID refuses before DB access
   manifest={schemaVersion:1,kind:'product-anonymous',runId,invocationId:randomUUID(),headSha:command('git',['rev-parse','HEAD']),
     startedAt:new Date().toISOString(),jarSha256:createHash('sha256').update(readFileSync(jar)).digest('hex')};
-  const env={...process.env,POSTGRES_PASSWORD:randomBytes(32).toString('base64url'),POSTGRES_DB:'sis_e2e_'+runId.replaceAll('-','_')};
+  const env={...runtimeEnvironment(process.env),POSTGRES_PASSWORD:randomBytes(32).toString('base64url'),POSTGRES_DB:'sis_e2e_'+runId.replaceAll('-','_')};
   container=command('docker',['run','--detach','--name','sis-e2e-'+runId,'--label','sis.e2e.run='+runId,'--tmpfs','/var/lib/postgresql',
     '-e','POSTGRES_PASSWORD','-e','POSTGRES_DB','-p','127.0.0.1::5432',image],{env});
   await ready(async()=>spawnSync('docker',['exec',container,'pg_isready','-U','postgres','-d',env.POSTGRES_DB],{stdio:'ignore',windowsHide:true}).status===0);
@@ -67,7 +68,9 @@ try {
     SIS_PRODUCT_E2E_RUN_DIR:directory,PLAYWRIGHT_JUNIT_SUITE_ID:manifest.invocationId});
   manifest.frontendURL=env.SIS_PRODUCT_E2E_BASE_URL;manifest.backendURL=env.VITE_BACKEND_URL;
   const java=process.env.JAVA_HOME?path.join(process.env.JAVA_HOME,'bin',process.platform==='win32'?'java.exe':'java'):'java';
-  const backend=start(java,['-jar',jar],env,'backend');
+  const backend=start(java,['-jar',jar,'--spring.profiles.active=postgres',
+    '--spring.config.location=classpath:/application.properties,classpath:/application-postgres.properties',
+    '--spring.datasource.url='+env.SPRING_DATASOURCE_URL],env,'backend');
   await ready(async()=>{try{return (await fetch(env.VITE_BACKEND_URL+'/health',{signal:AbortSignal.timeout(1000)})).ok;}catch{return false;}},backend);
   function counts(){const value=command('docker',['exec',container,'psql','-U','postgres','-d',env.POSTGRES_DB,'-At','-c',
     'select (select count(*) from public.account),(select count(*) from public.session);']);require(value==='0|0','Anonymous fixture must have zero Account/Session rows');return {accountCount:0,sessionCount:0};}
