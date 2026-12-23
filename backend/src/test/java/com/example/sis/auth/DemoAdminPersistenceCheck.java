@@ -21,16 +21,19 @@ class DemoAdminPersistenceCheck {
     JdbcClient jdbc; DriverManagerDataSource data; InitialAdminBootstrap bootstrap; String target;
     DemoAdminVerifier verifier;
     final String password="Synthetic-test-only-secret";
+    // Hosted CI supplies its own disposable-server credentials; the defaults keep the documented local reproduction.
+    final String databaseUser=System.getenv().getOrDefault("SIS_DEMO_TEST_USER","postgres");
+    final String databasePassword=System.getenv().getOrDefault("SIS_DEMO_TEST_PASSWORD","isolated-test-only");
     final DemoAdminTransactionGuard testGuard=client->{};
     @BeforeEach void freshDatabase() throws Exception {
         assertEquals("yes",System.getenv("SIS_DEMO_TEST_DISPOSABLE"));
         String server=System.getenv("SIS_DEMO_TEST_SERVER");assertNotNull(server);
         assertTrue(server.startsWith("jdbc:postgresql://127.0.0.1:"));
         String database="sis_demo_admin_"+java.util.UUID.randomUUID().toString().replace("-","");
-        try(var connection=DriverManager.getConnection(server+"/postgres","postgres","isolated-test-only");
+        try(var connection=DriverManager.getConnection(server+"/postgres",databaseUser,databasePassword);
             var statement=connection.createStatement()) {statement.execute("create database "+database);}
         target=server+"/"+database;
-        data=new DriverManagerDataSource(target,"postgres","isolated-test-only");
+        data=new DriverManagerDataSource(target,databaseUser,databasePassword);
         Flyway.configure().dataSource(data).locations("classpath:db/migration").load().migrate();
         jdbc=JdbcClient.create(data);var store=new AccountSessionStore(jdbc);var hashing=new PasswordHashing();
         var manager=new JdbcTransactionManager(data);
