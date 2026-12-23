@@ -66,7 +66,9 @@ public final class DemoAdminV7Fixture {
         jdbc.sql("grant usage on schema public,sis_technical to "+ROLE).update();jdbc.sql("grant select on all tables in schema public,sis_technical to "+ROLE).update();
         jdbc.sql("grant insert on public.account to "+ROLE).update();jdbc.sql("grant usage on sequence public.account_id_seq to "+ROLE).update();
         jdbc.sql("grant usage on schema public to "+DemoAdminV7Locks.COORDINATOR).update();
-        for(String table:DemoAdminV7Locks.TABLES)jdbc.sql("grant maintain on public.\""+table+"\" to "+DemoAdminV7Locks.COORDINATOR).update();
+        for(String table:DemoAdminV7Locks.TABLES)jdbc.sql("grant select,maintain on public.\""+table+"\" to "+DemoAdminV7Locks.COORDINATOR).update();
+        jdbc.sql("grant insert on public.account to "+DemoAdminV7Locks.COORDINATOR).update();
+        jdbc.sql("grant usage on sequence public.account_id_seq to "+DemoAdminV7Locks.COORDINATOR).update();
         jdbc.sql("grant execute on function pg_catalog.pg_control_system() to "+ROLE).update();
         jdbc.sql(java.nio.file.Files.readString(java.nio.file.Path.of("..","scripts","require_migration_lease.sql"))).update();
         operator=new DriverManagerDataSource(target,LOGIN,OP_PASSWORD){@Override public Connection getConnection() throws SQLException {connections.incrementAndGet();var c=super.getConnection();try(var s=c.createStatement()){s.execute("set role "+ROLE);}return c;}};

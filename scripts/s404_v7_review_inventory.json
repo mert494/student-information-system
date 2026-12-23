@@ -1,6 +1,6 @@
 {
   "scope": "LOCAL_OPT_IN_REVIEW_ONLY_NOT_HOSTED_OR_ACTIVATION_ACCEPTANCE",
-  "baseGradeHead": "c878e3aafa1f3256d5fb5203a53189cc008822c7",
+  "baseGradeHead": "61ebf014aa9325f76e3f31f004f7730579fb8854",
   "source92": "f3c774ecb75db1ef93f6d41b34a328a3d9ad68e9",
   "hostedOwner": "PR100; unchanged, no additional automatic CI profile",
   "migrations": [
@@ -26,7 +26,7 @@
     "6:991656864:true",
     "7:-1841633285:true"
   ],
-  "securityCandidateSha256": "3dff2fb609df02588b6ab0ada469e05f1e08ddcf66005ae8cf40d600d10b4041",
+  "securityCandidateSha256": "239b176df3be595babc02042f6df137515c524c6ae08b309b61843a2af9b8e5b",
   "cliEnabled": false,
   "lockPlan": "ARDA_FINAL_TWELVE_SRX",
   "deploymentAcceptance": false,

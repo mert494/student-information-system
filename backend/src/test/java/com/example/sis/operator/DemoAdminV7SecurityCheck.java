@@ -134,12 +134,13 @@ class DemoAdminV7SecurityCheck {
         try(var c=f.operator.getConnection();var s=c.createStatement()) {
             c.setAutoCommit(false);s.execute("set local role sis_s404_coordinator");
             for(String table:DemoAdminV7Locks.TABLES)s.execute("lock table public.\""+table+"\" in share row exclusive mode");
-            for(String privilege:List.of("SELECT","INSERT","UPDATE","DELETE","TRUNCATE","TRIGGER")) {
+            try(var r=s.executeQuery("select has_table_privilege(current_user,'public.grade_audit','SELECT') and has_table_privilege(current_user,'public.account','INSERT') and has_sequence_privilege(current_user,'public.account_id_seq','USAGE')")){assertTrue(r.next());assertTrue(r.getBoolean(1));}
+            for(String privilege:List.of("INSERT","UPDATE","DELETE","TRUNCATE","TRIGGER")) {
                 try(var r=s.executeQuery("select has_table_privilege(current_user,'public.grade_audit','"+privilege+"')")){assertTrue(r.next());assertFalse(r.getBoolean(1));}
             }
             c.rollback();
         }
-        for(String command:List.of("select * from grade_audit","insert into grade_audit default values","update grade_audit set reason='x' where false","delete from grade_audit where false","truncate grade_audit","alter table grade_audit disable trigger grade_audit_append_only","create table unauthorized(id int)")) {
+        for(String command:List.of("insert into grade_audit default values","update grade_audit set reason='x' where false","delete from grade_audit where false","truncate grade_audit","alter table grade_audit disable trigger grade_audit_append_only","create table unauthorized(id int)")) {
             try(var c=f.operator.getConnection();var s=c.createStatement()) {
                 s.execute("set role sis_s404_coordinator");assertEquals("42501",assertThrows(SQLException.class,()->s.execute(command)).getSQLState(),command);
             }

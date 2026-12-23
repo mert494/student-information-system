@@ -46,7 +46,8 @@ public class InitialAdminBootstrap {
         return createFreshDemo(username,password,guard,false);
     }
     /** Approved V7 twelve-table order; no CLI invokes this isolated candidate.
-     * Coordinator has MAINTAIN only, including audit/history; no audit DML.
+     * Coordinator has canonical SELECT/MAINTAIN and Account-only insertion;
+     * GradeAudit mutation privileges remain absent.
      * Deployment identity, fingerprint acceptance and E6 remain external gates. */
     public Long createFreshDemoV7ReviewCandidate(String username,String password,DemoAdminTransactionGuard guard) {
         return createFreshDemo(username,password,guard,true);

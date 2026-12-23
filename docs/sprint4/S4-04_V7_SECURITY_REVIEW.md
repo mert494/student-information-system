@@ -5,7 +5,7 @@ Depends on #94's V7 source; carries forward #92's closed implementation. This is
 
 ## Arda final V7 lock order
 
-`createFreshDemo` retains the legacy nine-table implementation and rejects V7. The separate `createFreshDemoV7ReviewCandidate` is unwired from the CLI and implements the final twelve-table plan recorded in [the relayed decision](Arda_Final_F94_S404_Decision.md); the GitHub decision URL is pending:
+`createFreshDemo` retains the legacy nine-table implementation and rejects V7. The separate `createFreshDemoV7ReviewCandidate` is unwired from the CLI and implements the final twelve-table plan recorded in [the relayed decision](Arda_Final_F94_S404_Decision.md); the published decision is [8009235995](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995):
 
 | Order | Table | Approved mode |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Depends on #94's V7 source; carries forward #92's closed implementation. This is
 | 11 | session | SHARE ROW EXCLUSIVE |
 | 12 | student | SHARE ROW EXCLUSIVE |
 
-The separate NOLOGIN/NOSUPERUSER/NOBYPASSRLS `sis_s404_coordinator` has MAINTAIN on exactly these twelve tables, USAGE on public, and no table SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER. The login has SET permission with INHERIT FALSE and ADMIN FALSE. On the same transaction/connection, the operator validates authority and takes the exclusive advisory lease, switches locally to coordinator for the ordered locks, then switches back before freshness and Account insertion. The ordinary operator has no audit MAINTAIN/DML; `sis_grade_runtime` retains audit SELECT/INSERT only. All twelve SRX locks, the before-history intermediate lock set, coordinator SQL-denial, trigger defense and transaction identity are tested on PostgreSQL18.7. MAINTAIN also permits PostgreSQL maintenance operations; this role is never exposed to an HTTP/CLI entry point or accepted as deployment authority.
+The separate NOLOGIN/NOSUPERUSER/NOBYPASSRLS `sis_s404_coordinator` has canonical SELECT/MAINTAIN on exactly these twelve tables, INSERT only on Account, Account identity-sequence USAGE, and no other INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER. The login has SET permission with INHERIT FALSE and ADMIN FALSE. On the same transaction/connection, the operator validates authority and takes the exclusive advisory lease, switches locally to coordinator for the ordered locks, then switches back before freshness and Account insertion. The ordinary operator has no audit MAINTAIN/DML; `sis_grade_runtime` retains audit SELECT/INSERT only. All twelve SRX locks, the before-history intermediate lock set, coordinator SQL-denial, trigger defense and transaction identity are tested on PostgreSQL18.7. MAINTAIN also permits PostgreSQL maintenance operations; this role is never exposed to an HTTP/CLI entry point or accepted as deployment authority.
 
 ## Source authority and independent resource witness
 
@@ -58,6 +58,10 @@ Sources: #94 `c878e3aafa1f3256d5fb5203a53189cc008822c7`, prior #101 `a776d96b48b
 
 The current11-profile snapshot has explicit runtime9, Grade24, provisioning26 and migration-lease10 class inventories, preserving historical global definitions through count/identity-only snapshot overrides. Actual report testcase names are pinned for this source; same-count substitution, missing/extra, stale, retry/flaky and skipped XML remain rejected. The52 security/fingerprint/attestation/coordinator cases remain local opt-in and do not masquerade as hosted provisioning tests. No duplicate #100 job or competing suite name is added.
 
-E6 source-derived fingerprint candidate: `3dff2fb609df02588b6ab0ada469e05f1e08ddcf66005ae8cf40d600d10b4041`. It includes the installed fencing objects, owners/ACL and explicit non-superuser migrator template. No real target identities are enrolled. Backup/restore keeps the E6 owner/ACL/function/event-trigger controls, but the15 CHECK deparse differences still fail exact fingerprint validation. Restoration runs DDL with the exclusive lease on its actual restore connection; it does not bypass/disable the fence.
+E6 source-derived fingerprint candidate: `239b176df3be595babc02042f6df137515c524c6ae08b309b61843a2af9b8e5b`. It includes the installed fencing objects, owners/ACL and explicit non-superuser migrator template. No real target identities are enrolled. Backup/restore keeps the E6 owner/ACL/function/event-trigger controls, but the15 CHECK deparse differences still fail exact fingerprint validation. Restoration runs DDL with the exclusive lease on its actual restore connection; it does not bypass/disable the fence.
 
 E6 guard SQL is explicitly LF-pinned in .gitattributes: an actual Windows CRLF checkout reproduced a different function-body fingerprint. Only line endings changed in the integration candidate; #103 and V1–V7 migration blobs remain untouched.
+
+Published binding references are now in Arda_Final_F94_S404_Decision.md. Coordinator privileges follow the explicit SELECT/MAINTAIN12 + Account-only INSERT/sequence USAGE list; audit mutation remains denied. This supersedes the earlier tighter MAINTAIN-only capability proposal without changing runtime audit permissions.
+
+Failure semantics: V1–V7 and the injected probe migrations are transactional, but separate successful migrations may already have committed before a later failure. Neither session loss nor process kill rolls back earlier committed migrations or non-transactional SQL. Such attempts fail startup and never emit ready/success; exact history/fingerprint checks reject unaccepted partial/drifted schemas. No automatic repair, baseline or clean is performed.

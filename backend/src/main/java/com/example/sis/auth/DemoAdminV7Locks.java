@@ -3,7 +3,7 @@ package com.example.sis.auth;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Approved V7 order. MAINTAIN permits locks without coordinator DML.
+/** Approved V7 order. MAINTAIN permits locks without GradeAudit mutation privileges.
  * Role switching and locks use the provisioning transaction's connection.
  * This internal candidate remains unreachable from the closed CLI. */
 public final class DemoAdminV7Locks {
