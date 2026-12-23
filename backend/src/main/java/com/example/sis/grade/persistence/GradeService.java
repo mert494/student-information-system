@@ -69,6 +69,9 @@ public class GradeService {
             registration(offering,registration,true);
             var before=grade(registration,true);var now=clock.instant();Grade next;
             var value=new GradeValue(request.value());
+            // Another initial create won after our authorized absence observation.
+            // This remains a create conflict even if the request supplied version0.
+            if(createIntent && before!=null)throw failure(ApiFailure.Kind.CONFLICT);
             if(before==null) {
                 if(request.version()!=null)throw failure(ApiFailure.Kind.CONFLICT);
                 if(request.reason()!=null)throw invalid();
@@ -76,7 +79,7 @@ public class GradeService {
                 jdbc.sql("insert into public.grade(registration_id,draft_value,status,version,created_at,updated_at) values (:id,:value,'DRAFT',0,:now,:now)")
                     .param("id",registration).param("value",value.value()).param("now",now.atOffset(ZoneOffset.UTC)).update();
             } else {
-                if(request.version()==null)throw failure(createIntent?ApiFailure.Kind.CONFLICT:ApiFailure.Kind.PRECONDITION_REQUIRED);
+                if(request.version()==null)throw failure(ApiFailure.Kind.PRECONDITION_REQUIRED);
                 checkVersion(before,request.version());
                 if(before.publishedValue()==null && request.reason()!=null)throw invalid();
                 try {next=restore(before).revise(value,request.version(),request.reason(),current.accountId(),now);}

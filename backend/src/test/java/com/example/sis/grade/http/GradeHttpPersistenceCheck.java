@@ -227,7 +227,20 @@ class GradeHttpPersistenceCheck {
             block.commit();return List.of(a.get(20,TimeUnit.SECONDS),b.get(20,TimeUnit.SECONDS));
         }
     }
-    @Test void concurrentFirstCreatesSerializeToOne201AndOne409() throws Exception {var codes=new ArrayList<>(race("{\"value\":70}","{\"value\":80}"));Collections.sort(codes);assertEquals(List.of(201,409),codes);assertEquals(1,audits());assertEquals(0,get().get("version").intValue());}
+    @Test void concurrentFirstCreatesSerializeToOne201AndOne409() throws Exception {
+        var codes=new ArrayList<>(race("{\"value\":70}","{\"value\":80}"));Collections.sort(codes);assertEquals(List.of(201,409),codes);assertEquals(1,audits());assertEquals(0,get().get("version").intValue());
+        // Both observe absence. Queue a version-supplied request behind the real
+        // creator: the winning version0 must not turn this initial request into an update.
+        registration=register(other,offering);
+        try(var block=db.bean(DataSource.class).getConnection();var sql=block.createStatement();var pool=Executors.newFixedThreadPool(2)) {
+            block.setAutoCommit(false);sql.executeQuery("select id from enrollment where id="+registration+" for update").close();
+            var first=pool.submit(()->put("{\"value\":70}"));awaitLockCount(1);
+            var versioned=pool.submit(()->put("{\"value\":90,\"version\":0}"));awaitLockCount(2);
+            block.commit();json(first.get(20,TimeUnit.SECONDS),201);
+            assertEquals("CONFLICT",json(versioned.get(20,TimeUnit.SECONDS),409).get("code").stringValue());
+        }
+        assertEquals(1,audits());assertEquals(0,get().get("version").intValue());assertEquals(70,get().get("draftValue").intValue());
+    }
     @Test void concurrentStaleWritersCannotSilentlyOverwrite() throws Exception {create();var codes=new ArrayList<>(race("{\"value\":80,\"version\":0}","{\"value\":90,\"version\":0}"));Collections.sort(codes);assertEquals(List.of(200,409),codes);assertEquals(2,audits());assertEquals(1,get().get("version").intValue());}
     @Test void aliasesRemainUnimplementedAndSecurityHeadersAreNoStore() throws Exception {
         for(String method:List.of("POST","PATCH"))json(request(method,path(),"{\"value\":70}",instructor),403);
