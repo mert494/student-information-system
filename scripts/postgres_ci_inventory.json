@@ -51,6 +51,29 @@
         "V5__create_account_session.sql",
         "V6__account_roles_instructor_link.sql"
       ]
+    },
+    "combined-grade-v1-v7": {
+      "expected": 150,
+      "profiles": [
+        "postgres-it",
+        "student-persistence-it",
+        "course-persistence-it",
+        "application-persistence-it",
+        "enrollment-persistence-it",
+        "authentication-persistence-it",
+        "http-persistence-it",
+        "runtime-persistence-it",
+        "grade-persistence-it"
+      ],
+      "migrations": [
+        "V1__technical_baseline.sql",
+        "V2__create_student.sql",
+        "V3__create_department_course.sql",
+        "V4__create_offering_enrollment.sql",
+        "V5__create_account_session.sql",
+        "V6__account_roles_instructor_link.sql",
+        "V7__grade_and_append_only_audit.sql"
+      ]
     }
   },
   "profiles": {
@@ -196,6 +219,21 @@
       "includes": [
         "**/BootstrapPersistenceCheck.java",
         "**/RuntimePersistenceCheck.java"
+      ]
+    },
+    "grade-persistence-it": {
+      "expected": 24,
+      "classes": {
+        "com.example.sis.grade.http.GradeHttpPersistenceCheck": 24
+      },
+      "databases": [
+        "sis_grade_http_"
+      ],
+      "url_variables": [
+        "SIS_GRADE_HTTP_URL"
+      ],
+      "includes": [
+        "**/GradeHttpPersistenceCheck.java"
       ]
     }
   }

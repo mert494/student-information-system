@@ -190,7 +190,7 @@ def execute(root, profile, definition, out, env):
         for variable, database in zip(definition['url_variables'], databases):
             if variable:
                 env[variable] = jdbc(database)
-        if profile in ('http-persistence-it', 'runtime-persistence-it'):
+        if profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it'):
             env['SIS_AUTH_JWT_SECRET_BASE64'] = base64.b64encode(secrets.token_bytes(32)).decode()
             sensitive.append(env['SIS_AUTH_JWT_SECRET_BASE64'])
         write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))
@@ -221,6 +221,9 @@ def execute(root, profile, definition, out, env):
     except Exception as error:
         result['error'] = sanitize(str(error), sensitive, root)
     finally:
+        errors = root / 'backend/target/grade-http-error-examples.json'
+        if profile == 'grade-persistence-it' and errors.is_file():
+            write('grade-http-error-examples.json', errors.read_text(encoding='utf-8'))
         for folder in ('surefire-reports', 'failsafe-reports', 'http-contract-reports', 'http-contract-guard-reports', 'mvp-contract-reports'):
             for path in (root / 'backend/target' / folder).glob('*'):
                 if path.is_file() and path.suffix in ('.xml', '.txt'):

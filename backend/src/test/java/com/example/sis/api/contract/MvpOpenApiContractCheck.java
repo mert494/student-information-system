@@ -3,6 +3,8 @@ package com.example.sis.api.contract;
 import static org.junit.jupiter.api.Assertions.*;
 import com.example.sis.api.http.*;
 import com.example.sis.auth.http.*;
+import com.example.sis.grade.http.GradeController;
+import com.example.sis.grade.http.GradeDtos;
 import com.example.sis.auth.AccountRole;
 import com.example.sis.course.domain.CourseStatus;
 import com.example.sis.student.domain.StudentStatus;
@@ -48,7 +50,7 @@ class MvpOpenApiContractCheck {
     @Test void controllerRoutesMethodsAndNumericPathIdsExactlyMatchOpenApi() throws Exception {
         var routes=new TreeSet<String>();
         for(Class<?> type:List.of(HealthController.class,AuthenticationHttpController.class,StudentHttpController.class,
-                CourseHttpController.class,CourseOfferingHttpController.class,EnrollmentHttpController.class,RuntimeLookupController.class)){
+                CourseHttpController.class,CourseOfferingHttpController.class,EnrollmentHttpController.class,RuntimeLookupController.class,GradeController.class)){
             var base=AnnotatedElementUtils.findMergedAnnotation(type,RequestMapping.class);
             String prefix=base==null?"":base.value()[0];
             for(Method method:type.getDeclaredMethods()){
@@ -57,7 +59,7 @@ class MvpOpenApiContractCheck {
                 for(String path:paths)for(var verb:mapping.method())routes.add(verb+" "+prefix+path);
             }
         }
-        assertEquals(routes,operations().keySet());assertEquals(21,routes.size());
+        assertEquals(routes,operations().keySet());assertEquals(27,routes.size());
         assertFalse(map(DOC.get("paths")).containsKey("/sessions"));assertFalse(map(DOC.get("paths")).containsKey("/registrations"));
         for(var operation:operations().values())if(operation.get("parameters") instanceof List<?> params)
             for(Object p:params){var parameter=map(p);assertEquals(true,parameter.get("required"));var id=resolve(parameter.get("schema"));assertEquals("integer",id.get("type"));assertEquals("int64",id.get("format"));}
@@ -115,10 +117,10 @@ class MvpOpenApiContractCheck {
         var expectedRoles=Map.ofEntries(Map.entry("GET /api/v1/students/{id}",Set.of("ADMIN","STUDENT")),Map.entry("GET /api/v1/course-offerings",Set.of("ADMIN","STUDENT")),Map.entry("POST /api/v1/enrollments",Set.of("STUDENT")),Map.entry("GET /api/v1/enrollments",Set.of("STUDENT")),Map.entry("GET /api/v1/enrollments/{id}",Set.of("STUDENT")),Map.entry("POST /api/v1/auth/logout",Set.of("ADMIN","INSTRUCTOR","STUDENT")));
         for(var entry:operations().entrySet()){
             if(Set.of("GET /health","POST /api/v1/auth/login").contains(entry.getKey()))assertEquals(List.of(),entry.getValue().get("security"));
-            else {assertFalse(entry.getValue().containsKey("security"));assertEquals(expectedRoles.getOrDefault(entry.getKey(),Set.of("ADMIN")),new HashSet<>((List<?>)entry.getValue().get("x-roles")));}
+            else {assertFalse(entry.getValue().containsKey("security"));var roles=entry.getKey().contains("/instructor/")?Set.of("INSTRUCTOR"):entry.getKey().equals("GET /api/v1/me/grades")?Set.of("STUDENT"):expectedRoles.getOrDefault(entry.getKey(),Set.of("ADMIN"));assertEquals(roles,new HashSet<>((List<?>)entry.getValue().get("x-roles")));}
         }
         String security=source("backend/src/main/java/com/example/sis/auth/AuthenticationSecurity.java");assertTrue(security.contains("requests.anyRequest().denyAll()"));assertTrue(security.contains("service.authenticate(header.substring(7))"));
-        String adapter=source("frontend/src/api/sis.ts");
+        String adapter=source("frontend/src/api/sis.ts")+source("frontend/src/api/gradeContract.ts");
         for(String path:map(DOC.get("paths")).keySet())if(path.startsWith("/api/"))assertTrue(adapter.contains(path.split("\\{")[0]),path);
         assertTrue(adapter.contains("headers.Authorization = 'Bearer '"));assertTrue(adapter.contains("credentials: 'omit'"));assertTrue(adapter.contains("error.requestId"));assertFalse(adapter.contains("error.details"));
         for(String name:List.of("Student","Course","CourseOffering")){
@@ -135,5 +137,35 @@ class MvpOpenApiContractCheck {
         assertThrows(ApiFailure.class,()->d.create(body.replace("2026-12-11T00:00:00+03:00","2026-12-11T00:00:00")));
         assertEquals("date-time",map(map(schema("CourseOfferingCreateRequest").get("properties")).get("enrollmentStart")).get("format"));
         assertTrue(schema("CourseOfferingCreateRequest").get("description").toString().contains("No Section"));
+    }
+    @Test void canonicalGradeDtosWrappersNullabilityAndVersionsHaveExactParity() throws Exception {
+        for(Class<?> type:List.of(GradeDtos.AssignedOffering.class,GradeDtos.InstructorStudent.class,
+                GradeDtos.GradeUpsertRequest.class,GradeDtos.GradePublicationRequest.class,GradeDtos.InstructorGradeResponse.class,
+                GradeDtos.StudentPublishedGrade.class,GradeDtos.InstructorCourseOfferingListResponse.class,
+                GradeDtos.InstructorStudentListResponse.class,GradeDtos.StudentPublishedGradeListResponse.class)) {
+            String name=type.getSimpleName();var names=Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).collect(Collectors.toSet());
+            assertEquals(names,fields(name),name);assertEquals(false,schema(name).get("additionalProperties"));
+            assertEquals(name.equals("GradeUpsertRequest")?Set.of("value"):names,new HashSet<>((List<?>)schema(name).get("required")));
+        }
+        var properties=map(schema("InstructorGradeResponse").get("properties"));
+        for(String name:List.of("publishedValue","publishedAt"))assertEquals(true,map(properties.get(name)).get("nullable"));
+        assertEquals(Set.of("DRAFT","PUBLISHED","CORRECTION_PENDING"),new HashSet<>((List<?>)map(properties.get("status")).get("enum")));
+        assertEquals(2,map(map(schema("GradeUpsertRequest").get("properties")).get("value")).get("x-maximum-scale"));
+        assertFalse(fields("AssignedOffering").contains("termName"));
+        var put=operations().get("PUT "+GradeController.GRADE);assertNotNull(map(map(put.get("responses")).get("201")).get("headers"));assertTrue(map(put.get("responses")).containsKey("428"));
+        assertFalse(operations().containsKey("POST "+GradeController.GRADE));assertFalse(operations().containsKey("PATCH "+GradeController.GRADE));
+        assertFalse(operations().containsKey("POST "+GradeController.GRADE+"/publish"));
+        var examples=new LinkedHashMap<String,Object>();var at=Instant.parse("2026-12-23T00:00:00Z");
+        examples.put("InstructorGradeResponse",new GradeDtos.InstructorGradeResponse(1L,1L,1L,"Synthetic","First","Last",BigDecimal.TEN,null,"DRAFT",0,at,at,null));
+        examples.put("GradeUpsertRequest",Map.of("value",BigDecimal.TEN));examples.put("GradePublicationRequest",new GradeDtos.GradePublicationRequest(0));
+        var mapper=JsonMapper.builder().findAndAddModules().build();var json=mapper.readTree(mapper.writeValueAsString(examples.get("InstructorGradeResponse")));
+        assertTrue(json.has("publishedValue") && json.get("publishedValue").isNull());assertTrue(json.has("publishedAt") && json.get("publishedAt").isNull());
+        Files.writeString(Path.of("target/grade-contract-examples.json"),mapper.writeValueAsString(examples));
+    }
+    @Test void errorCodesExactlyMatchEveryApiFailureKind() {
+        var declared=(List<?>)map(map(schema("Error").get("properties")).get("code")).get("enum");
+        var expected=Arrays.stream(ApiFailure.Kind.values()).map(ApiFailure.Kind::code).collect(Collectors.toSet());
+        assertEquals(expected,new HashSet<>(declared),"Every controller error code must validate against active OpenAPI");
+        assertEquals(expected.size(),declared.size(),"No duplicate error codes");
     }
 }

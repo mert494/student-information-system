@@ -81,6 +81,14 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(8, len(value['profiles'])); self.assertEqual(126, value['expected'])
             self.assertEqual(14, sum(len(item['databases']) for item in value['definitions'].values()))
 
+    def test_grade_v7_requires_nine_profiles_and_all_150_cases(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);fixture(root,'combined-grade-v1-v7');value=ci.inventory(root)
+            self.assertEqual(150,value['expected']);self.assertEqual(9,len(value['profiles']))
+            self.assertEqual(24,value['definitions']['grade-persistence-it']['expected'])
+            tree=ci.read_xml(root/'backend/pom.xml');profiles=tree.find('m:profiles',ci.NS);profiles.remove(profiles[-1]);tree_path=root/'backend/pom.xml';tree_path.write_bytes(ET.tostring(tree))
+            with self.assertRaises(ValueError):ci.inventory(root)
+
     def test_partial_profiles_or_migrations_fail_without_fallback(self):
         for mutation in ('profile', 'migration', 'class', 'repeatable-migration'):
             with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:
@@ -249,7 +257,7 @@ class OrchestrationTests(unittest.TestCase):
                 self.assertIn({'maven-failure': 'Maven build', 'missing': 'missing', 'skip': 'skipped', 'count': 'count'}[mode], result['error'])
 
     def test_http_and_runtime_profiles_receive_fresh_private_key_and_retain_separate_health_reports(self):
-        for profile in ('http-persistence-it', 'runtime-persistence-it'):
+        for profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it'):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir()
                 env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
