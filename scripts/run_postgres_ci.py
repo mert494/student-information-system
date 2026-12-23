@@ -190,7 +190,7 @@ def execute(root, profile, definition, out, env):
         for variable, database in zip(definition['url_variables'], databases):
             if variable:
                 env[variable] = jdbc(database)
-        if profile in ('http-persistence-it', 'runtime-persistence-it'):
+        if profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it'):
             env['SIS_AUTH_JWT_SECRET_BASE64'] = base64.b64encode(secrets.token_bytes(32)).decode()
             sensitive.append(env['SIS_AUTH_JWT_SECRET_BASE64'])
         write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))

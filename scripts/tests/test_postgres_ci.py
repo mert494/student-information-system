@@ -257,7 +257,7 @@ class OrchestrationTests(unittest.TestCase):
                 self.assertIn({'maven-failure': 'Maven build', 'missing': 'missing', 'skip': 'skipped', 'count': 'count'}[mode], result['error'])
 
     def test_http_and_runtime_profiles_receive_fresh_private_key_and_retain_separate_health_reports(self):
-        for profile in ('http-persistence-it', 'runtime-persistence-it'):
+        for profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it'):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir()
                 env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
