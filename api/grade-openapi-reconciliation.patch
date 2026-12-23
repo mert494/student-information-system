@@ -35,7 +35,7 @@
    out_of_mvp:
    - Section
    cancellation_decision: https://github.com/mert494/student-information-system/issues/52#issuecomment-7623534204
-@@ -41,8 +39,9 @@
+@@ -41,8 +39,10 @@
    - https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666
    - https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563
    instructor_scope_note: AD-F10-01 and the PO decision approve an MVP scope limitation, not an implemented Instructor
@@ -43,10 +43,11 @@
 +    account workflow. FR-06/FR-07 now follow the canonical technical decision below; provisioning remains controlled.
    history: Historical illustrative0.1.0-draft remains in Git history; it is not the implemented contract.
 +x-grade-contract-source: https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596
++x-grade-concurrency-contract-source: https://github.com/mert494/student-information-system/issues/60#issuecomment-8009234819
  paths:
    /health:
      get:
-@@ -818,6 +817,269 @@
+@@ -818,6 +818,269 @@
              schema:
                $ref: '#/components/schemas/EnrollmentCreateRequest'
              example: *id006
@@ -316,7 +317,7 @@
  components:
    securitySchemes:
      bearerAuth:
-@@ -1125,6 +1387,8 @@
+@@ -1125,6 +1388,8 @@
            - FORBIDDEN
            - NOT_FOUND
            - CONFLICT
@@ -325,7 +326,7 @@
            - INTERNAL_ERROR
          message:
            type: string
-@@ -1173,6 +1437,196 @@
+@@ -1173,6 +1438,196 @@
        - service
        - uptimeSeconds
        description: Process availability only, not PostgreSQL readiness or product acceptance.

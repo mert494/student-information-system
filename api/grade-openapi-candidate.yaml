@@ -42,6 +42,7 @@ x-scope:
     account workflow. FR-06/FR-07 now follow the canonical technical decision below; provisioning remains controlled.
   history: Historical illustrative0.1.0-draft remains in Git history; it is not the implemented contract.
 x-grade-contract-source: https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596
+x-grade-concurrency-contract-source: https://github.com/mert494/student-information-system/issues/60#issuecomment-8009234819
 paths:
   /health:
     get:
