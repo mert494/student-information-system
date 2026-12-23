@@ -1,6 +1,12 @@
 --- a/api/openapi.yaml
 +++ b/api/openapi.yaml
-@@ -5,7 +5,7 @@
+@@ -1,11 +1,11 @@
+ openapi: 3.0.3
+ info:
+-  title: Student Information System — December14 Sprint3 MVP
+-  version: 0.2.0-review
++  title: Student Information System — Sprint4 Instructor and Grade APIs
++  version: 0.3.0-review
    description: Reconciled to actual implementation at PR75 commit5478b533853cfaf9e91d37cf3ec4b71173755741 under
      Arda review6304236739. Wire names, Section exclusion, Instant and four-field Error are architecture-dispositioned;
      this document still requires the final review pass and is not a stable externally published API. Unknown/duplicate
@@ -9,19 +15,13 @@
      advisor workflow or Section endpoints. All examples are synthetic; dynamic credentials are redacted placeholders.
    contact:
      name: SIS architecture review
-@@ -16,6 +16,10 @@
- security:
- - bearerAuth: []
- x-scope:
-+  grade_contract_candidate:
+@@ -24,16 +24,14 @@
+   - FR-05
+   - Controlled operator provisioning of Instructor reference records
+   - ADMIN assignment of existing Instructor references to CourseOfferings
 +  - FR-06 Grade Entry
 +  - FR-07 Published Grades
-+  grade_contract_status: PENDING_EXACT_DIFF_REVIEW
-   in_scope:
-   - FR-01
-   - FR-02
-@@ -26,8 +30,6 @@
-   - ADMIN assignment of existing Instructor references to CourseOfferings
++  - Instructor access to assigned CourseOfferings
    deferred:
    - Enrollment cancellation
 -  - FR-06 Grade Entry
@@ -29,283 +29,296 @@
    - Prerequisites
    - Advisor workflows
    - INSTRUCTOR account provisioning
-@@ -41,9 +43,212 @@
+-  - Instructor login and user access workflows
+-  - Instructor access to assigned CourseOfferings
+-  - Other Instructor-specific operations
+   out_of_mvp:
+   - Section
+   cancellation_decision: https://github.com/mert494/student-information-system/issues/52#issuecomment-7623534204
+@@ -41,8 +39,9 @@
    - https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666
    - https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563
    instructor_scope_note: AD-F10-01 and the PO decision approve an MVP scope limitation, not an implemented Instructor
 -    account workflow. Existing authentication and authorization rules remain unchanged. Grade Entry remains deferred.
-+    account workflow. Existing authentication and authorization rules remain unchanged. Grade has approved PO scope; exact API reconciliation and implementation remain pending.
++    account workflow. FR-06/FR-07 now follow the canonical technical decision below; provisioning remains controlled.
    history: Historical illustrative0.1.0-draft remains in Git history; it is not the implemented contract.
-+x-grade-contract-status: PENDING_EXACT_DIFF_REVIEW
-+x-grade-contract-source: https://github.com/mert494/student-information-system/issues/60#issuecomment-7969717157
++x-grade-contract-source: https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596
  paths:
+   /health:
+     get:
+@@ -818,6 +817,247 @@
+             schema:
+               $ref: '#/components/schemas/EnrollmentCreateRequest'
+             example: *id006
 +  "/api/v1/instructor/course-offerings":
 +    "get":
-+      "operationId": "candidateAssignedInstructorOfferings"
-+      "security":
-+        -
-+          "bearerAuth": []
++      "operationId": "assignedInstructorOfferings"
++      "tags":
++        - "Instructor"
++      "x-roles":
++        - "INSTRUCTOR"
 +      "responses":
 +        "400":
-+          "$ref": "./openapi.yaml#/components/responses/400"
++          "$ref": "#/components/responses/400"
 +        "401":
-+          "$ref": "./openapi.yaml#/components/responses/401"
++          "$ref": "#/components/responses/401"
 +        "403":
-+          "$ref": "./openapi.yaml#/components/responses/403"
++          "$ref": "#/components/responses/403"
 +        "404":
-+          "$ref": "./openapi.yaml#/components/responses/404"
++          "$ref": "#/components/responses/404"
 +        "409":
-+          "$ref": "./openapi.yaml#/components/responses/409"
++          "$ref": "#/components/responses/409"
 +        "500":
-+          "$ref": "./openapi.yaml#/components/responses/500"
++          "$ref": "#/components/responses/500"
 +        "200":
-+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
++          "description": "Success; no-store."
 +          "content":
 +            "application/json":
 +              "schema":
-+                "type": "array"
-+                "items":
-+                  "$ref": "#/components/schemas/AssignedOfferingUnresolved"
++                "$ref": "#/components/schemas/InstructorCourseOfferingListResponse"
++      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
 +  "/api/v1/instructor/course-offerings/{offeringId}/students":
-+    "parameters":
-+      -
-+        "name": "offeringId"
-+        "in": "path"
-+        "required": true
-+        "schema":
-+          "$ref": "./openapi.yaml#/components/schemas/Id"
 +    "get":
-+      "operationId": "candidateAssignedRegisteredStudents"
-+      "security":
-+        -
-+          "bearerAuth": []
++      "operationId": "assignedInstructorStudents"
++      "tags":
++        - "Instructor"
++      "x-roles":
++        - "INSTRUCTOR"
 +      "responses":
 +        "400":
-+          "$ref": "./openapi.yaml#/components/responses/400"
++          "$ref": "#/components/responses/400"
 +        "401":
-+          "$ref": "./openapi.yaml#/components/responses/401"
++          "$ref": "#/components/responses/401"
 +        "403":
-+          "$ref": "./openapi.yaml#/components/responses/403"
++          "$ref": "#/components/responses/403"
 +        "404":
-+          "$ref": "./openapi.yaml#/components/responses/404"
++          "$ref": "#/components/responses/404"
 +        "409":
-+          "$ref": "./openapi.yaml#/components/responses/409"
++          "$ref": "#/components/responses/409"
 +        "500":
-+          "$ref": "./openapi.yaml#/components/responses/500"
++          "$ref": "#/components/responses/500"
 +        "200":
-+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
++          "description": "Success; no-store."
 +          "content":
 +            "application/json":
 +              "schema":
-+                "type": "array"
-+                "items":
-+                  "$ref": "#/components/schemas/InstructorRegisteredStudent"
++                "$ref": "#/components/schemas/InstructorStudentListResponse"
++      "parameters":
++        -
++          "name": "offeringId"
++          "in": "path"
++          "required": true
++          "schema":
++            "$ref": "#/components/schemas/Id"
++      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
 +  "/api/v1/instructor/course-offerings/{offeringId}/registrations/{registrationId}/grade":
-+    "parameters":
-+      -
-+        "name": "offeringId"
-+        "in": "path"
-+        "required": true
-+        "schema":
-+          "$ref": "./openapi.yaml#/components/schemas/Id"
-+      -
-+        "name": "registrationId"
-+        "in": "path"
-+        "required": true
-+        "schema":
-+          "$ref": "./openapi.yaml#/components/schemas/Id"
 +    "get":
-+      "operationId": "candidateReadRegistrationGrade"
-+      "security":
-+        -
-+          "bearerAuth": []
++      "operationId": "readInstructorGrade"
++      "tags":
++        - "Grades"
++      "x-roles":
++        - "INSTRUCTOR"
 +      "responses":
 +        "400":
-+          "$ref": "./openapi.yaml#/components/responses/400"
++          "$ref": "#/components/responses/400"
 +        "401":
-+          "$ref": "./openapi.yaml#/components/responses/401"
++          "$ref": "#/components/responses/401"
 +        "403":
-+          "$ref": "./openapi.yaml#/components/responses/403"
++          "$ref": "#/components/responses/403"
 +        "404":
-+          "$ref": "./openapi.yaml#/components/responses/404"
++          "$ref": "#/components/responses/404"
 +        "409":
-+          "$ref": "./openapi.yaml#/components/responses/409"
++          "$ref": "#/components/responses/409"
 +        "500":
-+          "$ref": "./openapi.yaml#/components/responses/500"
++          "$ref": "#/components/responses/500"
 +        "200":
-+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
++          "description": "Success; no-store."
 +          "content":
 +            "application/json":
 +              "schema":
-+                "$ref": "#/components/schemas/InstructorGrade"
++                "$ref": "#/components/schemas/InstructorGradeResponse"
++      "parameters":
++        -
++          "name": "offeringId"
++          "in": "path"
++          "required": true
++          "schema":
++            "$ref": "#/components/schemas/Id"
++        -
++          "name": "registrationId"
++          "in": "path"
++          "required": true
++          "schema":
++            "$ref": "#/components/schemas/Id"
++      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
 +    "put":
-+      "operationId": "candidateSaveRegistrationGrade"
-+      "security":
-+        -
-+          "bearerAuth": []
++      "operationId": "upsertInstructorGrade"
++      "tags":
++        - "Grades"
++      "x-roles":
++        - "INSTRUCTOR"
 +      "responses":
 +        "400":
-+          "$ref": "./openapi.yaml#/components/responses/400"
++          "$ref": "#/components/responses/400"
 +        "401":
-+          "$ref": "./openapi.yaml#/components/responses/401"
++          "$ref": "#/components/responses/401"
 +        "403":
-+          "$ref": "./openapi.yaml#/components/responses/403"
++          "$ref": "#/components/responses/403"
 +        "404":
-+          "$ref": "./openapi.yaml#/components/responses/404"
++          "$ref": "#/components/responses/404"
 +        "409":
-+          "$ref": "./openapi.yaml#/components/responses/409"
++          "$ref": "#/components/responses/409"
 +        "500":
-+          "$ref": "./openapi.yaml#/components/responses/500"
++          "$ref": "#/components/responses/500"
 +        "200":
-+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
++          "description": "Success; no-store."
 +          "content":
 +            "application/json":
 +              "schema":
-+                "$ref": "#/components/schemas/InstructorGrade"
++                "$ref": "#/components/schemas/InstructorGradeResponse"
 +        "201":
-+          "description": "First creation committed"
++          "description": "First creation: DRAFT, version 0."
++          "headers":
++            "Location":
++              "required": true
++              "description": "Canonical registration Grade URI."
++              "schema":
++                "type": "string"
++                "format": "uri-reference"
 +          "content":
 +            "application/json":
 +              "schema":
-+                "$ref": "#/components/schemas/InstructorGrade"
++                "$ref": "#/components/schemas/InstructorGradeResponse"
++        "428":
++          "description": "Existing Grade update omitted version."
++          "content":
++            "application/json":
++              "schema":
++                "$ref": "#/components/schemas/Error"
 +      "requestBody":
 +        "required": true
 +        "content":
 +          "application/json":
 +            "schema":
-+              "$ref": "#/components/schemas/GradeDraftRequest"
-+  "/api/v1/instructor/course-offerings/{offeringId}/registrations/{registrationId}/grade/publication":
-+    "parameters":
-+      -
-+        "name": "offeringId"
-+        "in": "path"
-+        "required": true
-+        "schema":
-+          "$ref": "./openapi.yaml#/components/schemas/Id"
-+      -
-+        "name": "registrationId"
-+        "in": "path"
-+        "required": true
-+        "schema":
-+          "$ref": "./openapi.yaml#/components/schemas/Id"
-+    "post":
-+      "operationId": "candidatePublishRegistrationGrade"
-+      "security":
++              "$ref": "#/components/schemas/GradeUpsertRequest"
++      "parameters":
 +        -
-+          "bearerAuth": []
++          "name": "offeringId"
++          "in": "path"
++          "required": true
++          "schema":
++            "$ref": "#/components/schemas/Id"
++        -
++          "name": "registrationId"
++          "in": "path"
++          "required": true
++          "schema":
++            "$ref": "#/components/schemas/Id"
++      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
++      "description": "Omit version only for first creation. Existing PUT requires matching version (428 if absent,409 if stale). Reject reason before first publication; require a trimmed nonblank correction reason thereafter. Unknown fields rejected. No silent rounding."
++  "/api/v1/instructor/course-offerings/{offeringId}/registrations/{registrationId}/grade/publication":
++    "post":
++      "operationId": "publishInstructorGrade"
++      "tags":
++        - "Grades"
++      "x-roles":
++        - "INSTRUCTOR"
 +      "responses":
 +        "400":
-+          "$ref": "./openapi.yaml#/components/responses/400"
++          "$ref": "#/components/responses/400"
 +        "401":
-+          "$ref": "./openapi.yaml#/components/responses/401"
++          "$ref": "#/components/responses/401"
 +        "403":
-+          "$ref": "./openapi.yaml#/components/responses/403"
++          "$ref": "#/components/responses/403"
 +        "404":
-+          "$ref": "./openapi.yaml#/components/responses/404"
++          "$ref": "#/components/responses/404"
 +        "409":
-+          "$ref": "./openapi.yaml#/components/responses/409"
++          "$ref": "#/components/responses/409"
 +        "500":
-+          "$ref": "./openapi.yaml#/components/responses/500"
++          "$ref": "#/components/responses/500"
 +        "200":
-+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
++          "description": "Success; no-store."
 +          "content":
 +            "application/json":
 +              "schema":
-+                "$ref": "#/components/schemas/InstructorGrade"
-+      "x-unresolved": "Publication version/state-conflict input is not specified; no body/header invented."
++                "$ref": "#/components/schemas/InstructorGradeResponse"
++      "requestBody":
++        "required": true
++        "content":
++          "application/json":
++            "schema":
++              "$ref": "#/components/schemas/GradePublicationRequest"
++      "parameters":
++        -
++          "name": "offeringId"
++          "in": "path"
++          "required": true
++          "schema":
++            "$ref": "#/components/schemas/Id"
++        -
++          "name": "registrationId"
++          "in": "path"
++          "required": true
++          "schema":
++            "$ref": "#/components/schemas/Id"
++      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
++      "description": "Required version. Atomically publish draft, increment version and append PUBLISH audit. Repeated publication returns409 INVALID_STATE without mutation."
 +  "/api/v1/me/grades":
 +    "get":
-+      "operationId": "candidateOwnPublishedGrades"
-+      "security":
-+        -
-+          "bearerAuth": []
++      "operationId": "ownPublishedGrades"
++      "tags":
++        - "Grades"
++      "x-roles":
++        - "STUDENT"
 +      "responses":
 +        "400":
-+          "$ref": "./openapi.yaml#/components/responses/400"
++          "$ref": "#/components/responses/400"
 +        "401":
-+          "$ref": "./openapi.yaml#/components/responses/401"
++          "$ref": "#/components/responses/401"
 +        "403":
-+          "$ref": "./openapi.yaml#/components/responses/403"
++          "$ref": "#/components/responses/403"
 +        "404":
-+          "$ref": "./openapi.yaml#/components/responses/404"
++          "$ref": "#/components/responses/404"
 +        "409":
-+          "$ref": "./openapi.yaml#/components/responses/409"
++          "$ref": "#/components/responses/409"
 +        "500":
-+          "$ref": "./openapi.yaml#/components/responses/500"
++          "$ref": "#/components/responses/500"
 +        "200":
-+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
++          "description": "Success; no-store."
 +          "content":
 +            "application/json":
 +              "schema":
-+                "type": "array"
-+                "items":
-+                  "$ref": "#/components/schemas/StudentPublishedGradeUnresolved"
-   /health:
-     get:
-       operationId: processHealth
-@@ -828,6 +1033,90 @@
-         Account and current role/binding on every request; no stale JWT role/client Student ID grants permission.
-         Disabled authentication denies business routes. No refresh token.
-   schemas:
-+    "GradeDraftRequest":
++                "$ref": "#/components/schemas/StudentPublishedGradeListResponse"
++      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
++      "description": "Live Student identity only. Filter published_value IS NOT NULL; CORRECTION_PENDING returns the previous published snapshot. Never return pending values, status, reason or audit."
+ components:
+   securitySchemes:
+     bearerAuth:
+@@ -1173,6 +1413,196 @@
+       - service
+       - uptimeSeconds
+       description: Process availability only, not PostgreSQL readiness or product acceptance.
++    "AssignedOffering":
 +      "type": "object"
 +      "additionalProperties": false
 +      "required":
-+        - "value"
++        - "offeringId"
++        - "courseId"
++        - "courseCode"
++        - "courseName"
++        - "termId"
 +      "properties":
-+        "value":
-+          "type": "number"
-+          "minimum": 0
-+          "maximum": 100
-+          "multipleOf": 0.01
-+          "description": "Server must reject input scale above2, never silently round."
-+        "version":
-+          "type": "integer"
-+          "minimum": 0
-+        "reason":
++        "offeringId":
++          "$ref": "#/components/schemas/Id"
++        "courseId":
++          "$ref": "#/components/schemas/Id"
++        "courseCode":
 +          "type": "string"
-+      "x-unresolved": "Version optional on creation but optimistic update mandatory; initial reason ignored/forbidden undecided."
-+    "InstructorGrade":
-+      "type": "object"
-+      "additionalProperties": false
-+      "required":
-+        - "id"
-+        - "registrationId"
-+        - "value"
-+        - "status"
-+        - "version"
-+        - "updatedAt"
-+      "properties":
-+        "id":
-+          "$ref": "./openapi.yaml#/components/schemas/Id"
-+        "registrationId":
-+          "$ref": "./openapi.yaml#/components/schemas/Id"
-+        "value":
-+          "type": "number"
-+          "minimum": 0
-+          "maximum": 100
-+          "multipleOf": 0.01
-+          "description": "Server must reject input scale above2, never silently round."
-+        "publishedValue":
-+          "type": "number"
-+          "minimum": 0
-+          "maximum": 100
-+          "multipleOf": 0.01
-+          "description": "Server must reject input scale above2, never silently round."
-+        "status":
++        "courseName":
 +          "type": "string"
-+          "enum":
-+            - "DRAFT"
-+            - "PUBLISHED"
-+            - "CORRECTION_PENDING"
-+        "version":
-+          "type": "integer"
-+          "minimum": 0
-+        "updatedAt":
-+          "type": "string"
-+          "format": "date-time"
-+      "x-unresolved": "Omit versus null publishedValue and persistent state schema await final disposition."
-+    "InstructorRegisteredStudent":
++        "termId":
++          "$ref": "#/components/schemas/Id"
++    "InstructorStudent":
 +      "type": "object"
 +      "additionalProperties": false
 +      "required":
@@ -316,21 +329,165 @@
 +        - "lastName"
 +      "properties":
 +        "registrationId":
-+          "$ref": "./openapi.yaml#/components/schemas/Id"
++          "$ref": "#/components/schemas/Id"
 +        "studentId":
-+          "$ref": "./openapi.yaml#/components/schemas/Id"
++          "$ref": "#/components/schemas/Id"
 +        "studentNumber":
 +          "type": "string"
 +        "firstName":
 +          "type": "string"
 +        "lastName":
 +          "type": "string"
-+    "AssignedOfferingUnresolved":
++    "GradeUpsertRequest":
 +      "type": "object"
-+      "x-unresolved": "Exact offering projection/display identifiers were not provided; internal ID projection is not a final DTO."
-+    "StudentPublishedGradeUnresolved":
++      "additionalProperties": false
++      "required":
++        - "value"
++      "properties":
++        "value":
++          "type": "number"
++          "minimum": 0
++          "maximum": 100
++          "multipleOf": 0.01
++          "x-maximum-scale": 2
++        "version":
++          "type": "integer"
++          "format": "int32"
++          "minimum": 0
++        "reason":
++          "type": "string"
++          "description": "Forbidden before first publication; trimmed nonblank reason required for every published correction."
++    "GradePublicationRequest":
 +      "type": "object"
-+      "x-unresolved": "Exact minimum offering/term display fields not fixed; no termName or Section invented. No draft/reason/audit fields allowed."
-     Id:
-       type: integer
-       format: int64
++      "additionalProperties": false
++      "required":
++        - "version"
++      "properties":
++        "version":
++          "type": "integer"
++          "format": "int32"
++          "minimum": 0
++    "InstructorGradeResponse":
++      "type": "object"
++      "additionalProperties": false
++      "required":
++        - "id"
++        - "registrationId"
++        - "studentId"
++        - "studentNumber"
++        - "firstName"
++        - "lastName"
++        - "draftValue"
++        - "publishedValue"
++        - "status"
++        - "version"
++        - "createdAt"
++        - "updatedAt"
++        - "publishedAt"
++      "properties":
++        "id":
++          "$ref": "#/components/schemas/Id"
++        "registrationId":
++          "$ref": "#/components/schemas/Id"
++        "studentId":
++          "$ref": "#/components/schemas/Id"
++        "studentNumber":
++          "type": "string"
++        "firstName":
++          "type": "string"
++        "lastName":
++          "type": "string"
++        "draftValue":
++          "type": "number"
++          "minimum": 0
++          "maximum": 100
++          "multipleOf": 0.01
++          "x-maximum-scale": 2
++        "publishedValue":
++          "type": "number"
++          "minimum": 0
++          "maximum": 100
++          "multipleOf": 0.01
++          "x-maximum-scale": 2
++          "nullable": true
++        "status":
++          "type": "string"
++          "enum":
++            - "DRAFT"
++            - "PUBLISHED"
++            - "CORRECTION_PENDING"
++        "version":
++          "type": "integer"
++          "format": "int32"
++          "minimum": 0
++        "createdAt":
++          "type": "string"
++          "format": "date-time"
++        "updatedAt":
++          "type": "string"
++          "format": "date-time"
++        "publishedAt":
++          "type": "string"
++          "format": "date-time"
++          "nullable": true
++    "StudentPublishedGrade":
++      "type": "object"
++      "additionalProperties": false
++      "required":
++        - "courseOfferingId"
++        - "courseCode"
++        - "courseName"
++        - "termId"
++        - "value"
++        - "publishedAt"
++      "properties":
++        "courseOfferingId":
++          "$ref": "#/components/schemas/Id"
++        "courseCode":
++          "type": "string"
++        "courseName":
++          "type": "string"
++        "termId":
++          "$ref": "#/components/schemas/Id"
++        "value":
++          "type": "number"
++          "minimum": 0
++          "maximum": 100
++          "multipleOf": 0.01
++          "x-maximum-scale": 2
++        "publishedAt":
++          "type": "string"
++          "format": "date-time"
++    "InstructorCourseOfferingListResponse":
++      "type": "object"
++      "additionalProperties": false
++      "required":
++        - "items"
++      "properties":
++        "items":
++          "type": "array"
++          "items":
++            "$ref": "#/components/schemas/AssignedOffering"
++    "InstructorStudentListResponse":
++      "type": "object"
++      "additionalProperties": false
++      "required":
++        - "items"
++      "properties":
++        "items":
++          "type": "array"
++          "items":
++            "$ref": "#/components/schemas/InstructorStudent"
++    "StudentPublishedGradeListResponse":
++      "type": "object"
++      "additionalProperties": false
++      "required":
++        - "items"
++      "properties":
++        "items":
++          "type": "array"
++          "items":
++            "$ref": "#/components/schemas/StudentPublishedGrade"
+   responses:
+     '400':
+       description: Malformed/invalid JSON, invalid types/required values, unknown/immutable fields or domain validation.

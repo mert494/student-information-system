@@ -1,283 +1,1439 @@
-"openapi": "3.0.3"
-"info":
-  "title": "Grade OpenAPI reconciliation candidate — NOT IMPLEMENTED"
-  "version": "0.3.0-candidate"
-"x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-7969717157"
-"x-contract-status": "PENDING_EXACT_DIFF_REVIEW"
-"x-unresolved":
-  - "Latest Student query says PUBLISHED-only, but correction must retain old published value during CORRECTION_PENDING; reconcile filter before implementation."
-  - "Final publication/version request and duplicate publication semantics."
-  - "Exact assigned-offering and Student display DTOs; current AcademicTerm has no termName."
-  - "Initial reason validation and publishedValue optional/null representation."
-  - "Final persisted state/audit SQL and forward migration inventory; no migration number allocated."
-"paths":
+openapi: 3.0.3
+info:
+  title: Student Information System — Sprint4 Instructor and Grade APIs
+  version: 0.3.0-review
+  description: Reconciled to actual implementation at PR75 commit5478b533853cfaf9e91d37cf3ec4b71173755741 under
+    Arda review6304236739. Wire names, Section exclusion, Instant and four-field Error are architecture-dispositioned;
+    this document still requires the final review pass and is not a stable externally published API. Unknown/duplicate
+    JSON fields and trailing JSON rejected; body DTOs only, never JPA entities. No cancellation, prerequisites,
+    advisor workflow or Section endpoints. All examples are synthetic; dynamic credentials are redacted placeholders.
+  contact:
+    name: SIS architecture review
+    url: https://github.com/mert494/student-information-system/pull/75#pullrequestreview-6304236739
+servers:
+- url: /
+  description: Backend origin; paths already include /api/v1. Vite development proxy forwards same-origin API requests.
+security:
+- bearerAuth: []
+x-scope:
+  in_scope:
+  - FR-01
+  - FR-02
+  - FR-03
+  - FR-04
+  - FR-05
+  - Controlled operator provisioning of Instructor reference records
+  - ADMIN assignment of existing Instructor references to CourseOfferings
+  - FR-06 Grade Entry
+  - FR-07 Published Grades
+  - Instructor access to assigned CourseOfferings
+  deferred:
+  - Enrollment cancellation
+  - Prerequisites
+  - Advisor workflows
+  - INSTRUCTOR account provisioning
+  out_of_mvp:
+  - Section
+  cancellation_decision: https://github.com/mert494/student-information-system/issues/52#issuecomment-7623534204
+  instructor_scope_decisions:
+  - https://github.com/mert494/student-information-system/pull/75#issuecomment-7674151666
+  - https://github.com/mert494/student-information-system/pull/75#issuecomment-7671699563
+  instructor_scope_note: AD-F10-01 and the PO decision approve an MVP scope limitation, not an implemented Instructor
+    account workflow. FR-06/FR-07 now follow the canonical technical decision below; provisioning remains controlled.
+  history: Historical illustrative0.1.0-draft remains in Git history; it is not the implemented contract.
+x-grade-contract-source: https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596
+paths:
+  /health:
+    get:
+      operationId: processHealth
+      tags:
+      - Health
+      summary: processHealth
+      description: Public GET without credentials; Vite dev /api/health is a proxy alias, not a second backend route.
+        A supplied invalid Bearer token is still rejected by the security filter.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: UP
+                service: sis-foundation
+                uptimeSeconds: 12
+        '401':
+          $ref: '#/components/responses/401'
+        '500':
+          $ref: '#/components/responses/500'
+      security: []
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      tags:
+      - Authentication
+      summary: login
+      description: Real persisted Account/Session authentication, Argon2id and 15-minute access JWT. No refresh/signup/default
+        ADMIN. Active Account required; linked inactive Student may still log in. Credential/JWT examples are redacted
+        placeholders, never runnable secrets.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                accessToken: <issued access JWT redacted>
+                tokenType: Bearer
+                expiresIn: 900
+                account:
+                  id: 1
+                  role: STUDENT
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '500':
+          $ref: '#/components/responses/500'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: demo_student
+              password: <entered privately>
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - Authentication
+      summary: logout
+      description: No request body. Revoke only the verified current JWT sid; 204 after committed revocation. Nonblank
+        body is rejected. No session ID can select another session.
+      responses:
+        '204':
+          description: Success.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      - INSTRUCTOR
+      - STUDENT
+  /api/v1/students:
+    get:
+      operationId: listStudents
+      tags:
+      - Student
+      summary: listStudents
+      description: Retained records as a plain JSON array. No pagination envelope or deletion; inactive/history
+        records are retained. Ordering is not guaranteed.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudentResponse'
+              example:
+              - &id001
+                id: 1
+                studentNumber: DEMO-001
+                firstName: Demo
+                lastName: Student
+                email: demo.student@example.test
+                status: ACTIVE
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+    post:
+      operationId: createStudents
+      tags:
+      - Student
+      summary: createStudents
+      description: Current persisted ADMIN authorization inside the mutation transaction; return 201 only after
+        commit. Duplicate immutable code/number or normalized unique values conflict.
+      responses:
+        '201':
+          description: Committed creation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+              example: *id001
+          headers:
+            Location:
+              description: Relative URI returned only after successful transaction commit. For Admin on-behalf enrollment
+                this URI does not grant ADMIN access to the Student-only read route.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/students/1
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '409':
+          $ref: '#/components/responses/409'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentCreateRequest'
+            example:
+              studentNumber: DEMO-001
+              firstName: Demo
+              lastName: Student
+              email: demo.student@example.test
+              status: ACTIVE
+  /api/v1/students/{id}:
+    get:
+      operationId: readStudents
+      tags:
+      - Student
+      summary: readStudents
+      description: ADMIN or (Student only) linked STUDENT reading their own Student record. INSTRUCTOR denied.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+              example: *id001
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      - STUDENT
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+        description: Positive Long identifier; role/ownership is resolved server-side.
+    patch:
+      operationId: patchStudents
+      tags:
+      - Student
+      summary: patchStudents
+      description: application/json partial object. Omitted unchanged, explicit null rejected, immutable key rejected
+        even if unchanged. Empty object accepted as no-op readback. Validation/conflict rolls back all changes;
+        inactive record/history retained.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResponse'
+              example: *id001
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+        description: Positive Long identifier; role/ownership is resolved server-side.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentPatch'
+            example:
+              firstName: Updated Demo
+  /api/v1/courses:
+    get:
+      operationId: listCourses
+      tags:
+      - Course
+      summary: listCourses
+      description: Retained records as a plain JSON array. No pagination envelope or deletion; inactive/history
+        records are retained. Ordering is not guaranteed.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CourseResponse'
+              example:
+              - &id002
+                id: 1
+                courseCode: DEMO-CS-001
+                courseName: Demo Programming
+                localCredit: 3.5
+                ectsCredit: 6
+                departmentId: 1
+                status: ACTIVE
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+    post:
+      operationId: createCourses
+      tags:
+      - Course
+      summary: createCourses
+      description: Current persisted ADMIN authorization inside the mutation transaction; return 201 only after
+        commit. Duplicate immutable code/number or normalized unique values conflict.
+      responses:
+        '201':
+          description: Committed creation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+              example: *id002
+          headers:
+            Location:
+              description: Relative URI returned only after successful transaction commit. For Admin on-behalf enrollment
+                this URI does not grant ADMIN access to the Student-only read route.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/courses/1
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '409':
+          $ref: '#/components/responses/409'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseCreateRequest'
+            example:
+              courseCode: DEMO-CS-001
+              courseName: Demo Programming
+              localCredit: 3.5
+              ectsCredit: 6
+              departmentId: 1
+              status: ACTIVE
+  /api/v1/courses/{id}:
+    get:
+      operationId: readCourses
+      tags:
+      - Course
+      summary: readCourses
+      description: Current ADMIN only; missing Course returns404.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+              example: *id002
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+        description: Positive Long identifier; role/ownership is resolved server-side.
+    patch:
+      operationId: patchCourses
+      tags:
+      - Course
+      summary: patchCourses
+      description: application/json partial object. Omitted unchanged, explicit null rejected, immutable key rejected
+        even if unchanged. Empty object accepted as no-op readback. Validation/conflict rolls back all changes;
+        inactive record/history retained.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseResponse'
+              example: *id002
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+        description: Positive Long identifier; role/ownership is resolved server-side.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoursePatch'
+            example:
+              localCredit: 4.5
+  /api/v1/course-offerings:
+    post:
+      operationId: createCourseOffering
+      tags:
+      - CourseOffering
+      summary: createCourseOffering
+      description: Current ADMIN authorized inside transaction. Resolve existing references; ACTIVE Course required,
+        positive capacity and end after start. Status may be ACTIVE or INACTIVE. No Section.
+      responses:
+        '201':
+          description: Committed creation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseOfferingResponse'
+              example: &id003
+                id: 2
+                courseId: 1
+                termId: 1
+                instructorId: 1
+                capacity: 2
+                enrollmentStart: '2026-12-10T21:00:00Z'
+                enrollmentEnd: '2026-12-14T21:00:00Z'
+                status: ACTIVE
+          headers:
+            Location:
+              description: Relative URI returned only after successful transaction commit. For Admin on-behalf enrollment
+                this URI does not grant ADMIN access to the Student-only read route.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/course-offerings/2
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseOfferingCreateRequest'
+            example:
+              courseId: 1
+              termId: 1
+              instructorId: 1
+              capacity: 2
+              enrollmentStart: '2026-12-11T00:00:00+03:00'
+              enrollmentEnd: '2026-12-15T00:00:00+03:00'
+              status: ACTIVE
+    get:
+      operationId: discoverCourseOfferings
+      tags:
+      - CourseOffering
+      summary: discoverCourseOfferings
+      description: 'ADMIN receives all retained Offerings. Linked STUDENT receives only currently eligible snapshots:
+        ACTIVE Student/Course/Offering, assigned Term/Instructor, inclusive start/exclusive end, not duplicate,
+        available capacity. INSTRUCTOR denied. Discovery never reserves a seat; atomic attempt rechecks locks, ownership
+        and live state.'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CourseOfferingResponse'
+              example:
+              - *id003
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      - STUDENT
+  /api/v1/course-offerings/{id}:
+    get:
+      operationId: readCourseOffering
+      tags:
+      - CourseOffering
+      summary: readCourseOffering
+      description: ADMIN-only exact read including retained inactive records. Student discovery permission does
+        not grant this read operation.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseOfferingResponse'
+              example: *id003
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+        description: Positive Long identifier; role/ownership is resolved server-side.
+  /api/v1/departments:
+    get:
+      operationId: lookupDepartments
+      tags:
+      - References
+      summary: lookupDepartments
+      description: Live ADMIN-only read projection. No public reference creation; approved trusted operator/internal
+        provisioning only.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DepartmentLookup'
+              example:
+              - id: 1
+                name: Demo Department
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+  /api/v1/academic-terms:
+    get:
+      operationId: lookupAcademicTerms
+      tags:
+      - References
+      summary: lookupAcademicTerms
+      description: Live ADMIN-only read projection. No public reference creation; approved trusted operator/internal
+        provisioning only.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReferenceLookup'
+              example:
+              - &id004
+                id: 1
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+  /api/v1/instructors:
+    get:
+      operationId: lookupInstructors
+      tags:
+      - References
+      summary: lookupInstructors
+      description: Live ADMIN-only read projection. No public reference creation; approved trusted operator/internal
+        provisioning only.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReferenceLookup'
+              example:
+              - *id004
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+  /api/v1/enrollments:
+    post:
+      operationId: selfEnroll
+      tags:
+      - Enrollment
+      summary: selfEnroll
+      description: Student identity comes only from live linked Account. ACTIVE Student/Course/Offering, configured
+        window, assignments, duplicates and capacity checked. SELECT FOR UPDATE/commit boundary determines success,
+        not a discovery snapshot. Unknown Offering/Student reference404; business rejection409. No cancellation.
+      responses:
+        '201':
+          description: Committed creation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+              example: &id005
+                id: 1
+                studentId: 1
+                courseOfferingId: 2
+          headers:
+            Location:
+              description: Relative URI returned only after successful transaction commit. For Admin on-behalf enrollment
+                this URI does not grant ADMIN access to the Student-only read route.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/enrollments/1
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - STUDENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentCreateRequest'
+            example: &id006
+              courseOfferingId: 2
+    get:
+      operationId: listOwnEnrollments
+      tags:
+      - Enrollment
+      summary: listOwnEnrollments
+      description: Linked Student own retained enrollments only. ADMIN and INSTRUCTOR denied. No general ADMIN enrollment
+        list or cancellation route.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EnrollmentResponse'
+              example:
+              - *id005
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - STUDENT
+  /api/v1/enrollments/{id}:
+    get:
+      operationId: readOwnEnrollment
+      tags:
+      - Enrollment
+      summary: readOwnEnrollment
+      description: Own retained Enrollment only. Existing foreign ID403 without exposing owner data; missing ID404.
+        ADMIN and INSTRUCTOR denied.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+              example: *id005
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - STUDENT
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+        description: Positive Long identifier; role/ownership is resolved server-side.
+  /api/v1/students/{studentId}/enrollments:
+    post:
+      operationId: adminEnrollForStudent
+      tags:
+      - Student
+      summary: adminEnrollForStudent
+      description: Live ADMIN in atomic write transaction for the explicit path target; same business eligibility/capacity/duplicate
+        rules. No client role/Student authority in body; no ADMIN override of enrollment rules. Returned Location
+        is Student-only, so ADMIN GET on it is403.
+      responses:
+        '201':
+          description: Committed creation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentResponse'
+              example: *id005
+          headers:
+            Location:
+              description: Relative URI returned only after successful transaction commit. For Admin on-behalf enrollment
+                this URI does not grant ADMIN access to the Student-only read route.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/enrollments/1
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '500':
+          $ref: '#/components/responses/500'
+      x-roles:
+      - ADMIN
+      parameters:
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+        description: Positive Long identifier; role/ownership is resolved server-side.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentCreateRequest'
+            example: *id006
   "/api/v1/instructor/course-offerings":
     "get":
-      "operationId": "candidateAssignedInstructorOfferings"
-      "security":
-        -
-          "bearerAuth": []
+      "operationId": "assignedInstructorOfferings"
+      "tags":
+        - "Instructor"
+      "x-roles":
+        - "INSTRUCTOR"
       "responses":
         "400":
-          "$ref": "./openapi.yaml#/components/responses/400"
+          "$ref": "#/components/responses/400"
         "401":
-          "$ref": "./openapi.yaml#/components/responses/401"
+          "$ref": "#/components/responses/401"
         "403":
-          "$ref": "./openapi.yaml#/components/responses/403"
+          "$ref": "#/components/responses/403"
         "404":
-          "$ref": "./openapi.yaml#/components/responses/404"
+          "$ref": "#/components/responses/404"
         "409":
-          "$ref": "./openapi.yaml#/components/responses/409"
+          "$ref": "#/components/responses/409"
         "500":
-          "$ref": "./openapi.yaml#/components/responses/500"
+          "$ref": "#/components/responses/500"
         "200":
-          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "description": "Success; no-store."
           "content":
             "application/json":
               "schema":
-                "type": "array"
-                "items":
-                  "$ref": "#/components/schemas/AssignedOfferingUnresolved"
+                "$ref": "#/components/schemas/InstructorCourseOfferingListResponse"
+      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
   "/api/v1/instructor/course-offerings/{offeringId}/students":
-    "parameters":
-      -
-        "name": "offeringId"
-        "in": "path"
-        "required": true
-        "schema":
-          "$ref": "./openapi.yaml#/components/schemas/Id"
     "get":
-      "operationId": "candidateAssignedRegisteredStudents"
-      "security":
-        -
-          "bearerAuth": []
+      "operationId": "assignedInstructorStudents"
+      "tags":
+        - "Instructor"
+      "x-roles":
+        - "INSTRUCTOR"
       "responses":
         "400":
-          "$ref": "./openapi.yaml#/components/responses/400"
+          "$ref": "#/components/responses/400"
         "401":
-          "$ref": "./openapi.yaml#/components/responses/401"
+          "$ref": "#/components/responses/401"
         "403":
-          "$ref": "./openapi.yaml#/components/responses/403"
+          "$ref": "#/components/responses/403"
         "404":
-          "$ref": "./openapi.yaml#/components/responses/404"
+          "$ref": "#/components/responses/404"
         "409":
-          "$ref": "./openapi.yaml#/components/responses/409"
+          "$ref": "#/components/responses/409"
         "500":
-          "$ref": "./openapi.yaml#/components/responses/500"
+          "$ref": "#/components/responses/500"
         "200":
-          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "description": "Success; no-store."
           "content":
             "application/json":
               "schema":
-                "type": "array"
-                "items":
-                  "$ref": "#/components/schemas/InstructorRegisteredStudent"
+                "$ref": "#/components/schemas/InstructorStudentListResponse"
+      "parameters":
+        -
+          "name": "offeringId"
+          "in": "path"
+          "required": true
+          "schema":
+            "$ref": "#/components/schemas/Id"
+      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
   "/api/v1/instructor/course-offerings/{offeringId}/registrations/{registrationId}/grade":
-    "parameters":
-      -
-        "name": "offeringId"
-        "in": "path"
-        "required": true
-        "schema":
-          "$ref": "./openapi.yaml#/components/schemas/Id"
-      -
-        "name": "registrationId"
-        "in": "path"
-        "required": true
-        "schema":
-          "$ref": "./openapi.yaml#/components/schemas/Id"
     "get":
-      "operationId": "candidateReadRegistrationGrade"
-      "security":
-        -
-          "bearerAuth": []
+      "operationId": "readInstructorGrade"
+      "tags":
+        - "Grades"
+      "x-roles":
+        - "INSTRUCTOR"
       "responses":
         "400":
-          "$ref": "./openapi.yaml#/components/responses/400"
+          "$ref": "#/components/responses/400"
         "401":
-          "$ref": "./openapi.yaml#/components/responses/401"
+          "$ref": "#/components/responses/401"
         "403":
-          "$ref": "./openapi.yaml#/components/responses/403"
+          "$ref": "#/components/responses/403"
         "404":
-          "$ref": "./openapi.yaml#/components/responses/404"
+          "$ref": "#/components/responses/404"
         "409":
-          "$ref": "./openapi.yaml#/components/responses/409"
+          "$ref": "#/components/responses/409"
         "500":
-          "$ref": "./openapi.yaml#/components/responses/500"
+          "$ref": "#/components/responses/500"
         "200":
-          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "description": "Success; no-store."
           "content":
             "application/json":
               "schema":
-                "$ref": "#/components/schemas/InstructorGrade"
+                "$ref": "#/components/schemas/InstructorGradeResponse"
+      "parameters":
+        -
+          "name": "offeringId"
+          "in": "path"
+          "required": true
+          "schema":
+            "$ref": "#/components/schemas/Id"
+        -
+          "name": "registrationId"
+          "in": "path"
+          "required": true
+          "schema":
+            "$ref": "#/components/schemas/Id"
+      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
     "put":
-      "operationId": "candidateSaveRegistrationGrade"
-      "security":
-        -
-          "bearerAuth": []
+      "operationId": "upsertInstructorGrade"
+      "tags":
+        - "Grades"
+      "x-roles":
+        - "INSTRUCTOR"
       "responses":
         "400":
-          "$ref": "./openapi.yaml#/components/responses/400"
+          "$ref": "#/components/responses/400"
         "401":
-          "$ref": "./openapi.yaml#/components/responses/401"
+          "$ref": "#/components/responses/401"
         "403":
-          "$ref": "./openapi.yaml#/components/responses/403"
+          "$ref": "#/components/responses/403"
         "404":
-          "$ref": "./openapi.yaml#/components/responses/404"
+          "$ref": "#/components/responses/404"
         "409":
-          "$ref": "./openapi.yaml#/components/responses/409"
+          "$ref": "#/components/responses/409"
         "500":
-          "$ref": "./openapi.yaml#/components/responses/500"
+          "$ref": "#/components/responses/500"
         "200":
-          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "description": "Success; no-store."
           "content":
             "application/json":
               "schema":
-                "$ref": "#/components/schemas/InstructorGrade"
+                "$ref": "#/components/schemas/InstructorGradeResponse"
         "201":
-          "description": "First creation committed"
+          "description": "First creation: DRAFT, version 0."
+          "headers":
+            "Location":
+              "required": true
+              "description": "Canonical registration Grade URI."
+              "schema":
+                "type": "string"
+                "format": "uri-reference"
           "content":
             "application/json":
               "schema":
-                "$ref": "#/components/schemas/InstructorGrade"
+                "$ref": "#/components/schemas/InstructorGradeResponse"
+        "428":
+          "description": "Existing Grade update omitted version."
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Error"
       "requestBody":
         "required": true
         "content":
           "application/json":
             "schema":
-              "$ref": "#/components/schemas/GradeDraftRequest"
-  "/api/v1/instructor/course-offerings/{offeringId}/registrations/{registrationId}/grade/publication":
-    "parameters":
-      -
-        "name": "offeringId"
-        "in": "path"
-        "required": true
-        "schema":
-          "$ref": "./openapi.yaml#/components/schemas/Id"
-      -
-        "name": "registrationId"
-        "in": "path"
-        "required": true
-        "schema":
-          "$ref": "./openapi.yaml#/components/schemas/Id"
-    "post":
-      "operationId": "candidatePublishRegistrationGrade"
-      "security":
+              "$ref": "#/components/schemas/GradeUpsertRequest"
+      "parameters":
         -
-          "bearerAuth": []
+          "name": "offeringId"
+          "in": "path"
+          "required": true
+          "schema":
+            "$ref": "#/components/schemas/Id"
+        -
+          "name": "registrationId"
+          "in": "path"
+          "required": true
+          "schema":
+            "$ref": "#/components/schemas/Id"
+      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
+      "description": "Omit version only for first creation. Existing PUT requires matching version (428 if absent,409 if stale). Reject reason before first publication; require a trimmed nonblank correction reason thereafter. Unknown fields rejected. No silent rounding."
+  "/api/v1/instructor/course-offerings/{offeringId}/registrations/{registrationId}/grade/publication":
+    "post":
+      "operationId": "publishInstructorGrade"
+      "tags":
+        - "Grades"
+      "x-roles":
+        - "INSTRUCTOR"
       "responses":
         "400":
-          "$ref": "./openapi.yaml#/components/responses/400"
+          "$ref": "#/components/responses/400"
         "401":
-          "$ref": "./openapi.yaml#/components/responses/401"
+          "$ref": "#/components/responses/401"
         "403":
-          "$ref": "./openapi.yaml#/components/responses/403"
+          "$ref": "#/components/responses/403"
         "404":
-          "$ref": "./openapi.yaml#/components/responses/404"
+          "$ref": "#/components/responses/404"
         "409":
-          "$ref": "./openapi.yaml#/components/responses/409"
+          "$ref": "#/components/responses/409"
         "500":
-          "$ref": "./openapi.yaml#/components/responses/500"
+          "$ref": "#/components/responses/500"
         "200":
-          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "description": "Success; no-store."
           "content":
             "application/json":
               "schema":
-                "$ref": "#/components/schemas/InstructorGrade"
-      "x-unresolved": "Publication version/state-conflict input is not specified; no body/header invented."
+                "$ref": "#/components/schemas/InstructorGradeResponse"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/GradePublicationRequest"
+      "parameters":
+        -
+          "name": "offeringId"
+          "in": "path"
+          "required": true
+          "schema":
+            "$ref": "#/components/schemas/Id"
+        -
+          "name": "registrationId"
+          "in": "path"
+          "required": true
+          "schema":
+            "$ref": "#/components/schemas/Id"
+      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
+      "description": "Required version. Atomically publish draft, increment version and append PUBLISH audit. Repeated publication returns409 INVALID_STATE without mutation."
   "/api/v1/me/grades":
     "get":
-      "operationId": "candidateOwnPublishedGrades"
-      "security":
-        -
-          "bearerAuth": []
+      "operationId": "ownPublishedGrades"
+      "tags":
+        - "Grades"
+      "x-roles":
+        - "STUDENT"
       "responses":
         "400":
-          "$ref": "./openapi.yaml#/components/responses/400"
+          "$ref": "#/components/responses/400"
         "401":
-          "$ref": "./openapi.yaml#/components/responses/401"
+          "$ref": "#/components/responses/401"
         "403":
-          "$ref": "./openapi.yaml#/components/responses/403"
+          "$ref": "#/components/responses/403"
         "404":
-          "$ref": "./openapi.yaml#/components/responses/404"
+          "$ref": "#/components/responses/404"
         "409":
-          "$ref": "./openapi.yaml#/components/responses/409"
+          "$ref": "#/components/responses/409"
         "500":
-          "$ref": "./openapi.yaml#/components/responses/500"
+          "$ref": "#/components/responses/500"
         "200":
-          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "description": "Success; no-store."
           "content":
             "application/json":
               "schema":
-                "type": "array"
-                "items":
-                  "$ref": "#/components/schemas/StudentPublishedGradeUnresolved"
-"components":
-  "securitySchemes":
-    "bearerAuth":
-      "type": "http"
-      "scheme": "bearer"
-      "bearerFormat": "JWT"
-  "schemas":
-    "GradeDraftRequest":
+                "$ref": "#/components/schemas/StudentPublishedGradeListResponse"
+      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
+      "description": "Live Student identity only. Filter published_value IS NOT NULL; CORRECTION_PENDING returns the previous published snapshot. Never return pending values, status, reason or audit."
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Bearer header only. Verify signature/algorithm/expiration, persisted live Session, current active
+        Account and current role/binding on every request; no stale JWT role/client Student ID grants permission.
+        Disabled authentication denies business routes. No refresh token.
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9223372036854775807
+      description: Positive Java Long identity. Frontend rejects integers outside JavaScript safe-integer range
+        rather than rounding; server identity remains int64.
+    Status: &id008
+      type: string
+      enum:
+      - ACTIVE
+      - INACTIVE
+    Role:
+      type: string
+      enum:
+      - ADMIN
+      - INSTRUCTOR
+      - STUDENT
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        username: &id007
+          type: string
+          minLength: 1
+          description: Required nonblank text; no arbitrary maximum length. Server applies the documented domain
+            validation.
+        password:
+          type: string
+          format: password
+          minLength: 1
+          writeOnly: true
+          description: Required nonblank private password, never trimmed, logged or returned. No default credential
+            exists.
+      required:
+      - username
+      - password
+    LoginAccount:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        role:
+          $ref: '#/components/schemas/Role'
+      required:
+      - id
+      - role
+    LoginResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        accessToken:
+          type: string
+          minLength: 1
+          description: Issued access JWT, includes sid/account identity. Never log/store it in evidence.
+        tokenType:
+          type: string
+          enum:
+          - Bearer
+        expiresIn:
+          type: integer
+          format: int64
+          enum:
+          - 900
+        account:
+          $ref: '#/components/schemas/LoginAccount'
+      required:
+      - accessToken
+      - tokenType
+      - expiresIn
+      - account
+    StudentCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        studentNumber: &id009
+          type: string
+          minLength: 1
+          description: Required, unique, case-sensitive and immutable. strip/trim then Unicode NFC; uniqueness includes
+            inactive Students.
+        firstName: *id007
+        lastName: *id007
+        email: &id010
+          type: string
+          minLength: 1
+          description: 'Required basic unquoted mailbox validation: one @, no whitespace/control or invalid dot/domain-label
+            placement. strip/trim, Unicode NFC; Locale.ROOT lowercase comparison key has a database unique constraint.
+            No claim of a complete RFC/EAI policy.'
+        status: *id008
+      required:
+      - studentNumber
+      - firstName
+      - lastName
+      - email
+      - status
+    StudentResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        studentNumber: *id009
+        firstName: *id007
+        lastName: *id007
+        email: *id010
+        status: *id008
+      required:
+      - id
+      - studentNumber
+      - firstName
+      - lastName
+      - email
+      - status
+    StudentPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        firstName: *id007
+        lastName: *id007
+        email: *id010
+        status: *id008
+      description: Partial object, including {}. Omitted fields unchanged. Explicit null/blank required values,
+        unknown/duplicate properties, malformed/trailing JSON, and ANY studentNumber submission (even unchanged/null)
+        are rejected. Invalid/conflicting requests are atomic; no partial persistence.
+    CourseCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        courseCode: &id012
+          type: string
+          minLength: 1
+          description: Required, immutable, globally unique including inactive Courses; trim, NFC, Locale.ROOT lowercase
+            comparison key.
+        courseName: *id007
+        localCredit: &id011
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          description: Required positive Java BigDecimal / PostgreSQL NUMERIC. No arbitrary precision, scale or
+            maximum. Send JSON numbers, not quoted strings; clients must preserve decimal tokens.
+        ectsCredit: *id011
+        departmentId: &id013
+          $ref: '#/components/schemas/Id'
+        status: *id008
+      required:
+      - courseCode
+      - courseName
+      - localCredit
+      - ectsCredit
+      - departmentId
+      - status
+    CourseResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        courseCode: *id012
+        courseName: *id007
+        localCredit: *id011
+        ectsCredit: *id011
+        departmentId: *id013
+        status: *id008
+      required:
+      - id
+      - courseCode
+      - courseName
+      - localCredit
+      - ectsCredit
+      - departmentId
+      - status
+    CoursePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        courseName: *id007
+        localCredit: *id011
+        ectsCredit: *id011
+        departmentId: *id013
+        status: *id008
+      description: Partial object, including {}. Omitted fields unchanged; separate credits stay independent. Null
+        required values, unknown/duplicate properties and ANY courseCode submission are rejected atomically.
+    CourseOfferingCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        courseId: &id015
+          $ref: '#/components/schemas/Id'
+        termId: &id016
+          $ref: '#/components/schemas/Id'
+        instructorId: &id017
+          $ref: '#/components/schemas/Id'
+        capacity: &id018
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          description: Positive Java Integer capacity; no arbitrary academic maximum. Retained enrollments count
+            even after Student deactivation.
+        enrollmentStart: &id014
+          type: string
+          format: date-time
+          pattern: ^.+(?:[zZ]|[+-][0-9]{2}:[0-9]{2})$
+          description: ISO-8601 timestamp with explicit offset, including Z; Java Instant.parse normalizes to an
+            instant. Responses use UTC Z. Enrollment start inclusive, end exclusive; business interpretation Europe/Istanbul.
+            Offset-free local timestamps are rejected. No Section field.
+        enrollmentEnd: *id014
+        status: *id008
+      required:
+      - courseId
+      - termId
+      - instructorId
+      - capacity
+      - enrollmentStart
+      - enrollmentEnd
+      - status
+      description: Course/Term/Instructor must exist; Course must be ACTIVE; end must be after start. INACTIVE Offerings
+        may be stored/read but reject new enrollment. No Section in this MVP.
+    CourseOfferingResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        courseId: *id015
+        termId: *id016
+        instructorId: *id017
+        capacity: *id018
+        enrollmentStart: *id014
+        enrollmentEnd: *id014
+        status: *id008
+      required:
+      - id
+      - courseId
+      - termId
+      - instructorId
+      - capacity
+      - enrollmentStart
+      - enrollmentEnd
+      - status
+    EnrollmentCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        courseOfferingId:
+          $ref: '#/components/schemas/Id'
+      required:
+      - courseOfferingId
+      description: No Student ID, Account ID or role in self/on-behalf request. Self identity comes exclusively
+        from the current persisted principal.
+    EnrollmentResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        studentId:
+          $ref: '#/components/schemas/Id'
+        courseOfferingId:
+          $ref: '#/components/schemas/Id'
+      required:
+      - id
+      - studentId
+      - courseOfferingId
+    DepartmentLookup:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name: *id007
+      required:
+      - id
+      - name
+    ReferenceLookup:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+      required:
+      - id
+      description: Identity-only AcademicTerm/Instructor reference. No invented names, dates, Account IDs or catalog
+        fields.
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          enum:
+          - VALIDATION_ERROR
+          - UNAUTHENTICATED
+          - FORBIDDEN
+          - NOT_FOUND
+          - CONFLICT
+          - INTERNAL_ERROR
+        message:
+          type: string
+          description: Safe generic server text; frontend maps its own text by HTTP status.
+        details:
+          type: array
+          items:
+            type: string
+            enum:
+            - MALFORMED_JSON
+            - EXPECTED_OBJECT
+            - UNKNOWN_FIELD
+            - IMMUTABLE_FIELD
+            - REQUIRED_FIELD
+            - INVALID_TYPE
+            - INVALID_VALUE
+          description: Safe machine-readable validation tokens, or empty array. Never exception text, SQL, stack
+            traces, credentials or raw request data.
+        requestId:
+          type: string
+          format: uuid
+          description: Server-generated UUID; client-supplied IDs are not trusted.
+      required:
+      - code
+      - message
+      - details
+      - requestId
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - UP
+        service:
+          type: string
+          enum:
+          - sis-foundation
+        uptimeSeconds:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - status
+      - service
+      - uptimeSeconds
+      description: Process availability only, not PostgreSQL readiness or product acceptance.
+    "AssignedOffering":
       "type": "object"
       "additionalProperties": false
       "required":
-        - "value"
+        - "offeringId"
+        - "courseId"
+        - "courseCode"
+        - "courseName"
+        - "termId"
       "properties":
-        "value":
-          "type": "number"
-          "minimum": 0
-          "maximum": 100
-          "multipleOf": 0.01
-          "description": "Server must reject input scale above2, never silently round."
-        "version":
-          "type": "integer"
-          "minimum": 0
-        "reason":
+        "offeringId":
+          "$ref": "#/components/schemas/Id"
+        "courseId":
+          "$ref": "#/components/schemas/Id"
+        "courseCode":
           "type": "string"
-      "x-unresolved": "Version optional on creation but optimistic update mandatory; initial reason ignored/forbidden undecided."
-    "InstructorGrade":
-      "type": "object"
-      "additionalProperties": false
-      "required":
-        - "id"
-        - "registrationId"
-        - "value"
-        - "status"
-        - "version"
-        - "updatedAt"
-      "properties":
-        "id":
-          "$ref": "./openapi.yaml#/components/schemas/Id"
-        "registrationId":
-          "$ref": "./openapi.yaml#/components/schemas/Id"
-        "value":
-          "type": "number"
-          "minimum": 0
-          "maximum": 100
-          "multipleOf": 0.01
-          "description": "Server must reject input scale above2, never silently round."
-        "publishedValue":
-          "type": "number"
-          "minimum": 0
-          "maximum": 100
-          "multipleOf": 0.01
-          "description": "Server must reject input scale above2, never silently round."
-        "status":
+        "courseName":
           "type": "string"
-          "enum":
-            - "DRAFT"
-            - "PUBLISHED"
-            - "CORRECTION_PENDING"
-        "version":
-          "type": "integer"
-          "minimum": 0
-        "updatedAt":
-          "type": "string"
-          "format": "date-time"
-      "x-unresolved": "Omit versus null publishedValue and persistent state schema await final disposition."
-    "InstructorRegisteredStudent":
+        "termId":
+          "$ref": "#/components/schemas/Id"
+    "InstructorStudent":
       "type": "object"
       "additionalProperties": false
       "required":
@@ -288,18 +1444,235 @@
         - "lastName"
       "properties":
         "registrationId":
-          "$ref": "./openapi.yaml#/components/schemas/Id"
+          "$ref": "#/components/schemas/Id"
         "studentId":
-          "$ref": "./openapi.yaml#/components/schemas/Id"
+          "$ref": "#/components/schemas/Id"
         "studentNumber":
           "type": "string"
         "firstName":
           "type": "string"
         "lastName":
           "type": "string"
-    "AssignedOfferingUnresolved":
+    "GradeUpsertRequest":
       "type": "object"
-      "x-unresolved": "Exact offering projection/display identifiers were not provided; internal ID projection is not a final DTO."
-    "StudentPublishedGradeUnresolved":
+      "additionalProperties": false
+      "required":
+        - "value"
+      "properties":
+        "value":
+          "type": "number"
+          "minimum": 0
+          "maximum": 100
+          "multipleOf": 0.01
+          "x-maximum-scale": 2
+        "version":
+          "type": "integer"
+          "format": "int32"
+          "minimum": 0
+        "reason":
+          "type": "string"
+          "description": "Forbidden before first publication; trimmed nonblank reason required for every published correction."
+    "GradePublicationRequest":
       "type": "object"
-      "x-unresolved": "Exact minimum offering/term display fields not fixed; no termName or Section invented. No draft/reason/audit fields allowed."
+      "additionalProperties": false
+      "required":
+        - "version"
+      "properties":
+        "version":
+          "type": "integer"
+          "format": "int32"
+          "minimum": 0
+    "InstructorGradeResponse":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "id"
+        - "registrationId"
+        - "studentId"
+        - "studentNumber"
+        - "firstName"
+        - "lastName"
+        - "draftValue"
+        - "publishedValue"
+        - "status"
+        - "version"
+        - "createdAt"
+        - "updatedAt"
+        - "publishedAt"
+      "properties":
+        "id":
+          "$ref": "#/components/schemas/Id"
+        "registrationId":
+          "$ref": "#/components/schemas/Id"
+        "studentId":
+          "$ref": "#/components/schemas/Id"
+        "studentNumber":
+          "type": "string"
+        "firstName":
+          "type": "string"
+        "lastName":
+          "type": "string"
+        "draftValue":
+          "type": "number"
+          "minimum": 0
+          "maximum": 100
+          "multipleOf": 0.01
+          "x-maximum-scale": 2
+        "publishedValue":
+          "type": "number"
+          "minimum": 0
+          "maximum": 100
+          "multipleOf": 0.01
+          "x-maximum-scale": 2
+          "nullable": true
+        "status":
+          "type": "string"
+          "enum":
+            - "DRAFT"
+            - "PUBLISHED"
+            - "CORRECTION_PENDING"
+        "version":
+          "type": "integer"
+          "format": "int32"
+          "minimum": 0
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "updatedAt":
+          "type": "string"
+          "format": "date-time"
+        "publishedAt":
+          "type": "string"
+          "format": "date-time"
+          "nullable": true
+    "StudentPublishedGrade":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "courseOfferingId"
+        - "courseCode"
+        - "courseName"
+        - "termId"
+        - "value"
+        - "publishedAt"
+      "properties":
+        "courseOfferingId":
+          "$ref": "#/components/schemas/Id"
+        "courseCode":
+          "type": "string"
+        "courseName":
+          "type": "string"
+        "termId":
+          "$ref": "#/components/schemas/Id"
+        "value":
+          "type": "number"
+          "minimum": 0
+          "maximum": 100
+          "multipleOf": 0.01
+          "x-maximum-scale": 2
+        "publishedAt":
+          "type": "string"
+          "format": "date-time"
+    "InstructorCourseOfferingListResponse":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "items"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/AssignedOffering"
+    "InstructorStudentListResponse":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "items"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/InstructorStudent"
+    "StudentPublishedGradeListResponse":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "items"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/StudentPublishedGrade"
+  responses:
+    '400':
+      description: Malformed/invalid JSON, invalid types/required values, unknown/immutable fields or domain validation.
+        Rejected writes are atomic.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: VALIDATION_ERROR
+            message: Request validation failed
+            details:
+            - INVALID_VALUE
+            requestId: d05b30d6-8ca6-45d3-bb9c-707f53dc91cf
+    '401':
+      description: Missing/invalid/expired/revoked JWT or live inactive Account/Session. Unknown username and wrong
+        password use the same generic response.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: UNAUTHENTICATED
+            message: Authentication is required
+            details: []
+            requestId: d05b30d6-8ca6-45d3-bb9c-707f53dc91cf
+    '403':
+      description: Current role/binding/ownership does not authorize this operation. No protected mutation or foreign-record
+        disclosure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: FORBIDDEN
+            message: Access is forbidden
+            details: []
+            requestId: d05b30d6-8ca6-45d3-bb9c-707f53dc91cf
+    '404':
+      description: Authorized target was not found. Ownership denial can precede lookup and remains 403.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: NOT_FOUND
+            message: Resource was not found
+            details: []
+            requestId: d05b30d6-8ca6-45d3-bb9c-707f53dc91cf
+    '409':
+      description: Database uniqueness or enrollment duplicate/full/inactive/closed-window business conflict; no
+        partial mutation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: CONFLICT
+            message: Request conflicts with existing state
+            details: []
+            requestId: d05b30d6-8ca6-45d3-bb9c-707f53dc91cf
+    '500':
+      description: Unexpected infrastructure/commit failure; never reports successful creation or internal exception
+        details.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: INTERNAL_ERROR
+            message: An unexpected error occurred
+            details: []
+            requestId: d05b30d6-8ca6-45d3-bb9c-707f53dc91cf
