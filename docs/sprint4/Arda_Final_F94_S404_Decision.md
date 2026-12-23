@@ -1,8 +1,15 @@
 # Arda final F94 / S4-04 decision — #60, #65
 
-Source: Mert's direct instruction in this coding session, relaying Arda's final
-decision. The new GitHub decision URL has not been supplied; add it here when
-available. This record does not authorize CLI activation or deployment.
+Source: Mert relayed these decisions in-session; the published binding records
+were subsequently located and read in full:
+
+- [F94-6 exact concurrency decision](https://github.com/mert494/student-information-system/issues/60#issuecomment-8009234819)
+- [V7 lock/coordinator/fingerprint decision](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995)
+- [E6 exclusive same-session decision, exact #103 HEAD](https://github.com/mert494/student-information-system/pull/103#issuecomment-8009809362)
+
+These authorize implementation, not activation, merge or deployment. The later
+E6 record resolves the earlier V7 record's stray wording “outer shared lease”:
+the lease is exclusive and same-session throughout.
 
 ## F94-6 binding behavior
 
@@ -25,7 +32,7 @@ flyway_schema_history → grade → grade_audit → instructor → session → s
 
 The eleven business tables must be empty. History must exactly match successful
 V1–V7 migrations and the checksum manifest. Use a separate limited coordinator;
-do not grant it GradeAudit DML. Runtime GradeAudit stays SELECT/INSERT-only;
+it has SELECT/MAINTAIN on the12 tables, INSERT only on Account and exact Account identity-sequence USAGE. Do not grant it GradeAudit INSERT/UPDATE/DELETE/TRUNCATE. Runtime GradeAudit stays SELECT/INSERT-only;
 UPDATE/DELETE/TRUNCATE append-only rejection remains. Any privilege/lock conflict
 requires separate review rather than weakened security.
 
