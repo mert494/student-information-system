@@ -5,4 +5,5 @@ scripts/** text=auto
 docs/sprint3/** text=auto
 backend/mvnw text eol=lf
 backend/mvnw.cmd text eol=crlf
+backend/src/main/resources/demo-admin/* text eol=lf
 .github/workflows/ci.yml text eol=lf

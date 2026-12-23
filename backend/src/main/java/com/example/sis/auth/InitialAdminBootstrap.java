@@ -13,6 +13,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ConditionalOnNotWebApplication
 public class InitialAdminBootstrap {
     public static final class AdminAlreadyExists extends RuntimeException { }
+    public static final class DatabaseNotFresh extends RuntimeException { }
+    private static final java.util.List<String> DEMO_TABLES=java.util.List.of(
+            "academic_term","account","course","course_offering","department",
+            "enrollment","instructor","session","student");
     private final JdbcClient jdbc;
     private final AccountSessionStore store;
     private final PasswordHashing passwords;
@@ -31,5 +35,28 @@ public class InitialAdminBootstrap {
                 throw new AdminAlreadyExists(); // includes INACTIVE ADMINs; never reset/regrant implicitly
             return store.provision(UsernameNormalization.normalize(username),passwords.hash(password),null,AccountRole.ADMIN);
         }); // Account ID escapes only after commit; the existing repository owns the write.
+    }
+    /** JDBC-only adapter must complete preflight first. The guard revalidates the target,
+     * permissions, exact schema/checksums and maintenance exclusion on this transaction's
+     * JdbcClient. No production guard is wired until the remaining A2 decisions exist.
+     */
+    public Long createFreshDemo(String username,String password,DemoAdminTransactionGuard guard) {
+        java.util.Objects.requireNonNull(guard);
+        return tx.execute(status->{
+            jdbc.sql("set local lock_timeout = '5s'").update();
+            jdbc.sql("set local statement_timeout = '30s'").update();
+            guard.validate(jdbc);
+            jdbc.sql("select pg_advisory_xact_lock(:namespace,:purpose)")
+                    .param("namespace",0x534953).param("purpose",1).query((row,index)->true).single();
+            for(String table:DEMO_TABLES)
+                jdbc.sql("lock table public.\""+table+"\" in share row exclusive mode").update();
+            guard.validate(jdbc);
+            if(jdbc.sql("select exists(select 1 from public.account where role='ADMIN')")
+                    .query(Boolean.class).single())throw new AdminAlreadyExists();
+            for(String table:DEMO_TABLES)
+                if(jdbc.sql("select exists(select 1 from public.\""+table+"\")")
+                        .query(Boolean.class).single())throw new DatabaseNotFresh();
+            return store.provision(UsernameNormalization.normalize(username),passwords.hash(password),null,AccountRole.ADMIN);
+        });
     }
 }
