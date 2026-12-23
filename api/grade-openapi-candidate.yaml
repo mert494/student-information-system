@@ -1,0 +1,305 @@
+"openapi": "3.0.3"
+"info":
+  "title": "Grade OpenAPI reconciliation candidate — NOT IMPLEMENTED"
+  "version": "0.3.0-candidate"
+"x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-7969717157"
+"x-contract-status": "PENDING_EXACT_DIFF_REVIEW"
+"x-unresolved":
+  - "Latest Student query says PUBLISHED-only, but correction must retain old published value during CORRECTION_PENDING; reconcile filter before implementation."
+  - "Final publication/version request and duplicate publication semantics."
+  - "Exact assigned-offering and Student display DTOs; current AcademicTerm has no termName."
+  - "Initial reason validation and publishedValue optional/null representation."
+  - "Final persisted state/audit SQL and forward migration inventory; no migration number allocated."
+"paths":
+  "/api/v1/instructor/course-offerings":
+    "get":
+      "operationId": "candidateAssignedInstructorOfferings"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "400":
+          "$ref": "./openapi.yaml#/components/responses/400"
+        "401":
+          "$ref": "./openapi.yaml#/components/responses/401"
+        "403":
+          "$ref": "./openapi.yaml#/components/responses/403"
+        "404":
+          "$ref": "./openapi.yaml#/components/responses/404"
+        "409":
+          "$ref": "./openapi.yaml#/components/responses/409"
+        "500":
+          "$ref": "./openapi.yaml#/components/responses/500"
+        "200":
+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "content":
+            "application/json":
+              "schema":
+                "type": "array"
+                "items":
+                  "$ref": "#/components/schemas/AssignedOfferingUnresolved"
+  "/api/v1/instructor/course-offerings/{offeringId}/students":
+    "parameters":
+      -
+        "name": "offeringId"
+        "in": "path"
+        "required": true
+        "schema":
+          "$ref": "./openapi.yaml#/components/schemas/Id"
+    "get":
+      "operationId": "candidateAssignedRegisteredStudents"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "400":
+          "$ref": "./openapi.yaml#/components/responses/400"
+        "401":
+          "$ref": "./openapi.yaml#/components/responses/401"
+        "403":
+          "$ref": "./openapi.yaml#/components/responses/403"
+        "404":
+          "$ref": "./openapi.yaml#/components/responses/404"
+        "409":
+          "$ref": "./openapi.yaml#/components/responses/409"
+        "500":
+          "$ref": "./openapi.yaml#/components/responses/500"
+        "200":
+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "content":
+            "application/json":
+              "schema":
+                "type": "array"
+                "items":
+                  "$ref": "#/components/schemas/InstructorRegisteredStudent"
+  "/api/v1/instructor/course-offerings/{offeringId}/registrations/{registrationId}/grade":
+    "parameters":
+      -
+        "name": "offeringId"
+        "in": "path"
+        "required": true
+        "schema":
+          "$ref": "./openapi.yaml#/components/schemas/Id"
+      -
+        "name": "registrationId"
+        "in": "path"
+        "required": true
+        "schema":
+          "$ref": "./openapi.yaml#/components/schemas/Id"
+    "get":
+      "operationId": "candidateReadRegistrationGrade"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "400":
+          "$ref": "./openapi.yaml#/components/responses/400"
+        "401":
+          "$ref": "./openapi.yaml#/components/responses/401"
+        "403":
+          "$ref": "./openapi.yaml#/components/responses/403"
+        "404":
+          "$ref": "./openapi.yaml#/components/responses/404"
+        "409":
+          "$ref": "./openapi.yaml#/components/responses/409"
+        "500":
+          "$ref": "./openapi.yaml#/components/responses/500"
+        "200":
+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/InstructorGrade"
+    "put":
+      "operationId": "candidateSaveRegistrationGrade"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "400":
+          "$ref": "./openapi.yaml#/components/responses/400"
+        "401":
+          "$ref": "./openapi.yaml#/components/responses/401"
+        "403":
+          "$ref": "./openapi.yaml#/components/responses/403"
+        "404":
+          "$ref": "./openapi.yaml#/components/responses/404"
+        "409":
+          "$ref": "./openapi.yaml#/components/responses/409"
+        "500":
+          "$ref": "./openapi.yaml#/components/responses/500"
+        "200":
+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/InstructorGrade"
+        "201":
+          "description": "First creation committed"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/InstructorGrade"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/GradeDraftRequest"
+  "/api/v1/instructor/course-offerings/{offeringId}/registrations/{registrationId}/grade/publication":
+    "parameters":
+      -
+        "name": "offeringId"
+        "in": "path"
+        "required": true
+        "schema":
+          "$ref": "./openapi.yaml#/components/schemas/Id"
+      -
+        "name": "registrationId"
+        "in": "path"
+        "required": true
+        "schema":
+          "$ref": "./openapi.yaml#/components/schemas/Id"
+    "post":
+      "operationId": "candidatePublishRegistrationGrade"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "400":
+          "$ref": "./openapi.yaml#/components/responses/400"
+        "401":
+          "$ref": "./openapi.yaml#/components/responses/401"
+        "403":
+          "$ref": "./openapi.yaml#/components/responses/403"
+        "404":
+          "$ref": "./openapi.yaml#/components/responses/404"
+        "409":
+          "$ref": "./openapi.yaml#/components/responses/409"
+        "500":
+          "$ref": "./openapi.yaml#/components/responses/500"
+        "200":
+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/InstructorGrade"
+      "x-unresolved": "Publication version/state-conflict input is not specified; no body/header invented."
+  "/api/v1/me/grades":
+    "get":
+      "operationId": "candidateOwnPublishedGrades"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "400":
+          "$ref": "./openapi.yaml#/components/responses/400"
+        "401":
+          "$ref": "./openapi.yaml#/components/responses/401"
+        "403":
+          "$ref": "./openapi.yaml#/components/responses/403"
+        "404":
+          "$ref": "./openapi.yaml#/components/responses/404"
+        "409":
+          "$ref": "./openapi.yaml#/components/responses/409"
+        "500":
+          "$ref": "./openapi.yaml#/components/responses/500"
+        "200":
+          "description": "Successful authorized operation; exact controller/DTO parity pending technical review."
+          "content":
+            "application/json":
+              "schema":
+                "type": "array"
+                "items":
+                  "$ref": "#/components/schemas/StudentPublishedGradeUnresolved"
+"components":
+  "securitySchemes":
+    "bearerAuth":
+      "type": "http"
+      "scheme": "bearer"
+      "bearerFormat": "JWT"
+  "schemas":
+    "GradeDraftRequest":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "value"
+      "properties":
+        "value":
+          "type": "number"
+          "minimum": 0
+          "maximum": 100
+          "multipleOf": 0.01
+          "description": "Server must reject input scale above2, never silently round."
+        "version":
+          "type": "integer"
+          "minimum": 0
+        "reason":
+          "type": "string"
+      "x-unresolved": "Version optional on creation but optimistic update mandatory; initial reason ignored/forbidden undecided."
+    "InstructorGrade":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "id"
+        - "registrationId"
+        - "value"
+        - "status"
+        - "version"
+        - "updatedAt"
+      "properties":
+        "id":
+          "$ref": "./openapi.yaml#/components/schemas/Id"
+        "registrationId":
+          "$ref": "./openapi.yaml#/components/schemas/Id"
+        "value":
+          "type": "number"
+          "minimum": 0
+          "maximum": 100
+          "multipleOf": 0.01
+          "description": "Server must reject input scale above2, never silently round."
+        "publishedValue":
+          "type": "number"
+          "minimum": 0
+          "maximum": 100
+          "multipleOf": 0.01
+          "description": "Server must reject input scale above2, never silently round."
+        "status":
+          "type": "string"
+          "enum":
+            - "DRAFT"
+            - "PUBLISHED"
+            - "CORRECTION_PENDING"
+        "version":
+          "type": "integer"
+          "minimum": 0
+        "updatedAt":
+          "type": "string"
+          "format": "date-time"
+      "x-unresolved": "Omit versus null publishedValue and persistent state schema await final disposition."
+    "InstructorRegisteredStudent":
+      "type": "object"
+      "additionalProperties": false
+      "required":
+        - "registrationId"
+        - "studentId"
+        - "studentNumber"
+        - "firstName"
+        - "lastName"
+      "properties":
+        "registrationId":
+          "$ref": "./openapi.yaml#/components/schemas/Id"
+        "studentId":
+          "$ref": "./openapi.yaml#/components/schemas/Id"
+        "studentNumber":
+          "type": "string"
+        "firstName":
+          "type": "string"
+        "lastName":
+          "type": "string"
+    "AssignedOfferingUnresolved":
+      "type": "object"
+      "x-unresolved": "Exact offering projection/display identifiers were not provided; internal ID projection is not a final DTO."
+    "StudentPublishedGradeUnresolved":
+      "type": "object"
+      "x-unresolved": "Exact minimum offering/term display fields not fixed; no termName or Section invented. No draft/reason/audit fields allowed."
