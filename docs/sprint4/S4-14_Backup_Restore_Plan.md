@@ -37,7 +37,7 @@ Mert'in ilettiği `OPERATIONAL_QA.zip` (SHA-256 `5d7bce4e…8cc061fa`) içindeki
 
 ## 3. Yedekleme
 
-1. `pg_dump` sunucuyla aynı imajdan, container içinde çalışır: `pg_dump -Fc --no-owner --no-privileges`. Şema filtresi (`-n`) kullanılmaz.
+1. `pg_dump` sunucuyla aynı imajdan, container içinde çalışır: `pg_dump -Fc --no-owner`. Yetkiler dump'a dahildir (bölüm 9, V7 uyumu). Şema filtresi (`-n`) kullanılmaz.
 2. Çıktı önce `.partial` adıyla yazılır. `pg_dump` sıfır kodla biter **ve** `pg_restore --file=/dev/null` dosyanın tamamını okuyabilirse kalıcı adını alır, SHA-256 dosyası yazılır. `pg_restore --list` yetmez: provada %90'ında kesilmiş yedeği de hatasız listeledi, çünkü yalnızca baştaki içindekiler bölümünü okuyor.
 3. Dosya PowerShell yönlendirmesiyle (`>`) yazılmaz; PowerShell 5.1 ikili dosyayı bozar.
 4. Yedeğin yanına bir kayıt yazılır: başlangıç ve bitiş (UTC), boyut, SHA-256, PostgreSQL sürümü, son Flyway sürümü, kaynak commit.
@@ -172,6 +172,32 @@ Son satır 16 kontrolün dışında ayrıca okundu. Yedek 0,6–0,7 saniye sürd
 Linux'ta temiz bir clone'dan yapılan yeni koşuda **14/14** kontrol geçti. Ek olarak: ham metinde tam 5 kısıt farklıydı; geri yüklenen veritabanı ikinci kez yedeklenip yüklendiğinde metin değişmedi; beşten birinin değeri değiştiğinde, bir kısıt eksik olduğunda ve başka bir kısıt değiştiğinde araç durdu. `sis_target_check.sh` değişmedi. Backend bu koşuda yeniden açılmadı.
 
 **Kanıt:** Barış'ın makinesinde `sis-s414-evidence/s4-ops-tools-20261222.zip` (depoda değil). QA için dump içermeyen birleşik paket: `s4-14-qa-evidence-20261223.zip`.
+
+### Grade şeması (V7) uyumu, 23 Aralık 2026
+
+**Durum:** Aday. PR #94 (`0103785`) henüz `develop`'ta değil; teknik onay ve QA bekliyor.
+
+Önceki araç V7 yedeğini yüklemiyordu: 5 yerine 15 `CHECK` metni değişiyor. Ayrıca yetkileri yedeklemediği için `sis_grade_runtime` geri yüklenen veritabanında `grade` tablosunu okuyamıyordu.
+
+- Yetkiler artık dump'a dahil. Yedekteki `access.txt`; yetkileri, rol özelliklerini, trigger'ları ve satır güvenliği ayarlarını saklar. Geri yüklemede her fark hatadır.
+- 10 yeni `CHECK` dönüşümü [listeye](tools/known_check_rewrites.tsv) eklendi. Bunları Arda ve Ahmet onaylamalı.
+- Araç rol oluşturmaz. Rol yoksa veritabanını açmadan durur.
+- `access.txt` içermeyen eski yedekler yüklenmez.
+
+| Kontrol | Sonuç |
+| --- | --- |
+| V7 yedeği ve geri yükleme (19 not, 35 audit kaydı, sentetik) | Geçti |
+| V6 yedeği ve geri yükleme | Geçti |
+| Geri yüklenen veritabanının ikinci kez yedeklenmesi ve yüklenmesi | Geçti; metin yeniden değişmedi |
+| `sis_grade_runtime`: `grade` okuma, `grade_audit` ekleme | Çalıştı |
+| `sis_grade_runtime`: `grade_audit` üzerinde `UPDATE`, `DELETE`, `TRUNCATE`, trigger kapatma | Reddedildi |
+| Tablo sahibi: `grade_audit` üzerinde `UPDATE`, `DELETE`, `TRUNCATE` | Trigger reddetti |
+| Yetki, trigger, `CHECK` sınırı veya rol özelliği farklı | Araç durdu |
+| Rolün olmadığı ayrı sunucu | Araç durdu, veritabanı oluşmadı; rol oluşturulunca yükleme geçti |
+
+**Yapılmadı:** Backend geri yüklenen V7 veritabanıyla açılmadı. Bağımsız QA tekrarı yok.
+
+**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/v7-20261223` (depoda değil, dump içermez).
 
 ## 10. PO'nun istediği kanıtlar
 
