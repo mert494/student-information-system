@@ -1,5 +1,9 @@
 inventory-version=1
-# LOCAL CANDIDATE authority/owner/review PENDING Arda/Ahmet; observed exact Surefire identities.
+# Normative expected suite/case inventory; never infer expected cases from reports.
+# Governance ACCEPTED: https://github.com/mert494/student-information-system/pull/89#pullrequestreview-6466461412
+# Maintainer Mert; technical approval Arda; independent QA Ahmet; hosted CI Barış; product scope Nurefşan.
+# Change protocol and history: docs/sprint4/HTTP_INVENTORY_GOVERNANCE.md
+# Implementation acceptance remains OPEN pending accepted #85/develop reconciliation and exact-HEAD QA/CI.
 com.example.sis.health.HealthControllerHttpIT	eachHttpRequestReadsAFreshServiceSnapshot
 com.example.sis.health.HealthControllerHttpIT	getHealthReturnsTheServiceSnapshotAsJson
 com.example.sis.health.HealthControllerHttpIT	anIncompatibleAcceptHeaderUsesTheFrameworkNotAcceptableResponse
