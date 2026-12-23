@@ -12,7 +12,14 @@ const image='postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4
 function require(value,message){if(!value)throw new Error(message);}
 function command(program,args,options={}) {
   const result=spawnSync(program,args,{cwd:root,encoding:'utf8',...options});
-  require(!result.error&&result.status===0,`${program} failed (details remain in local diagnostics)`);
+  if(result.error||result.status!==0) {
+    let detail=result.stderr||result.error?.message||'No child diagnostic';
+    for(const key of ['POSTGRES_PASSWORD','SPRING_DATASOURCE_PASSWORD','SIS_AUTH_JWT_SECRET_BASE64']) {
+      const secret=options.env?.[key];if(secret)detail=detail.replaceAll(secret,'[REDACTED]');
+    }
+    if(directory)writeFileSync(path.join(directory,'command-error.log'),`${program} status ${result.status}: ${detail}\n`,{flag:'a'});
+    throw new Error(`${program} failed (status ${result.status}); inspect owned run diagnostics`);
+  }
   return result.stdout?.trim()||'';
 }
 async function port(){return await new Promise((resolve,reject)=>{const server=net.createServer();server.on('error',reject);server.listen(0,'127.0.0.1',()=>{const value=server.address().port;server.close(()=>resolve(value));});});}
