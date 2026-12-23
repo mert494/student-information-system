@@ -87,7 +87,7 @@ bash "$TOOLS/sis_backup.sh" backup "$P" "$B"
 bash "$TOOLS/sis_backup.sh" age "$B"
 ```
 
-- Her yedek kendi klasörüne yazılır: `sis.dump`, `manifest.txt`, `constraints.txt`, `access.txt`, `meta.txt`, `SHA256SUMS`. `access.txt`; yetkileri, rolleri ve trigger'ları kaydeder.
+- Her yedek kendi klasörüne yazılır: `sis.dump`, `manifest.txt`, `constraints.txt`, `access.txt`, `meta.txt`, `SHA256SUMS`. `access.txt`; sahipleri, yetkileri, rolleri, fonksiyonları, trigger ve event trigger'ları kaydeder.
 - `age`, son **geçerli** yedeğin yaşını gösterir. 12 saatten eskiyse uyarır, 24 saatten eskiyse hata verir.
 - Araç yedek silmez. Yedek parola hash'leri ve kişisel veri içerir; depoya, PR'a veya CI artifact'ine konmaz.
 - **Sıklık:** [PO kararı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330) günlük yedek ve RPO ≤ 24 saat. Yalnızca 24 saatte bir yedek, kesinti bir sonraki yedekten hemen önce olursa hedefi yedek süresi kadar aşar. Bu yüzden 12 saatte bir öneriyorum.
@@ -102,13 +102,15 @@ bash "$TOOLS/sis_backup.sh" age "$B"
    NEWDB=sis_restore_$(date -u +%Y%m%d_%H%M)
    ```
 
-2. Yeni bir veritabanına yükle. Araç önce yedeği doğrular; sonra satır sayılarını, içerik hash'lerini, kısıtları, yetkileri, trigger'ları ve kimlik sayaçlarını karşılaştırır. Var olan veritabanının üzerine yazmaz.
+2. Yeni bir veritabanına yükle. Araç önce yedeği doğrular; sonra satır sayılarını, içerik hash'lerini, kısıtları, sahipleri, yetkileri, trigger ve event trigger'ları ve kimlik sayaçlarını karşılaştırır. Var olan veritabanının üzerine yazmaz.
 
    ```bash
    bash "$TOOLS/sis_backup.sh" restore "$P" "$K" "$NEWDB"
    ```
 
-   **Grade şeması (V7) varsa:** PostgreSQL rolleri sunucuya aittir ve yedekte gelmez. Yeni bir sunucuda `sis_grade_runtime` rolü yoksa araç yüklemeden durur ve beklenen özellikleri yazar. Rolü araç oluşturmaz; bunu yetkili kişi yapar.
+   **Grade şeması (V7) varsa:** PostgreSQL rolleri sunucuya aittir ve yedekte gelmez. Yeni bir sunucuda gereken bir rol (örneğin `sis_grade_runtime`) yoksa araç yüklemeden durur ve beklenen özellikleri yazar. Rolleri ve üyelikleri araç oluşturmaz; bunu yetkili kişi yapar. Beklenen değerler `access.txt` içindeki `role|`, `member|` ve `setting|` satırlarındadır.
+
+   **DDL koruması (E6) varsa:** Yedekle birlikte geri gelir, script yeniden çalıştırılmaz. Yükleme superuser ister.
 
 3. Env dosyasındaki `SIS_AUTH_JWT_SECRET_BASE64` değerini **yeni bir anahtarla** değiştir (`openssl rand -base64 48`). Değişmezse yedekten sonra çıkış yapmış oturumlar, token süreleri dolana kadar yeniden geçerli olur.
 

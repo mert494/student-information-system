@@ -22,24 +22,38 @@ CONSTRAINTS=$(cat <<'SQL'
 select l from (select format('%s.%s|%s|%s|%s|%s',n.nspname,coalesce(r.relname,'-'),c.conname,c.contype,c.convalidated,replace(pg_get_constraintdef(c.oid),E'\n',' ')) l from pg_constraint c join pg_namespace n on n.oid=c.connamespace left join pg_class r on r.oid=c.conrelid where n.nspname not in ('pg_catalog','information_schema')) x order by l collate "C";
 SQL
 )
-# One line per grant, grantee role, membership, trigger and row-security setting. The backup user is written as OWNER.
-# Roles belong to the server, not to the database: a dump does not contain them.
+# One line per owner, grant, role, membership, setting, function body, extension, trigger, event trigger and row-security setting.
+# The backup user is written as OWNER. Roles belong to the server, not to the database: a dump does not contain them.
 ACCESS=$(cat <<'SQL'
-with ns as (select * from pg_namespace where nspname not in ('pg_catalog','information_schema') and nspname !~ '^pg_(toast|temp)'),
-o(kind,name,acl) as (
-  select 'database','-',coalesce(datacl,acldefault('d',datdba)) from pg_database where datname=current_database()
-  union all select 'schema',nspname::text,coalesce(nspacl,acldefault('n',nspowner)) from ns
-  union all select 'relation',format('%s.%s',ns.nspname,relname),coalesce(relacl,acldefault(case relkind when 'S' then 's' else 'r' end::"char",relowner)) from pg_class join ns on ns.oid=relnamespace where relkind in ('r','p','v','m','S','f')
-  union all select 'column',format('%s.%s.%s',ns.nspname,relname,attname),attacl from pg_attribute join pg_class c on c.oid=attrelid join ns on ns.oid=relnamespace where attacl is not null
-  union all select 'function',format('%s.%s(%s)',ns.nspname,proname,pg_get_function_identity_arguments(p.oid)),coalesce(proacl,acldefault('f',proowner)) from pg_proc p join ns on ns.oid=pronamespace
-  union all select 'default',format('%s:%s:%s',defaclobjtype,pg_get_userbyid(defaclrole),coalesce(defaclnamespace::regnamespace::text,'-')),defaclacl from pg_default_acl),
+with recursive ns as (select * from pg_namespace where nspname not in ('pg_catalog','information_schema') and nspname !~ '^pg_(toast|temp)'),
+who(oid,n) as (select oid,case when rolname=current_user then 'OWNER' else rolname::text end from pg_roles union all select 0,'PUBLIC'),
+db as (select * from pg_database where datname=current_database()),
+o(kind,name,owner,acl) as (
+  select 'database','-',datdba,coalesce(datacl,acldefault('d',datdba)) from db
+  union all select 'schema',nspname::text,nspowner,coalesce(nspacl,acldefault('n',nspowner)) from ns
+  union all select 'relation',format('%s.%s',ns.nspname,relname),relowner,coalesce(relacl,acldefault(case relkind when 'S' then 's' else 'r' end::"char",relowner)) from pg_class join ns on ns.oid=relnamespace where relkind in ('r','p','v','m','S','f')
+  union all select 'column',format('%s.%s.%s',ns.nspname,relname,attname),null,attacl from pg_attribute join pg_class c on c.oid=attrelid join ns on ns.oid=relnamespace where attacl is not null
+  union all select 'function',format('%s.%s(%s)',ns.nspname,proname,pg_get_function_identity_arguments(p.oid)),proowner,coalesce(proacl,acldefault('f',proowner)) from pg_proc p join ns on ns.oid=pronamespace
+  union all select 'type',format('%s.%s',ns.nspname,typname),typowner,coalesce(typacl,acldefault('T',typowner)) from pg_type t join ns on ns.oid=typnamespace where typtype in ('d','e','r') or (typtype='c' and (select relkind from pg_class where oid=typrelid)='c')
+  union all select 'system function',format('%s(%s)',proname,pg_get_function_identity_arguments(p.oid)),null,proacl from pg_proc p left join pg_init_privs i on i.objoid=p.oid and i.classoid='pg_proc'::regclass where pronamespace='pg_catalog'::regnamespace and proacl is not null and proacl is distinct from i.initprivs
+  union all select 'system relation',relname::text,null,relacl from pg_class c left join pg_init_privs i on i.objoid=c.oid and i.classoid='pg_class'::regclass and i.objsubid=0 where relnamespace='pg_catalog'::regnamespace and relacl is not null and relacl is distinct from i.initprivs
+  union all select 'parameter',parname,null,paracl from pg_parameter_acl
+  union all select 'default',format('%s:%s:%s',defaclobjtype,w.n,coalesce(defaclnamespace::regnamespace::text,'-')),null,defaclacl from pg_default_acl join who w on w.oid=defaclrole),
 g as (select kind,name,a.grantee,a.privilege_type||case when a.is_grantable then '*' else '' end p from o,aclexplode(o.acl) a),
-r as (select * from pg_roles where oid in (select grantee from g) and rolname<>current_user and rolname !~ '^pg_')
+own(kind,name,owner) as (select kind,name,owner from o where owner is not null union all select 'event trigger',evtname::text,evtowner from pg_event_trigger union all select 'extension',extname::text,extowner from pg_extension),
+rr(oid) as (select oid from (select grantee from g union select owner from own union select defaclrole from pg_default_acl) x(oid)
+  union select case when m.roleid=rr.oid then m.member else m.roleid end from rr join pg_roles k on k.oid=rr.oid and k.rolname<>current_user and k.rolname !~ '^pg_' join pg_auth_members m on rr.oid in (m.roleid,m.member)),
+r as (select * from pg_roles where oid in (select oid from rr) and rolname<>current_user and rolname !~ '^pg_')
 select l from (
-  select format('acl|%s|%s|%s|%s',kind,name,case when grantee=0 then 'PUBLIC' when pg_get_userbyid(grantee)=current_user then 'OWNER' else pg_get_userbyid(grantee) end,string_agg(p,',' order by p collate "C")) from g group by kind,name,grantee
+  select format('owner|%s|%s|%s',kind,name,w.n) from own join who w on w.oid=owner
+  union all select format('acl|%s|%s|%s|%s',kind,name,w.n,string_agg(p,',' order by p collate "C")) from g join who w on w.oid=grantee group by kind,name,w.n
   union all select format('role|%s|login=%s super=%s createdb=%s createrole=%s replication=%s bypassrls=%s inherit=%s',rolname,rolcanlogin,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolinherit) from r
-  union all select format('member|%s|%s',roleid::regrole,case when member::regrole::text=quote_ident(current_user) then 'OWNER' else member::regrole::text end) from pg_auth_members where roleid in (select oid from r) or member in (select oid from r)
+  union all select format('member|%s|%s|admin=%s inherit=%s set=%s',a.n,b.n,m.admin_option,m.inherit_option,m.set_option) from pg_auth_members m join who a on a.oid=roleid join who b on b.oid=member where roleid in (select oid from r) or member in (select oid from r)
+  union all select format('setting|%s|%s|%s',w.n,case setdatabase when 0 then 'server' else 'database' end,setconfig) from pg_db_role_setting join who w on w.oid=setrole where setdatabase=(select oid from db) or (setdatabase=0 and setrole in (select oid from r))
+  union all select format('body|%s.%s(%s)|%s',ns.nspname,proname,pg_get_function_identity_arguments(p.oid),md5(pg_get_functiondef(p.oid))) from (select * from pg_proc where prokind in ('f','p')) p join ns on ns.oid=pronamespace
+  union all select format('extension|%s|%s|%s',extname,extversion,extnamespace::regnamespace) from pg_extension
   union all select format('trigger|%s|%s',tgenabled,pg_get_triggerdef(t.oid)) from pg_trigger t join pg_class c on c.oid=tgrelid join ns on ns.oid=relnamespace where not tgisinternal
+  union all select format('event-trigger|%s|%s|%s|enabled=%s|%s',evtname,evtevent,evtfoid::regprocedure,evtenabled,evttags) from pg_event_trigger
   union all select format('rls|%s.%s|%s|%s',ns.nspname,relname,relrowsecurity,relforcerowsecurity) from pg_class join ns on ns.oid=relnamespace where relrowsecurity or relforcerowsecurity
   union all select format('policy|%s.%s|%s|%s|%s|%s|%s|%s',schemaname,tablename,policyname,permissive,roles,cmd,qual,with_check) from pg_policies
 ) x(l) order by l collate "C";
@@ -61,7 +75,7 @@ W=$(mktemp -d /tmp/sis-backup.XXXXXX); trap 'r=$?; [ $r = 0 ] || cat "$W/err" >&
 coproc S { psql -XAtq -v ON_ERROR_STOP=1 2>"$W/err"; }
 echo "set timezone='UTC'; begin isolation level repeatable read read only; select pg_export_snapshot();" >&"${S[1]}"
 read -r -u "${S[0]}" SNAP; [ -n "$SNAP" ]
-pg_dump -Fc --no-owner --snapshot="$SNAP" -f "$W/sis.dump"
+pg_dump -Fc --snapshot="$SNAP" -f "$W/sis.dump"
 section(){ printf '%s\n' "$1" "select '#end';" >&"${S[1]}"
   while IFS= read -r -u "${S[0]}" L; do [ "$L" = '#end' ] && break; printf '%s\n' "$L"; done > "$2"; [ "$L" = '#end' ] && [ -s "$2" ]; }
 section "$M" "$W/manifest.txt"
@@ -84,15 +98,24 @@ restore)
   [[ $4 =~ ^sis_restore_[a-z0-9_]{1,40}$ ]] || die "target name must start with sis_restore_"
   [ -s "$REWRITES" ] || die "missing $REWRITES"; [ -s "$3/constraints.txt" ] || die "backup has no constraints.txt; it cannot be compared"
   [ -s "$3/access.txt" ] || die "backup has no access.txt; it was made without privileges by an older version of this tool"
+  grep -q '^owner|database|' "$3/access.txt" || die "backup has no owners in access.txt; it was made by an older version of this tool"
   T0=$(date +%s.%N); bash "$0" verify "$2" "$3"; C=$(pg "$2")
   # The tool never creates a role: a missing or different role is a decision for the operator.
   NEED=$(grep -E '^(role|member)\|' "$3/access.txt" || true); ROLES=$(in_pg "$C" psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c "select rolname from pg_roles")
   GONE=$(sed -n 's/^role|\([^|]*\)|.*/\1/p' <<<"$NEED" | grep -vxFf <(echo "$ROLES") || true); [ -z "$GONE" ] || die "this server has no role named: $GONE; expected: $(grep '^role|' <<<"$NEED")"
-  in_pg "$C" createdb --template=template0 --encoding=UTF8 "$4" || die "target database exists or cannot be created; nothing was overwritten"
-  in_pg "$C" pg_restore -d "$4" --exit-on-error --single-transaction --no-owner < "$3/sis.dump" || die "restore failed and was rolled back; $4 is empty and kept"
+  # pg_restore does not set the owner and grants of the database itself.
+  DBOWNER=$(sed -n 's/^owner|database|-|//p' "$3/access.txt"); OWNED=(); [ "$DBOWNER" = OWNER ] || OWNED=(--owner="$DBOWNER")
+  # Objects owned only by the backup user go to the current user. Otherwise every owner in the dump must exist here under its own name.
+  NOOWNER=(); grep '^owner|' "$3/access.txt" | grep -qvE '\|(OWNER|pg_database_owner)$' || NOOWNER=(--no-owner)
+  in_pg "$C" createdb --template=template0 --encoding=UTF8 "${OWNED[@]}" "$4" || die "target database exists or cannot be created; nothing was overwritten"
+  ident(){ case $1 in PUBLIC) echo public;; OWNER) echo ':"USER"';; *) echo "\"${1//\"/\"\"}\"";; esac; }
+  { echo "revoke all on database :\"DBNAME\" from public, $(ident "$DBOWNER");"
+    while IFS='|' read -r _ _ _ W PRIVS; do for P in ${PRIVS//,/ }; do O=; [[ $P != *\* ]] || O=' with grant option'; echo "grant ${P%\*} on database :\"DBNAME\" to $(ident "$W")$O;"; done; done < <(grep '^acl|database|' "$3/access.txt")
+  } | in_pg "$C" psql -XAtq -v ON_ERROR_STOP=1 -d "$4" || die "database privileges could not be set; do not use $4"
+  in_pg "$C" pg_restore -d "$4" --exit-on-error --single-transaction "${NOOWNER[@]}" < "$3/sis.dump" || die "restore failed and was rolled back; $4 is empty and kept"
   diff "$3/manifest.txt" <(printf "set timezone='UTC';\n%s\n" "$MANIFEST" | in_pg "$C" psql -XAtq -v ON_ERROR_STOP=1 -d "$4") || die "restored content differs from the backup manifest"
   diff <(awk -F'\t' 'NR==FNR{if($0!~/^#/&&NF==2)w[$1]=$2;next} {print ($0 in w)?w[$0]:$0}' "$REWRITES" "$3/constraints.txt") <(in_pg "$C" psql -XAtq -v ON_ERROR_STOP=1 -d "$4" <<<"$CONSTRAINTS") || die "a constraint differs from the backup and is not a known rewrite; do not use $4"
-  diff "$3/access.txt" <(in_pg "$C" psql -XAtq -v ON_ERROR_STOP=1 -d "$4" <<<"$ACCESS") || die "a privilege, role, trigger or row-security setting differs from the backup; do not use $4"
+  diff "$3/access.txt" <(in_pg "$C" psql -XAtq -v ON_ERROR_STOP=1 -d "$4" <<<"$ACCESS") || die "an owner, privilege, role, function, trigger or other security setting differs from the backup; do not use $4"
   BAD=$(in_pg "$C" psql -XAtq -v ON_ERROR_STOP=1 -d "$4" <<'SQL'
 select format('select %L from (select max(%I) m from %I.%I) a,%s s where a.m>s.last_value or (a.m is not null and not s.is_called)',table_schema||'.'||table_name,column_name,table_schema,table_name,pg_get_serial_sequence(format('%I.%I',table_schema,table_name),column_name)) from information_schema.columns where is_identity='YES' and table_schema not in ('pg_catalog','information_schema') \gexec
 select 'not validated: '||conname from pg_constraint where not convalidated;

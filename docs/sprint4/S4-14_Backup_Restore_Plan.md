@@ -37,7 +37,7 @@ Mert'in ilettiği `OPERATIONAL_QA.zip` (SHA-256 `5d7bce4e…8cc061fa`) içindeki
 
 ## 3. Yedekleme
 
-1. `pg_dump` sunucuyla aynı imajdan, container içinde çalışır: `pg_dump -Fc --no-owner`. Yetkiler dump'a dahildir (bölüm 9, V7 uyumu). Şema filtresi (`-n`) kullanılmaz.
+1. `pg_dump` sunucuyla aynı imajdan, container içinde çalışır: `pg_dump -Fc`. Sahiplik ve yetkiler dump'a dahildir (bölüm 9, V7 ve E6 uyumu). Şema filtresi (`-n`) kullanılmaz.
 2. Çıktı önce `.partial` adıyla yazılır. `pg_dump` sıfır kodla biter **ve** `pg_restore --file=/dev/null` dosyanın tamamını okuyabilirse kalıcı adını alır, SHA-256 dosyası yazılır. `pg_restore --list` yetmez: provada %90'ında kesilmiş yedeği de hatasız listeledi, çünkü yalnızca baştaki içindekiler bölümünü okuyor.
 3. Dosya PowerShell yönlendirmesiyle (`>`) yazılmaz; PowerShell 5.1 ikili dosyayı bozar.
 4. Yedeğin yanına bir kayıt yazılır: başlangıç ve bitiş (UTC), boyut, SHA-256, PostgreSQL sürümü, son Flyway sürümü, kaynak commit.
@@ -195,9 +195,43 @@ Linux'ta temiz bir clone'dan yapılan yeni koşuda **14/14** kontrol geçti. Ek 
 | Yetki, trigger, `CHECK` sınırı veya rol özelliği farklı | Araç durdu |
 | Rolün olmadığı ayrı sunucu | Araç durdu, veritabanı oluşmadı; rol oluşturulunca yükleme geçti |
 
-**Yapılmadı:** Backend geri yüklenen V7 veritabanıyla açılmadı. Bağımsız QA tekrarı yok.
+**Yapılmadı:** Bağımsız QA tekrarı yok. Backend'in açılması bir sonraki bölümde denendi.
 
 **Kanıt:** Barış'ın makinesinde `sis-s414-evidence/v7-20261223` (depoda değil, dump içermez).
+
+### E6 ve güvenlik metadata'sı uyumu, 24 Aralık 2026
+
+**Durum:** Aday. [Arda'nın kararındaki](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995) 5. bölüme göre hazırlandı; Arda'nın incelemesi ve Ahmet'in bağımsız tekrarı bekleniyor. Kaynak: PR #103 (`0742d27`) ve PR #101'deki coordinator rolü (`a776d96`).
+
+Araç artık şunları da yedekler ve geri yüklemede karşılaştırır. Her fark veya eksik kayıt geri yüklemeyi başarısız sayar:
+
+- veritabanı, şema, tablo, sequence, fonksiyon, tip, extension ve event trigger sahipleri
+- event trigger'ın olayı, fonksiyonu ve açık olup olmadığı; fonksiyonların içeriği
+- veritabanı yetkileri, varsayılan yetkiler, sistem fonksiyonlarına verilen ek yetkiler
+- rol üyeliklerindeki `ADMIN`, `INHERIT`, `SET` seçenekleri ve rol ayarları
+
+| Kontrol | Sonuç |
+| --- | --- |
+| Tek sahipli V7 (19 not, 35 audit kaydı) ve DDL koruması: yedek ve geri yükleme | Geçti |
+| Ayrı roller (superuser olmayan migration sahibi, runtime, coordinator, kısıtlı bağlantı) ve DDL koruması | Geçti |
+| Geri yüklenenin ikinci kez yedeklenmesi ve yüklenmesi; V6 şeması | Geçti |
+| Geri yüklenen veritabanında kilitsiz DDL (sahip ve superuser) | Reddedildi |
+| Sahibin korumayı kapatması, runtime'ın audit silmesi, coordinator'ın audit okuması | Reddedildi |
+| Coordinator'ın `grade_audit` üzerinde `SHARE ROW EXCLUSIVE` kilidi | Alındı |
+| #103 uygulamasının geri yüklenen veritabanıyla açılması | `/health` 200, anonim istek 401 |
+| Aynı uygulamanın geri yüklenen veritabanına yeni migration uygulaması | Geçti |
+| Yedek kaydında 7 fark: event trigger yok, kapalı, sahibi farklı; fonksiyon içeriği, fonksiyon yetkisi, tablo sahibi, audit yetkisi farklı | Araç 7'sinde de durdu |
+| Sunucuda rol özelliği, üyelik seçeneği veya rol ayarı farklı | Araç 3'ünde de durdu; düzeltilince geçti |
+| Rollerin olmadığı ayrı sunucu | Araç durdu, veritabanı oluşmadı; roller oluşturulunca geçti |
+
+**Sınırlar:**
+
+- Araç sonucu yedekle karşılaştırır, güvenilir bir kaynakla değil. Kaynakta koruma zaten kapalıysa aynen öyle geri gelir. Kabul için v2 fingerprint ve E3/E5 kimlik kanıtı ayrıca gerekir.
+- Geri yüklemeden sonra 15 `CHECK` metni değişir. Bu yüzden PR #101'in v2 fingerprint'i geri yüklenen veritabanını reddeder. [known_check_rewrites.tsv](tools/known_check_rewrites.tsv) bu 15 farkın tam listesidir; fingerprint için kullanılıp kullanılmayacağına Arda karar vermeli.
+- Nesnelerin birden çok sahibi varsa yeni sunucudaki yedek kullanıcısının adı aynı olmalıdır. Değilse yükleme geri alınır.
+- `ALTER DATABASE … SET` ayarları taşınmaz. Varsa araç farkı gösterir ve durur.
+
+**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/e6-20261224` (depoda değil, dump içermez).
 
 ## 10. PO'nun istediği kanıtlar
 
