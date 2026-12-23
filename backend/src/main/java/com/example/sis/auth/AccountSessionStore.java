@@ -19,6 +19,12 @@ public final class AccountSessionStore {
         return jdbc.sql("select id from public.instructor where account_id=:account").param("account",account)
                 .query(Long.class).optional().orElse(null);
     }
+    /** Narrow nonlocking projection for the read-only demo verifier. Authentication keeps FOR SHARE. */
+    Optional<Account> demoVerificationAccount(String username) {
+        return jdbc.sql("select id,password_hash,status,student_id,role from public.account where username_normalized=:name")
+            .param("name",username).query((rs,n)->new Account(rs.getLong("id"),rs.getString("password_hash"),
+                    rs.getString("status"),rs.getObject("student_id",Long.class),AccountRole.valueOf(rs.getString("role")))).optional();
+    }
     public Long createSession(Long account,Instant now,Instant expires) {
         return jdbc.sql("insert into public.session(account_id,created_at,expires_at) values (:account,:created,:expires) returning id")
             .param("account",account).param("created",now.atOffset(ZoneOffset.UTC)).param("expires",expires.atOffset(ZoneOffset.UTC)).query(Long.class).single();

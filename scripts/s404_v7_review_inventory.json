@@ -1,0 +1,32 @@
+{
+  "scope": "LOCAL_OPT_IN_REVIEW_ONLY_NOT_HOSTED_OR_ACTIVATION_ACCEPTANCE",
+  "baseGradeHead": "0103785a7cca53e4027295dc395a49bf74dd35c9",
+  "source92": "f3c774ecb75db1ef93f6d41b34a328a3d9ad68e9",
+  "hostedOwner": "PR100; unchanged, no additional automatic CI profile",
+  "migrations": [
+    "V1__technical_baseline.sql",
+    "V2__create_student.sql",
+    "V3__create_department_course.sql",
+    "V4__create_offering_enrollment.sql",
+    "V5__create_account_session.sql",
+    "V6__account_roles_instructor_link.sql",
+    "V7__grade_and_append_only_audit.sql"
+  ],
+  "classes": {
+    "com.example.sis.auth.DemoAdminPersistenceCheck": 26,
+    "com.example.sis.operator.DemoAdminV7SecurityCheck": 36
+  },
+  "expected": 62,
+  "migrationRows": [
+    "1:1542557277:true",
+    "2:-582323256:true",
+    "3:-599654467:true",
+    "4:577016984:true",
+    "5:768145596:true",
+    "6:991656864:true",
+    "7:-1841633285:true"
+  ],
+  "securityCandidateSha256": "e6d82599d5df82dc279d7b77efda33781b120bb0479a0a30fbc152c5b804f0c9",
+  "unapprovedV7LockPlan": true,
+  "cliEnabled": false
+}
