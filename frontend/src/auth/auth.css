@@ -4,7 +4,9 @@
 }
 
 .mvp .auth-card,
-.mvp .auth-card * {
+.mvp .auth-card *,
+.mvp .session-bar,
+.mvp .session-bar * {
   box-sizing: border-box;
 }
 
