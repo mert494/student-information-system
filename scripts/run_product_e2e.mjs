@@ -55,7 +55,8 @@ try {
   const env={...runtimeEnvironment(process.env),POSTGRES_PASSWORD:randomBytes(32).toString('base64url'),POSTGRES_DB:'sis_e2e_'+runId.replaceAll('-','_')};
   container=command('docker',['run','--detach','--name','sis-e2e-'+runId,'--label','sis.e2e.run='+runId,'--tmpfs','/var/lib/postgresql',
     '-e','POSTGRES_PASSWORD','-e','POSTGRES_DB','-p','127.0.0.1::5432',image],{env});
-  await ready(async()=>spawnSync('docker',['exec',container,'pg_isready','-U','postgres','-d',env.POSTGRES_DB],{stdio:'ignore',windowsHide:true}).status===0);
+  // TCP excludes the entrypoint's temporary Unix-only initialization server.
+  await ready(async()=>spawnSync('docker',['exec',container,'pg_isready','-h','127.0.0.1','-U','postgres','-d',env.POSTGRES_DB],{stdio:'ignore',windowsHide:true}).status===0);
   manifest.containerId=container;manifest.postgresImage=image;
   manifest.postgresVersion=command('docker',['exec',container,'psql','-U','postgres','-d',env.POSTGRES_DB,'-At','-c','show server_version;']);
   require(manifest.postgresVersion.split(' ')[0]==='18.7','Unexpected PostgreSQL test version');
