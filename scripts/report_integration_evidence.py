@@ -387,7 +387,7 @@ def integration(entry, identity, proof, definition, base):
         for index, data in enumerate(xmls.values()):
             require('\x00' not in data.decode('utf-8'), 'XML must be UTF-8 without NUL bytes')
             (target / f'TEST-{index}.xml').write_bytes(data)
-        counts = ci.verify_reports(target, definition['classes'])
+        counts = ci.verify_reports(target, definition['classes'],expected_cases=definition.get('testcases'))
     require(result['counts'] == counts, 'Result JSON differs from exact XML counts')
     return {'status': 'PASS', 'tests': counts['tests'], 'classes': counts['classes'],
             'maven_exit': 0, 'artifact_id': metadata['id'],

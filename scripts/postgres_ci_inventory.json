@@ -74,6 +74,315 @@
         "V6__account_roles_instructor_link.sql",
         "V7__grade_and_append_only_audit.sql"
       ]
+    },
+    "combined-grade-lease-v1-v7": {
+      "expected": 160,
+      "profiles": [
+        "postgres-it",
+        "student-persistence-it",
+        "course-persistence-it",
+        "application-persistence-it",
+        "enrollment-persistence-it",
+        "authentication-persistence-it",
+        "http-persistence-it",
+        "runtime-persistence-it",
+        "grade-persistence-it",
+        "migration-lease-persistence-it"
+      ],
+      "migrations": [
+        "V1__technical_baseline.sql",
+        "V2__create_student.sql",
+        "V3__create_department_course.sql",
+        "V4__create_offering_enrollment.sql",
+        "V5__create_account_session.sql",
+        "V6__account_roles_instructor_link.sql",
+        "V7__grade_and_append_only_audit.sql"
+      ]
+    },
+    "combined-demo-admin-v1-v6": {
+      "expected": 150,
+      "profiles": [
+        "postgres-it",
+        "student-persistence-it",
+        "course-persistence-it",
+        "application-persistence-it",
+        "enrollment-persistence-it",
+        "authentication-persistence-it",
+        "http-persistence-it",
+        "runtime-persistence-it",
+        "demo-admin-persistence-it"
+      ],
+      "migrations": [
+        "V1__technical_baseline.sql",
+        "V2__create_student.sql",
+        "V3__create_department_course.sql",
+        "V4__create_offering_enrollment.sql",
+        "V5__create_account_session.sql",
+        "V6__account_roles_instructor_link.sql"
+      ]
+    },
+    "combined-s404-e6-v1-v7": {
+      "profiles": [
+        "postgres-it",
+        "student-persistence-it",
+        "course-persistence-it",
+        "application-persistence-it",
+        "enrollment-persistence-it",
+        "authentication-persistence-it",
+        "http-persistence-it",
+        "runtime-persistence-it",
+        "grade-persistence-it",
+        "migration-lease-persistence-it",
+        "demo-admin-persistence-it"
+      ],
+      "migrations": [
+        "V1__technical_baseline.sql",
+        "V2__create_student.sql",
+        "V3__create_department_course.sql",
+        "V4__create_offering_enrollment.sql",
+        "V5__create_account_session.sql",
+        "V6__account_roles_instructor_link.sql",
+        "V7__grade_and_append_only_audit.sql"
+      ],
+      "profile_overrides": {
+        "runtime-persistence-it": {
+          "expected": 9,
+          "classes": {
+            "com.example.sis.auth.BootstrapPersistenceCheck": 1,
+            "com.example.sis.auth.RuntimePersistenceCheck": 8
+          }
+        },
+        "demo-admin-persistence-it": {
+          "expected": 26,
+          "classes": {
+            "com.example.sis.auth.DemoAdminPersistenceCheck": 26
+          }
+        }
+      },
+      "expected": 187,
+      "testcases": {
+        "com.example.sis.persistence.PostgresPersistenceIT": [
+          "hibernateRejectsAMappingWithAMissingColumnWithoutCreatingIt",
+          "jpaWritesCommitAndSurviveACompleteApplicationRestart"
+        ],
+        "com.example.sis.student.persistence.StudentPersistenceCheck": [
+          "concurrentCanonicalEmailKeysHaveOneCommittedWinner",
+          "concurrentCanonicalStudentNumbersHaveOneCommittedWinner",
+          "duplicateEmailUpdateRollsBackEveryOtherChange",
+          "freshV2UsesApprovedIdentityAndStatusStorage",
+          "insertCommitsAndReadsBackThroughANewApplicationContext",
+          "invalidCompositeUpdateLeavesAllPersistedValuesUnchanged",
+          "invalidCreateDoesNotWriteARow",
+          "nfcAndCaseEmailVariantsCollideOnNormalizedKey",
+          "sqlStatusAndNotNullConstraintsAreAuthoritative",
+          "statusUpdateCommitsAndChangesNoOtherValues",
+          "studentNumberUniquenessIsCaseSensitive",
+          "trimmedNfcStudentNumbersCollideEvenForAnInactiveExistingStudent"
+        ],
+        "com.example.sis.course.persistence.CourseDepartmentPersistenceCheck": [
+          "committedCourseSurvivesNewApplicationContextWithSeparateCredits",
+          "concurrentNormalizedCodeCreationHasExactlyOneCommittedWinner",
+          "databaseEnforcesStatusAndRequiredValues",
+          "databaseRejectsNonpositiveAndNonfiniteCreditsIndependently",
+          "departmentNamesHaveNoUnapprovedUniquenessPolicy",
+          "freshV3UsesIdentityAndUnconstrainedSeparateNumerics",
+          "inactiveCoursePreservesHistoryAndContinuesReservingItsCode",
+          "invalidCompositeUpdatesLeaveEveryPersistedValueUnchanged",
+          "missingDepartmentIsRejectedByServiceAndDatabase",
+          "referencedDepartmentCannotBeDeletedAndNoCourseIsCascaded",
+          "trimmedNfcCaseVariantsCollideGloballyIncludingInactiveCourses",
+          "updateCommitsSeparateCreditsAndDepartmentWithoutChangingCode"
+        ],
+        "com.example.sis.course.persistence.CourseApplicationPersistenceCheck": [
+          "anEntirelyOmittedCommandPreservesAllPersistedFields",
+          "changingOnlyNameCommitsAndPreservesAllOmittedFields",
+          "committedCoursesListAndReadWithLoadedCorrectDepartmentAndCanonicalCodes",
+          "explicitNullRequiredValueRejectsTheWholePersistedUpdate(String)[1]",
+          "explicitNullRequiredValueRejectsTheWholePersistedUpdate(String)[2]",
+          "explicitNullRequiredValueRejectsTheWholePersistedUpdate(String)[3]",
+          "explicitNullRequiredValueRejectsTheWholePersistedUpdate(String)[4]",
+          "explicitNullRequiredValueRejectsTheWholePersistedUpdate(String)[5]",
+          "freshDatabaseMigratesV1ThroughV4AndValidatesJpaMappings",
+          "inactiveCourseRemainsInUnfilteredListAndIdReadbackWithoutDeletion",
+          "localAndEctsUpdatesAreIndependentAndPreserveExactPositiveDecimals(boolean)[1]",
+          "localAndEctsUpdatesAreIndependentAndPreserveExactPositiveDecimals(boolean)[2]",
+          "newOrAlreadyExistingCourseCodeWritesRejectOtherChangesBeforeAnyMutation(boolean)[1]",
+          "newOrAlreadyExistingCourseCodeWritesRejectOtherChangesBeforeAnyMutation(boolean)[2]",
+          "nonpositiveCreditRejectsAllOtherSubmittedChanges(boolean, String)[1]",
+          "nonpositiveCreditRejectsAllOtherSubmittedChanges(boolean, String)[2]",
+          "nonpositiveCreditRejectsAllOtherSubmittedChanges(boolean, String)[3]",
+          "nonpositiveCreditRejectsAllOtherSubmittedChanges(boolean, String)[4]",
+          "realUniqueConflictRollsBackAnEarlierPartialUpdateInTheSameTransaction",
+          "selectedDepartmentNameAndStatusChangesCommitWithoutChangingCodeOrCredits",
+          "unknownCourseReturnsEmptyWithoutCreatingCourseOrDepartment",
+          "unknownDepartmentRejectsOtherValidChangesWithoutPartialWrites"
+        ],
+        "com.example.sis.student.persistence.StudentApplicationPersistenceCheck": [
+          "activeToInactiveCommitsWithoutDeletionAndRemainsListed",
+          "anotherExistingStudentNumberIsRejectedAsAnImmutableWriteNotADatabaseUpdate",
+          "blankNameDoesNotPartiallyPersistEmailOrStatus",
+          "changingOnlyFirstNameCommitsAndKeepsEveryOmittedField",
+          "duplicateNormalizedEmailRollsBackNamesEmailAndStatusAtTheDatabaseBoundary",
+          "explicitlyNullRequiredFieldRejectsTheWholePersistedUpdate(String)[1]",
+          "explicitlyNullRequiredFieldRejectsTheWholePersistedUpdate(String)[2]",
+          "explicitlyNullRequiredFieldRejectsTheWholePersistedUpdate(String)[3]",
+          "explicitlyNullRequiredFieldRejectsTheWholePersistedUpdate(String)[4]",
+          "freshDatabaseMigratesV1ThroughV4AndValidatesJpaMappings",
+          "immutableStudentNumberWriteRejectsEveryOtherSubmittedChange",
+          "invalidEmailDoesNotPartiallyPersistOtherValidChanges",
+          "omittedFieldsRemainUnchangedIncludingAnEntirelyOmittedCommand",
+          "twoCommittedStudentsAppearInListAndReadWithCanonicalValuesAndGeneratedIds",
+          "unknownTargetHasExplicitEmptyResultAndCreatesNoRecord",
+          "validEmailPartialUpdateUsesNfcTrimAndRootLowercaseWithoutChangingOmittedFields"
+        ],
+        "com.example.sis.enrollment.persistence.EnrollmentPersistenceCheck": [
+          "beforeOpeningAndAfterClosingNeverInsert",
+          "capacityCannotBeNonpositiveOrBelowRetainedEnrollmentCount",
+          "capacityChangesWaitOnTheSameOfferingRowLock",
+          "clockIsResampledAfterWaitingForTheOfferingLock",
+          "committedEnrollmentIsVisibleOnAnIndependentConnection",
+          "concurrentDuplicatePairHasExactlyOneCommittedRow",
+          "createsAndReadsOfferingWithRealJpaReferences",
+          "deactivationRetainsHistoryAndOccupancyAndPreventsCascadeDeletion",
+          "freshV1ThroughV4HasIdentityOnlyReferencesAndUtcInstantColumns",
+          "fullOfferingKeepsExistingRowAndRejectsNewStudent",
+          "inactiveReferencesRejectWithoutCreatingRows(String)[1]",
+          "inactiveReferencesRejectWithoutCreatingRows(String)[2]",
+          "inactiveReferencesRejectWithoutCreatingRows(String)[3]",
+          "invalidSqlAfterInsertRollsBackTheWholeTransaction",
+          "offeringForeignKeysAreRealAndNoDeleteCascadeIsConfigured",
+          "realApplicationWiringCreatesThenReadsOnlyTheOwnersRegistration",
+          "rejectsUnknownReferencesInApplicationAndFkConstraints",
+          "repeatPairRejectedByPolicyAndDatabaseUniqueConstraint",
+          "sqlCapacityWindowAndStatusConstraintsRejectInvalidWrites",
+          "startInclusiveAndEndExclusiveUsePersistedInstants",
+          "twoStudentsRacingForLastSeatCannotOversubscribe"
+        ],
+        "com.example.sis.auth.AuthenticationPersistenceCheck": [
+          "accountDeactivationInvalidatesPreviouslyIssuedToken",
+          "foreignKeysUniquenessAndTimeChecksAreReal",
+          "freshV5ConstraintsAndMigrationChainAreApplied",
+          "inactiveAccountAndUnknownCredentialsCreateNoSessions",
+          "inactiveStudentWithActiveAccountCanLogin",
+          "loginPersistsSessionAndLogoutRevokesIt",
+          "persistedExpiryAndSessionAccountBindingAreEnforced",
+          "studentCanHaveOnlyOneAccountAndMultipleUnlinkedAccountsAreAllowed"
+        ],
+        "com.example.sis.auth.RoleMigrationPersistenceCheck": [
+          "existingV5AccountsRequireExplicitReviewedRolesBeforeV6AndPreserveThoseValues"
+        ],
+        "com.example.sis.auth.RolesPersistenceCheck": [
+          "instructorAccountUniquenessForeignKeyAndHistoryRetention",
+          "instructorPrivilegesDeniedWithoutBindingAndAfterUnlink",
+          "oldAdminPrincipalCannotSurviveLiveRoleChangeOrAccountDeactivation",
+          "realAdminProvisioningBindsInstructorAndRollsBackOnInvalidReference",
+          "roleNotNullAndSingleValueCheckHaveNoPrivilegeDefault"
+        ],
+        "com.example.sis.api.http.CourseOfferingHttpPersistenceCheck": [
+          "adminProvisionsReferencesCreatesAndReadsPersistedOfferingDto",
+          "deferredDatabaseCommitFailureRollsBackAndNeverReturns201",
+          "inactiveCourseRejectedWhileInactiveOfferingHistoryIsRetained",
+          "invalidReferencesCapacityAndWindowLeaveNoPartialOffering",
+          "nonAdminReferenceProvisioningReadWriteAndDemotedOrRevokedAdminAreDenied"
+        ],
+        "com.example.sis.api.http.EnrollmentHttpPersistenceCheck": [
+          "actorMutationWaitsForEnrollmentTransactionAndAppliesToNextRequest(String)[1]",
+          "actorMutationWaitsForEnrollmentTransactionAndAppliesToNextRequest(String)[2]",
+          "actorMutationWaitsForEnrollmentTransactionAndAppliesToNextRequest(String)[3]",
+          "adminPreservesTargetIdentityAndNoOtherRoleCanSelectAnOwner",
+          "allBusinessPoliciesApplyEquallyToStudentAndAdminWithoutPartialWrites",
+          "deferredCommitFailureNeverReturns201AndLeavesNoEnrollment",
+          "liveBindingRoleAndSessionOverrideTheEarlierToken",
+          "studentCreateReadAndListUseOnlyPersistedOwnerAndSafeDto",
+          "twoConcurrentHttpRequestsForOneSeatCommitExactlyOneEnrollment"
+        ],
+        "com.example.sis.api.http.StudentCourseHttpPersistenceCheck": [
+          "actualAdminCourseCrudKeepsDepartmentAndSeparateCredits",
+          "actualAdminStudentCreateReadListAndUpdateAreCommitted",
+          "duplicateAndInvalidPatchRollbackCompletelyInPostgres",
+          "inactiveStudentCanReadOwnRecordButCrossRecordListAndWritesAreDenied",
+          "staleAdminContextCannotWriteAfterRoleChangeOrRevocation"
+        ],
+        "com.example.sis.auth.BootstrapPersistenceCheck": [
+          "concurrentFirstAdminAndRepeatAttemptCannotCreateOrResetAnotherAdmin"
+        ],
+        "com.example.sis.auth.RuntimePersistenceCheck": [
+          "duplicateAccountRollsBackNewStudent",
+          "linkedInstructorCannotReadAdminReferencesOrUndeclaredDiscovery",
+          "onlyLiveAdminCanProvisionReferences",
+          "protectedLookupsExposeOnlyMinimalFields",
+          "revokedSessionAndUnboundInstructorCannotDiscover",
+          "studentAndAccountAreCommittedTogetherWithApprovedCanonicalization",
+          "studentDiscoveryUsesEligibilityWhileAdminRetainsHistory",
+          "unauthorizedStudentProvisioningCannotMutateEitherTable"
+        ],
+        "com.example.sis.grade.http.GradeHttpPersistenceCheck": [
+          "adminStudentUnboundAndUnassignedCannotReadOrMutateGrades",
+          "aliasesRemainUnimplementedAndSecurityHeadersAreNoStore",
+          "assignedOfferingAndRosterHaveExactWrappersAndFields",
+          "auditInsertFailureRollsBackCreateUpdateAndPublication",
+          "auditRecordsActorValuesStatesAndSamePhysicalTransaction",
+          "auditValueChecksRejectExcessScale",
+          "concurrentFirstCreatesSerializeToOne201AndOne409",
+          "concurrentStaleWritersCannotSilentlyOverwrite",
+          "correctionBackToPublishedValueHasCoherentStateAndRepeatPublishIsRejected",
+          "correctionsRequireReasonAndStudentSeesOnlyPreviousPublishedSnapshot",
+          "crossOfferingDenialPrecedesGradeExistenceAndAuthorizedMissingIs404",
+          "databaseRangeScaleVersionStateAndUniqueConstraintsRejectInvalidRows",
+          "existingPutRequiresVersionAndStaleOrDuplicateCreateCannotWrite",
+          "firstCreateHasLocationVersionZeroAndExplicitNulls",
+          "gradeAndAuditForeignKeysRestrictDeletesAndNoArtificialGradesExist",
+          "httpRangeAndScaleBoundariesRejectWithoutRounding",
+          "liveRoleBindingAssignmentAndSessionChangesInvalidateAccess",
+          "noGradeWithVersionIsConflictAndDoesNotCreate",
+          "publicationHasRequiredVersionAndRejectsStaleAndRepeatWithoutMutation",
+          "reasonIsRejectedOnEveryNeverPublishedOperation",
+          "revokedInactiveAndMissingSessionsAre401",
+          "runtimeAuditPrivilegesAndOwnerDefenseRejectMutation",
+          "secondPendingCorrectionRetainsLastPublishedValueAndTimestamp",
+          "unknownAndMalformedFieldsAre400AndErrorDtoIsSanitized"
+        ],
+        "com.example.sis.auth.MigrationLeasePersistenceCheck": [
+          "databaseGuardRefusesDdlWithoutTheLeaseAndFlywayStillMigrates",
+          "killedProcessAbortsItsDdlBeforeTheLeaseOpens",
+          "leaseHistoryLockAndMigrationShareOneSession",
+          "lostSessionLeavesNoLeaseEvenIfTheProcessSurvives",
+          "lostSessionStopsTheApplicationProcessAndRollsBack",
+          "migrationWaitsWhileProvisioningHoldsTheLock",
+          "nonSuperuserOwnerCannotSwitchTheGuardOff",
+          "queuedProvisionerGivesUpAndMigrationStillCompletes",
+          "realProvisioningWaitsForTheMigrationAndThenSucceeds",
+          "twoDeploymentsMigrateOneAfterTheOther"
+        ],
+        "com.example.sis.auth.DemoAdminPersistenceCheck": [
+          "canonicalMetadataComesFromVersionedMigrationsAndIgnoresData",
+          "committedIndependentWriterMakesDatabaseNotFresh",
+          "concurrentCreatesHaveExactlyOneSuccess",
+          "connectionTerminationRollsBack",
+          "constraintFailureRollsBack",
+          "createsVerifiesAndDoesNotMutateRows",
+          "databaseEnforcesVerifierReadOnly",
+          "eachBusinessTableRejectsExistingRows(String)[10]",
+          "eachBusinessTableRejectsExistingRows(String)[11]",
+          "eachBusinessTableRejectsExistingRows(String)[1]",
+          "eachBusinessTableRejectsExistingRows(String)[2]",
+          "eachBusinessTableRejectsExistingRows(String)[3]",
+          "eachBusinessTableRejectsExistingRows(String)[4]",
+          "eachBusinessTableRejectsExistingRows(String)[5]",
+          "eachBusinessTableRejectsExistingRows(String)[6]",
+          "eachBusinessTableRejectsExistingRows(String)[7]",
+          "eachBusinessTableRejectsExistingRows(String)[8]",
+          "eachBusinessTableRejectsExistingRows(String)[9]",
+          "freshnessAndInsertUseSamePhysicalTransaction",
+          "guardDriftRollsBackBeforeInsertion",
+          "independentWriterAfterTableLocksWaitsForCommit",
+          "independentWriterForcesBoundedLockTimeout",
+          "migrationSessionLeaseSharesAdvisoryKeyWithProvisioning",
+          "structuralGuardRejectsSuperuserInsideCreateTransaction",
+          "structuralPreflightCannotAuthorizeSuperuserOrAmbiguousTarget",
+          "verificationPreservesAllBusinessRowsAndRejectsInactiveOrLinkedAdmin"
+        ]
+      }
     }
   },
   "profiles": {
@@ -235,6 +544,59 @@
       "includes": [
         "**/GradeHttpPersistenceCheck.java"
       ]
+    },
+    "migration-lease-persistence-it": {
+      "expected": 10,
+      "classes": {
+        "com.example.sis.auth.MigrationLeasePersistenceCheck": 10
+      },
+      "databases": [
+        "sis_lease_"
+      ],
+      "url_variables": [
+        "SIS_MIGRATION_LEASE_URL"
+      ],
+      "includes": [
+        "**/MigrationLeasePersistenceCheck.java"
+      ]
+    },
+    "demo-admin-persistence-it": {
+      "expected": 24,
+      "classes": {
+        "com.example.sis.auth.DemoAdminPersistenceCheck": 24
+      },
+      "databases": [],
+      "url_variables": [],
+      "suite_database_prefix": "sis_demo_admin_",
+      "includes": [
+        "**/DemoAdminPersistenceCheck.java"
+      ]
+    }
+  },
+  "historical_sources": {
+    "126": {
+      "sha": "2df1fa19eed3f4a5b972f8ab5126f4a0730f3991",
+      "snapshot": "combined-runtime-v1-v6",
+      "inventory_file": "inventory-history/postgres-ci-2df1fa19eed3f4a5b972f8ab5126f4a0730f3991.json",
+      "inventory_sha256": "29709bc0584e1bb87da466713ddc6639407c99e45f770ed46e18f1c29300864a"
+    },
+    "127": {
+      "sha": "628d8145d58261aa639e9c3249b0777267c4f97a",
+      "runtimeCases": 9,
+      "inventory_file": "inventory-history/postgres-ci-628d8145d58261aa639e9c3249b0777267c4f97a.json",
+      "inventory_sha256": "b6e5dcaa989db16f1b70d7620d247f202ce1b8a5c487760161b8acc92c6558df"
+    },
+    "100": {
+      "sha": "64001b40a6fb2a759b21b84402d03b4948e7462d",
+      "snapshot": "combined-demo-admin-v1-v6",
+      "inventory_file": "inventory-history/postgres-ci-64001b40a6fb2a759b21b84402d03b4948e7462d.json",
+      "inventory_sha256": "c0f754e735a1d1d5b472539be50f9a3d9cf76e536be0c397c696dd0b7ccf7dae"
+    },
+    "103": {
+      "sha": "0742d279195f489ab3fd97b659c3ddb53a512d71",
+      "snapshot": "combined-grade-lease-v1-v7",
+      "inventory_file": "inventory-history/postgres-ci-0742d279195f489ab3fd97b659c3ddb53a512d71.json",
+      "inventory_sha256": "947fe4728734f0d10b853a18054d7d6acbc7d5b4113f74488f7cc36a41a3e8ef"
     }
   }
 }

@@ -93,6 +93,17 @@ class RuntimePersistenceCheck {
   // Existing guarded provisioning rejects instructor assignment without a valid binding.
   assertThrows(IllegalArgumentException.class,()->web.getBean(AccountProvisioningService.class).provision(actor(admin),"unbound-"+token(),PASSWORD,null,AccountRole.INSTRUCTOR,null));
  }
+ @Test void linkedInstructorCannotReadAdminReferencesOrUndeclaredDiscovery() throws Exception {
+  Long instructor=operator.instructor(actor(admin));String name="instructor-"+token();
+  web.getBean(AccountProvisioningService.class).provision(actor(admin),name,PASSWORD,null,AccountRole.INSTRUCTOR,instructor);
+  String jwt=auth.login(name,PASSWORD);
+  assertEquals(403,get("instructors",jwt).statusCode());
+  assertEquals(403,get("academic-terms",jwt).statusCode());
+  assertEquals(403,get("course-offerings",jwt).statusCode());
+  assertEquals(401,get("instructors",null).statusCode());
+  var rows=JSON.readTree(get("instructors",admin).body());
+  for(var row:rows)assertEquals(java.util.Set.of("id"),java.util.Set.copyOf(row.propertyNames()));
+ }
  @Test void unauthorizedStudentProvisioningCannotMutateEitherTable() {
   String name="unauthorized-"+token();student(name);var denied=actor(auth.login(name,PASSWORD));String number="DENIED-"+token();
   assertThrows(AccessDeniedException.class,()->operator.student(denied,number,"Demo","Student","denied-"+token()+"@example.test","denied-"+token(),PASSWORD));

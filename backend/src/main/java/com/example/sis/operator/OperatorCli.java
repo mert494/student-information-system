@@ -15,6 +15,7 @@ public final class OperatorCli {
     private OperatorCli() { }
     private static final Set<String> COMMANDS=Set.of("bootstrap","student","department","term","instructor");
     public static int run(String command,Console console) {
+        if("demo-admin".equals(command))return DemoAdminCommand.run(System.getenv());
         if(!COMMANDS.contains(command)) {System.err.println("Unsupported operator command");return 2;}
         if(console==null) {System.err.println("An interactive, non-echo password console is required");return 2;}
         try(var context=new SpringApplicationBuilder(SisFoundationApplication.class).web(WebApplicationType.NONE)
