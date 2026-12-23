@@ -29,7 +29,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-          cache-dependency-path: backend/pom.xml
+          cache-dependency-path: |
+            backend/pom.xml
+            backend/.mvn/wrapper/maven-wrapper.properties
       - name: Build, unit tests and JaCoCo 50 percent gate
         working-directory: backend
         shell: bash
@@ -41,6 +43,9 @@ jobs:
           python3 scripts/verify_coverage.py backend
           --coverage backend/target/site/jacoco/jacoco.xml
           --tests backend/target/surefire-reports
+      - name: Complete the shared Maven cache with the Failsafe plugin
+        working-directory: backend
+        run: ./mvnw -B -ntp -Ppostgres-it failsafe:help
       - name: Retain backend diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -151,7 +156,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-          cache-dependency-path: backend/pom.xml
+          cache-dependency-path: |
+            backend/pom.xml
+            backend/.mvn/wrapper/maven-wrapper.properties
       - name: Install PostgreSQL SQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Authenticated TCP readiness, fresh databases and exact Failsafe evidence
