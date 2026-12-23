@@ -17,6 +17,7 @@ ci = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ci)
 CONTRACT = json.loads(ci.CONTRACT.read_text())
 FOUNDATION = 'com.example.sis.persistence.PostgresPersistenceIT'
+DEMO = 'demo-admin-persistence-it'
 
 
 def report(folder, name=FOUNDATION, count=2, filename=None):
@@ -80,6 +81,31 @@ class InventoryTests(unittest.TestCase):
             value = ci.inventory(root)
             self.assertEqual(8, len(value['profiles'])); self.assertEqual(126, value['expected'])
             self.assertEqual(14, sum(len(item['databases']) for item in value['definitions'].values()))
+
+    def test_demo_admin_snapshot_requires_nine_profiles_and_all_150_checks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); fixture(root, 'combined-demo-admin-v1-v6')
+            value = ci.inventory(root)
+            self.assertEqual(9, len(value['profiles'])); self.assertEqual(150, value['expected'])
+            self.assertEqual(24, value['definitions'][DEMO]['expected'])
+            source = next((root / 'backend/src/test/java').rglob('DemoAdminPersistenceCheck.java')); source.unlink()
+            with self.assertRaises(ValueError): ci.inventory(root)
+
+    def test_demo_admin_source_without_its_profile_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); fixture(root, 'combined-demo-admin-v1-v6')
+            path = root / 'backend/pom.xml'; tree = ci.read_xml(path)
+            profiles = tree.find('m:profiles', ci.NS); profiles.remove(profiles[-1]); path.write_bytes(ET.tostring(tree))
+            with self.assertRaisesRegex(ValueError, 'outside the declared profile inventory'): ci.inventory(root)
+
+    def test_suite_owned_databases_need_a_safe_prefix_and_no_runner_databases(self):
+        for change in ({'suite_database_prefix': 'postgres'}, {'suite_database_prefix': ''}, {'suite_database_prefix': "sis_x';_"},
+                       {'databases': ['sis_demo_admin_'], 'url_variables': ['']}, {'suite_database_prefix': None}):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); fixture(root, 'combined-demo-admin-v1-v6'); contract = copy.deepcopy(CONTRACT)
+                contract['profiles'][DEMO].update(change)
+                path = root / 'contract.json'; path.write_text(json.dumps(contract))
+                with self.assertRaises(ValueError): ci.inventory(root, path)
 
     def test_partial_profiles_or_migrations_fail_without_fallback(self):
         for mutation in ('profile', 'migration', 'class', 'repeatable-migration'):
@@ -274,6 +300,37 @@ class OrchestrationTests(unittest.TestCase):
                 for path in out.iterdir(): self.assertNotIn(keys[0], path.read_text())
                 for folder in ('http-contract-reports', 'http-contract-guard-reports'):
                     self.assertTrue(list(out.glob(folder + '-TEST-*.xml')))
+
+    def test_demo_admin_profile_needs_a_fresh_server_and_one_database_per_case(self):
+        definition = CONTRACT['profiles'][DEMO]
+        for mode, before, after, expected in (('success', 0, 24, 0), ('used-server', 1, 24, 1), ('missing', 0, 23, 1), ('extra', 0, 25, 1)):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir()
+                env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='dummy_user',
+                           PGPASSWORD='dummy_password', SPRING_DATASOURCE_URL='jdbc:postgresql://other/unrelated')
+                maven = []
+                def execute(command, **kwargs):
+                    output = ''; error = ''
+                    if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                    if command[0] == 'psql' and 'pg_database' in command[-1]:
+                        count = after if maven else before
+                        output = 'postgres\nsis_demo_admin_foreign\n' + ''.join('sis_demo_admin_%032x\n' % n for n in range(count))
+                    if command[0] == 'java': error = 'openjdk version "21.0.1"'
+                    if command[0] == 'bash' and 'clean' in command:
+                        maven.append(dict(kwargs['env']))
+                        for name, count in definition['classes'].items():
+                            path = report(root / 'backend/target/failsafe-reports', name, count)
+                            os.utime(path, (time.time() + 1, time.time() + 1))
+                    return types.SimpleNamespace(returncode=0, stdout=output, stderr=error)
+                with patch.object(ci.subprocess, 'run', side_effect=execute):
+                    self.assertEqual(expected, ci.execute(root, DEMO, definition, out, env))
+                self.assertEqual(0 if mode == 'used-server' else 1, len(maven))
+                for given in maven:
+                    self.assertEqual('jdbc:postgresql://127.0.0.1:5432', given['SIS_DEMO_TEST_SERVER'])
+                    self.assertEqual(('yes', 'dummy_user', 'dummy_password'),
+                                     tuple(given['SIS_DEMO_TEST_' + key] for key in ('DISPOSABLE', 'USER', 'PASSWORD')))
+                    self.assertNotIn('SPRING_DATASOURCE_URL', given)
+                self.assertEqual(24 if mode == 'success' else 0, len(list(out.glob('*-migrations.log'))))
 
     def test_tokens_keys_and_credentials_are_removed_from_diagnostics(self):
         token = '.'.join(('eyJhbGciOiJIUzI1NiJ9', 'eyJhIjoxfQ', 'c2ln'))

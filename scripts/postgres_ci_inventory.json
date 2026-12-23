@@ -51,6 +51,28 @@
         "V5__create_account_session.sql",
         "V6__account_roles_instructor_link.sql"
       ]
+    },
+    "combined-demo-admin-v1-v6": {
+      "expected": 150,
+      "profiles": [
+        "postgres-it",
+        "student-persistence-it",
+        "course-persistence-it",
+        "application-persistence-it",
+        "enrollment-persistence-it",
+        "authentication-persistence-it",
+        "http-persistence-it",
+        "runtime-persistence-it",
+        "demo-admin-persistence-it"
+      ],
+      "migrations": [
+        "V1__technical_baseline.sql",
+        "V2__create_student.sql",
+        "V3__create_department_course.sql",
+        "V4__create_offering_enrollment.sql",
+        "V5__create_account_session.sql",
+        "V6__account_roles_instructor_link.sql"
+      ]
     }
   },
   "profiles": {
@@ -196,6 +218,18 @@
       "includes": [
         "**/BootstrapPersistenceCheck.java",
         "**/RuntimePersistenceCheck.java"
+      ]
+    },
+    "demo-admin-persistence-it": {
+      "expected": 24,
+      "classes": {
+        "com.example.sis.auth.DemoAdminPersistenceCheck": 24
+      },
+      "databases": [],
+      "url_variables": [],
+      "suite_database_prefix": "sis_demo_admin_",
+      "includes": [
+        "**/DemoAdminPersistenceCheck.java"
       ]
     }
   }

@@ -61,7 +61,12 @@ def inventory(root, contract_path=CONTRACT):
     required_classes = set()
     for name in profiles:
         definition = contract['profiles'][name]
-        if len(definition['databases']) != len(definition['url_variables']) or not definition['databases']:
+        suite_prefix = definition.get('suite_database_prefix')
+        if suite_prefix is not None:
+            # The suite creates one fresh database per case itself; execute() checks exactly that afterwards.
+            if not re.fullmatch(r'sis_[a-z_]+_', suite_prefix) or definition['databases'] or definition['url_variables']:
+                raise ValueError('Suite-owned databases need one safe prefix and no runner databases: ' + name)
+        elif len(definition['databases']) != len(definition['url_variables']) or not definition['databases']:
             raise ValueError('Every database needs an explicit URL mapping: ' + name)
         if not definition['classes'] or any(not isinstance(count, int) or count <= 0 for count in definition['classes'].values()):
             raise ValueError('Positive explicit class counts are required: ' + name)
@@ -181,9 +186,22 @@ def execute(root, profile, definition, out, env):
         databases = [prefix + secrets.token_hex(6) for prefix in definition['databases']]
         for database in databases:
             sql("CREATE DATABASE " + database + " ENCODING 'UTF8' TEMPLATE template0")
-        jdbc = lambda database: 'jdbc:postgresql://127.0.0.1:' + env['PGPORT'] + '/' + database
+        server = 'jdbc:postgresql://127.0.0.1:' + env['PGPORT']
+        jdbc = lambda database: server + '/' + database
+        suite_prefix = definition.get('suite_database_prefix')
+        def suite_databases():
+            names = sql('select datname from pg_database order by datname').split()
+            return [name for name in names if re.fullmatch(re.escape(suite_prefix) + '[0-9a-f]{32}', name)]
+        if suite_prefix:
+            if suite_databases():
+                raise ValueError('A new disposable server without earlier suite databases is required')
+            env.update(SIS_DEMO_TEST_DISPOSABLE='yes', SIS_DEMO_TEST_SERVER=server,
+                       SIS_DEMO_TEST_USER=env['PGUSER'], SIS_DEMO_TEST_PASSWORD=env['PGPASSWORD'])
+            env.pop('SPRING_DATASOURCE_URL', None)
+        else:
+            env['SPRING_DATASOURCE_URL'] = jdbc(databases[0])
         env.update(SPRING_DATASOURCE_USERNAME=env['PGUSER'], SPRING_DATASOURCE_PASSWORD=env['PGPASSWORD'],
-                   SPRING_DATASOURCE_URL=jdbc(databases[0]), SIS_STUDENT_PERSISTENCE_DISPOSABLE='yes',
+                   SIS_STUDENT_PERSISTENCE_DISPOSABLE='yes',
                    SIS_COURSE_PERSISTENCE_DISPOSABLE='yes', SIS_APPLICATION_PERSISTENCE_DISPOSABLE='yes', SIS_AUTH_ENABLED='false')
         env.pop('SPRING_PROFILES_ACTIVE', None)
         # Integration sources explicitly activate postgres; do not force it onto default-profile Surefire.
@@ -211,6 +229,11 @@ def execute(root, profile, definition, out, env):
         result['counts'] = verify_reports(root / 'backend/target/failsafe-reports', definition['classes'], started)
         if completed.returncode:
             raise ValueError('Maven build/Failsafe verify failed')
+        if suite_prefix:
+            databases = suite_databases()
+            if len(databases) != definition['expected']:
+                raise ValueError('Every suite case must create exactly one fresh database')
+            write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))
         for database in databases:
             env['PGDATABASE'] = database
             try:
