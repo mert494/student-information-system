@@ -1,0 +1,42 @@
+package com.example.sis.grade.domain;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.math.BigDecimal;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class GradeTest {
+    final Instant now=Instant.parse("2026-12-23T00:00:00Z");
+    GradeValue value(String text){return new GradeValue(new BigDecimal(text));}
+    Grade draft(){return Grade.create(7,value("70"),2,now);}
+    @ParameterizedTest @ValueSource(strings={"0","0.00","100","100.00","99.99","0.01","1E+2"})
+    void acceptsExactRangeAndNormalizesScaleWithoutRounding(String text){assertEquals(2,value(text).value().scale());}
+    @ParameterizedTest @ValueSource(strings={"-0.01","100.01","1.001","1.230","0.000","9999999999"})
+    void rejectsOutOfRangeAndExcessScale(String text){assertThrows(IllegalArgumentException.class,()->value(text));}
+    @Test void rejectsNullValue(){assertThrows(IllegalArgumentException.class,()->new GradeValue(null));}
+    @Test void initialDraftIsNotPublished(){var grade=draft();assertTrue(grade.hasUnpublishedChanges());assertTrue(grade.published().isEmpty());assertEquals(Grade.Action.CREATE,grade.history().getFirst().action());}
+    @Test void unpublishedDraftCanChangeWithoutReason(){var revised=draft().revise(value("75"),0,null,2,now);assertTrue(revised.published().isEmpty());assertEquals(value("75"),revised.draftValue());}
+    @Test void publishExposesOnlyExplicitlyPublishedValue(){var grade=draft().publish(0,2,now);assertFalse(grade.hasUnpublishedChanges());assertEquals(value("70"),grade.published().orElseThrow().value());}
+    @Test void correctionKeepsPreviousPublishedSnapshotUntilRepublication(){
+        var original=draft().publish(0,2,now);
+        var correction=original.revise(value("90"),1,"  corrected entry  ",2,now.plusSeconds(1));
+        assertTrue(correction.hasUnpublishedChanges());assertEquals(value("70"),correction.published().orElseThrow().value());
+        assertEquals(now,correction.published().orElseThrow().at());assertEquals("corrected entry",correction.history().getLast().reason());
+        assertEquals(value("70"),correction.history().getLast().oldValue());assertEquals(value("90"),correction.history().getLast().newValue());
+        assertEquals(now.plusSeconds(1),correction.history().getLast().at());
+        var republished=correction.publish(2,2,now.plusSeconds(2));assertEquals(value("90"),republished.published().orElseThrow().value());
+        assertEquals(value("70"),original.published().orElseThrow().value());assertEquals(2,original.history().size());
+    }
+    @Test void everyCorrectionAfterPublicationNeedsReason(){
+        var grade=draft().publish(0,2,now);
+        for(String reason:new String[]{null,"","  "})assertThrows(IllegalArgumentException.class,()->grade.revise(value("90"),1,reason,2,now));
+        var pending=grade.revise(value("90"),1,"first correction",2,now);
+        assertThrows(IllegalArgumentException.class,()->pending.revise(value("95"),2,null,2,now));
+        assertEquals(value("70"),pending.published().orElseThrow().value());
+    }
+    @Test void rejectsStaleVersion(){var grade=draft().revise(value("80"),0,null,2,now);assertThrows(Grade.VersionConflict.class,()->grade.revise(value("90"),0,null,2,now));assertThrows(Grade.VersionConflict.class,()->grade.publish(0,2,now));}
+    @Test void auditHistoryIsAppendOnlyAndCannotBeMutated(){var grade=draft().publish(0,2,now);assertThrows(UnsupportedOperationException.class,()->grade.history().clear());assertEquals(2,grade.history().size());assertEquals(2,grade.history().getLast().actorAccountId());}
+    @Test void auditRequiresAnActorAndTime(){assertThrows(IllegalArgumentException.class,()->Grade.create(1,value("0"),0,now));assertThrows(IllegalArgumentException.class,()->Grade.create(1,value("0"),1,null));}
+}
