@@ -80,8 +80,9 @@ class DemoAdminV7SecurityCheck {
         Long id=f.bootstrap.createFreshDemoV7ReviewCandidate("first",password,client->{
             f.guard().validate(client);pids.add(client.sql("select pg_backend_pid()::text||':'||txid_current()::text").query(String.class).single());
             if(calls.incrementAndGet()==2) {
-                var locks=client.sql("select c.relname||':'||l.mode from pg_locks l join pg_class c on c.oid=l.relation where l.pid=pg_backend_pid() and l.granted and c.relnamespace='public'::regnamespace and c.relname in ('grade','grade_audit','flyway_schema_history') order by 1").query(String.class).list();
-                assertTrue(locks.contains("grade:ShareRowExclusiveLock"));assertTrue(locks.contains("grade_audit:AccessShareLock"));assertTrue(locks.contains("flyway_schema_history:AccessShareLock"));
+                var locks=client.sql("select c.relname||':'||l.mode from pg_locks l join pg_class c on c.oid=l.relation where l.pid=pg_backend_pid() and l.granted and c.relnamespace='public'::regnamespace and c.relname in ('academic_term','account','course','course_offering','department','enrollment','flyway_schema_history','grade','grade_audit','instructor','session','student') order by 1").query(String.class).list();
+                for(String table:DemoAdminV7Locks.TABLES)assertTrue(locks.contains(table+":ShareRowExclusiveLock"),table);
+                assertEquals(DemoAdminV7Fixture.ROLE,client.sql("select current_user").query(String.class).single());
             }
         });
         assertEquals(pids.get(0),pids.get(1));assertEquals(pids.get(0).split(":")[1],f.jdbc.sql("select xmin::text from account where id=:id").param("id",id).query(String.class).single());
@@ -128,4 +129,91 @@ class DemoAdminV7SecurityCheck {
             assertTrue(f.jdbc.sql("select to_regclass('lease_loss_probe') is null").query(Boolean.class).single());
         }
     }
+    @Test void coordinatorCanLockAllTwelveTablesButHasNoAuditDmlOrOwnership() throws Exception {
+        try(var c=f.operator.getConnection();var s=c.createStatement()) {
+            c.setAutoCommit(false);s.execute("set local role sis_s404_coordinator");
+            for(String table:DemoAdminV7Locks.TABLES)s.execute("lock table public.\""+table+"\" in share row exclusive mode");
+            for(String privilege:List.of("SELECT","INSERT","UPDATE","DELETE","TRUNCATE","TRIGGER")) {
+                try(var r=s.executeQuery("select has_table_privilege(current_user,'public.grade_audit','"+privilege+"')")){assertTrue(r.next());assertFalse(r.getBoolean(1));}
+            }
+            c.rollback();
+        }
+        for(String command:List.of("select * from grade_audit","insert into grade_audit default values","update grade_audit set reason='x' where false","delete from grade_audit where false","truncate grade_audit","alter table grade_audit disable trigger grade_audit_append_only","create table unauthorized(id int)")) {
+            try(var c=f.operator.getConnection();var s=c.createStatement()) {
+                s.execute("set role sis_s404_coordinator");assertEquals("42501",assertThrows(SQLException.class,()->s.execute(command)).getSQLState(),command);
+            }
+        }
+        f.guard().preflight(f.operator,f.target);
+    }
+    @Test void coordinatorDmlGrantIsDeniedByAuthorityAndFingerprint() {
+        f.jdbc.sql("grant insert on grade_audit to sis_s404_coordinator").update();deny();
+    }
+    @Test void defaultPrivilegesAndGrantOptionsAreFingerprintInputs() {
+        String before=f.metadata();f.jdbc.sql("alter default privileges for role sis_s404_schema_owner in schema public grant select on tables to sis_s404_operator with grant option").update();
+        assertNotEquals(before,f.metadata());deny();
+    }
+    @Test void eventTriggerIsFingerprintInput() {
+        String before=f.metadata();f.jdbc.sql("create function public.review_ddl_event() returns event_trigger language plpgsql as $$ begin return; end $$").update();
+        f.jdbc.sql("create event trigger review_ddl_event on ddl_command_start execute function public.review_ddl_event()").update();
+        assertNotEquals(before,f.metadata());deny();
+    }
+    @Test void nonparticipantOperatorAndCoordinatorCannotDdlEvenWithAdvisoryLease() throws Exception {
+        for(String role:List.of(DemoAdminV7Fixture.ROLE,DemoAdminV7Locks.COORDINATOR))try(var c=f.operator.getConnection();var s=c.createStatement()) {
+            s.execute("set role "+role);s.execute("select pg_advisory_lock(5458259,1)");
+            for(String ddl:List.of("create table public.intruder(id int)","alter table public.grade add column intruder int","drop table public.grade_audit","alter schema public owner to sis_s404_operator"))
+                assertEquals("42501",assertThrows(SQLException.class,()->s.execute(ddl)).getSQLState());
+        }
+    }
+
+    @Test void historyContentionShowsApprovedOrderBeforeGradeLocks() throws Exception {
+        assertEquals(List.of("academic_term","account","course","course_offering","department","enrollment","flyway_schema_history","grade","grade_audit","instructor","session","student"),DemoAdminV7Locks.TABLES);
+        var pid=new java.util.concurrent.atomic.AtomicInteger();
+        try(var blocker=f.admin.getConnection();var s=blocker.createStatement();var pool=Executors.newSingleThreadExecutor()) {
+            blocker.setAutoCommit(false);s.execute("lock table flyway_schema_history in row exclusive mode");
+            var creation=pool.submit(()->f.bootstrap.createFreshDemoV7ReviewCandidate("first",password,client->{f.guard().validate(client);pid.set(client.sql("select pg_backend_pid()").query(Integer.class).single());}));
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(4);
+            while(!f.jdbc.sql("select exists(select 1 from pg_locks where pid=:pid and relation='flyway_schema_history'::regclass and mode='ShareRowExclusiveLock' and not granted)").param("pid",pid.get()).query(Boolean.class).single()) {
+                assertFalse(creation.isDone());assertTrue(System.nanoTime()<deadline);Thread.onSpinWait();
+            }
+            var actual=f.jdbc.sql("select c.relname from pg_locks l join pg_class c on c.oid=l.relation where l.pid=:pid and l.granted and l.mode='ShareRowExclusiveLock' order by c.relname").param("pid",pid.get()).query(String.class).list();
+            var first=new ArrayList<>(DemoAdminV7Locks.TABLES.subList(0,6));Collections.sort(first);assertEquals(first,actual);
+            blocker.commit();assertNotNull(creation.get(15,TimeUnit.SECONDS));
+        }
+    }
+    @Test void losingSamePhysicalLeaseConnectionRollsBackItsDdl() throws Exception {
+        try(var migration=f.admin.getConnection();var s=migration.createStatement()) {
+            migration.setAutoCommit(false);s.execute("select pg_advisory_lock(5458259,1)");
+            s.execute("create table same_connection_abort_probe(id int)");int pid;try(var r=s.executeQuery("select pg_backend_pid()")){assertTrue(r.next());pid=r.getInt(1);}
+            f.jdbc.sql("select pg_terminate_backend(:pid)").param("pid",pid).query(Boolean.class).single();
+            assertThrows(SQLException.class,migration::commit);
+            assertTrue(f.jdbc.sql("select to_regclass('same_connection_abort_probe') is null").query(Boolean.class).single());
+            assertTrue(f.jdbc.sql("select pg_try_advisory_xact_lock(5458259,1)").query(Boolean.class).single());
+        }
+    }
+    /** Primitive protocol probe only, not an accepted Flyway implementation. */
+    public static class LeaseProcessProbe {
+        public static void main(String[] args) throws Exception {
+            try(var c=DriverManager.getConnection(args[0],DemoAdminV7Fixture.LOGIN,DemoAdminV7Fixture.OP_PASSWORD);var s=c.createStatement()) {
+                c.setAutoCommit(false);s.execute("select pg_advisory_lock(5458259,1)");s.execute("select pg_sleep(5)");c.rollback();
+            }
+        }
+    }
+    @Test void killedProcessCannotLeaveAnUnleasedContinuingConnection() throws Exception {
+        var child=new ProcessBuilder(java.nio.file.Path.of(System.getProperty("java.home"),"bin","java").toString(),"-cp",System.getProperty("java.class.path"),LeaseProcessProbe.class.getName(),f.target)
+            .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        int pid=0;
+        try {
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
+            while(pid==0) {
+                pid=f.jdbc.sql("select pid from pg_stat_activity where datname=current_database() and usename=:login and query='select pg_sleep(5)' and state='active'").param("login",DemoAdminV7Fixture.LOGIN).query(Integer.class).optional().orElse(0);
+                assertTrue(child.isAlive());assertTrue(System.nanoTime()<deadline);Thread.onSpinWait();
+            }
+            assertTrue(f.jdbc.sql("select exists(select 1 from pg_locks where pid=:pid and classid=5458259 and objid=1 and objsubid=2 and granted and mode='ExclusiveLock')").param("pid",pid).query(Boolean.class).single());
+            child.destroyForcibly();assertTrue(child.waitFor(10,TimeUnit.SECONDS));assertNotEquals(0,child.exitValue());
+            deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
+            while(f.jdbc.sql("select exists(select 1 from pg_stat_activity where pid=:pid)").param("pid",pid).query(Boolean.class).single()) {assertTrue(System.nanoTime()<deadline);Thread.onSpinWait();}
+            assertTrue(f.jdbc.sql("select pg_try_advisory_xact_lock(5458259,1)").query(Boolean.class).single());assertEquals(0,f.accounts());
+        } finally {child.destroyForcibly();}
+    }
+
 }

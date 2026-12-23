@@ -42,9 +42,9 @@ public final class DemoAdminV7Fixture {
         String user=System.getenv().getOrDefault("SIS_DEMO_TEST_USER","postgres"),password=System.getenv().getOrDefault("SIS_DEMO_TEST_PASSWORD","isolated-test-only");
         String name="sis_s404_security_"+UUID.randomUUID().toString().replace("-","");target=server+"/"+name;
         try(var c=DriverManager.getConnection(server+"/postgres",user,password);var s=c.createStatement()){
-            for(String role:List.of(OWNER,ROLE,"sis_grade_runtime"))s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+role+"') THEN CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; END IF; END $$");
+            for(String role:List.of(OWNER,ROLE,"sis_grade_runtime",DemoAdminV7Locks.COORDINATOR))s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+role+"') THEN CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; END IF; END $$");
             s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+LOGIN+"') THEN CREATE ROLE "+LOGIN+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+OP_PASSWORD+"'; END IF; END $$");
-            s.execute("GRANT "+ROLE+" TO "+LOGIN);s.execute("CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0");
+            s.execute("GRANT "+ROLE+","+DemoAdminV7Locks.COORDINATOR+" TO "+LOGIN+" WITH INHERIT FALSE, SET TRUE");s.execute("CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0");
         }
         admin=new DriverManagerDataSource(target,user,password);jdbc=JdbcClient.create(admin);
         jdbc.sql("revoke all on database \""+name+"\" from public").update();
@@ -55,7 +55,8 @@ public final class DemoAdminV7Fixture {
         Flyway.configure().dataSource(migration).locations("classpath:db/migration").cleanDisabled(true).load().migrate();
         jdbc.sql("grant usage on schema public,sis_technical to "+ROLE).update();jdbc.sql("grant select on all tables in schema public,sis_technical to "+ROLE).update();
         jdbc.sql("grant insert on public.account to "+ROLE).update();jdbc.sql("grant usage on sequence public.account_id_seq to "+ROLE).update();
-        for(String table:List.of("academic_term","account","course","course_offering","department","enrollment","grade","instructor","session","student"))jdbc.sql("grant maintain on public.\""+table+"\" to "+ROLE).update();
+        jdbc.sql("grant usage on schema public to "+DemoAdminV7Locks.COORDINATOR).update();
+        for(String table:DemoAdminV7Locks.TABLES)jdbc.sql("grant maintain on public.\""+table+"\" to "+DemoAdminV7Locks.COORDINATOR).update();
         jdbc.sql("grant execute on function pg_catalog.pg_control_system() to "+ROLE).update();
         operator=new DriverManagerDataSource(target,LOGIN,OP_PASSWORD){@Override public Connection getConnection() throws SQLException {connections.incrementAndGet();var c=super.getConnection();try(var s=c.createStatement()){s.execute("set role "+ROLE);}return c;}};
         op=JdbcClient.create(operator);manager=new JdbcTransactionManager(operator);

@@ -5,7 +5,7 @@ from run_postgres_ci import verify_reports
 
 def verify(root,reports,started):
     contract=json.loads((root/'scripts/s404_v7_review_inventory.json').read_text())
-    if contract['scope']!='LOCAL_OPT_IN_REVIEW_ONLY_NOT_HOSTED_OR_ACTIVATION_ACCEPTANCE' or contract['cliEnabled'] is not False or contract['unapprovedV7LockPlan'] is not True:raise ValueError('Review/activation boundary missing')
+    if contract['scope']!='LOCAL_OPT_IN_REVIEW_ONLY_NOT_HOSTED_OR_ACTIVATION_ACCEPTANCE' or contract['cliEnabled'] is not False or contract['lockPlan']!='ARDA_FINAL_TWELVE_SRX' or contract['deploymentAcceptance'] is not False:raise ValueError('Review/activation boundary missing')
     actual=sorted(p.name for p in (root/'backend/src/main/resources/db/migration').glob('*.sql'))
     if actual!=sorted(contract['migrations']):raise ValueError('Unexpected migration inventory')
     resource=root/'backend/src/main/resources/demo-admin/security-metadata-v2.txt'

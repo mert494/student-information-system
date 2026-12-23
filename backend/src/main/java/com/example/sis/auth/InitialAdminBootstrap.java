@@ -45,12 +45,9 @@ public class InitialAdminBootstrap {
             throw new IllegalStateException("V7 requires the separately reviewed lock plan; legacy nine-table path denied");
         return createFreshDemo(username,password,guard,false);
     }
-    /** UNAPPROVED V7 LOCK PROPOSAL, isolated rehearsal only; no CLI invokes it.
-     * Keep the nine-table relative order. Add history ACCESS SHARE, Grade SHARE
-     * ROW EXCLUSIVE and audit ACCESS SHARE. Audit gets no write/MAINTAIN grants:
-     * the locked empty Grade parent plus its RESTRICT FK excludes audit inserts.
-     * Arda must approve this exact plan; E6 nonparticipant exclusion stays external.
-     */
+    /** Approved V7 twelve-table order; no CLI invokes this isolated candidate.
+     * Coordinator has MAINTAIN only, including audit/history; no audit DML.
+     * Deployment identity, fingerprint acceptance and E6 remain external gates. */
     public Long createFreshDemoV7ReviewCandidate(String username,String password,DemoAdminTransactionGuard guard) {
         return createFreshDemo(username,password,guard,true);
     }
@@ -62,14 +59,9 @@ public class InitialAdminBootstrap {
             guard.validate(jdbc);
             jdbc.sql("select pg_advisory_xact_lock(:namespace,:purpose)")
                     .param("namespace",0x534953).param("purpose",1).query((row,index)->true).single();
-            for(String table:DEMO_TABLES) {
+            if(v7Review)DemoAdminV7Locks.acquire(jdbc);
+            else for(String table:DEMO_TABLES)
                 jdbc.sql("lock table public.\""+table+"\" in share row exclusive mode").update();
-                if(v7Review && table.equals("enrollment")) {
-                    jdbc.sql("lock table public.flyway_schema_history in access share mode").update();
-                    jdbc.sql("lock table public.grade in share row exclusive mode").update();
-                    jdbc.sql("lock table public.grade_audit in access share mode").update();
-                }
-            }
             guard.validate(jdbc);
             if(jdbc.sql("select exists(select 1 from public.account where role='ADMIN')")
                     .query(Boolean.class).single())throw new AdminAlreadyExists();

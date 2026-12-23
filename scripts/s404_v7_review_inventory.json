@@ -1,6 +1,6 @@
 {
   "scope": "LOCAL_OPT_IN_REVIEW_ONLY_NOT_HOSTED_OR_ACTIVATION_ACCEPTANCE",
-  "baseGradeHead": "0103785a7cca53e4027295dc395a49bf74dd35c9",
+  "baseGradeHead": "c878e3aafa1f3256d5fb5203a53189cc008822c7",
   "source92": "f3c774ecb75db1ef93f6d41b34a328a3d9ad68e9",
   "hostedOwner": "PR100; unchanged, no additional automatic CI profile",
   "migrations": [
@@ -14,9 +14,9 @@
   ],
   "classes": {
     "com.example.sis.auth.DemoAdminPersistenceCheck": 26,
-    "com.example.sis.operator.DemoAdminV7SecurityCheck": 36
+    "com.example.sis.operator.DemoAdminV7SecurityCheck": 44
   },
-  "expected": 62,
+  "expected": 70,
   "migrationRows": [
     "1:1542557277:true",
     "2:-582323256:true",
@@ -26,7 +26,9 @@
     "6:991656864:true",
     "7:-1841633285:true"
   ],
-  "securityCandidateSha256": "e6d82599d5df82dc279d7b77efda33781b120bb0479a0a30fbc152c5b804f0c9",
-  "unapprovedV7LockPlan": true,
-  "cliEnabled": false
+  "securityCandidateSha256": "c9a0047556be2e76f8276740ab4481a400748028168fd7bb7d832ace86eaaa19",
+  "cliEnabled": false,
+  "lockPlan": "ARDA_FINAL_TWELVE_SRX",
+  "deploymentAcceptance": false,
+  "e6CompatibleHead": null
 }

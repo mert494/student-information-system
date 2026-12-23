@@ -31,10 +31,12 @@ class DemoAdminPersistenceCheck {
         assertTrue(server.startsWith("jdbc:postgresql://127.0.0.1:"));
         String database="sis_demo_admin_"+java.util.UUID.randomUUID().toString().replace("-","");
         try(var connection=DriverManager.getConnection(server+"/postgres",databaseUser,databasePassword);
-            var statement=connection.createStatement()) {statement.execute("create database "+database);}
+            var statement=connection.createStatement()) {statement.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='sis_s404_coordinator') THEN CREATE ROLE sis_s404_coordinator NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; END IF; END $$");statement.execute("create database "+database);}
         target=server+"/"+database;
         data=new DriverManagerDataSource(target,databaseUser,databasePassword);
         Flyway.configure().dataSource(data).locations("classpath:db/migration").load().migrate();
+        var setup=JdbcClient.create(data);setup.sql("grant usage on schema public to sis_s404_coordinator").update();
+        for(String table:DemoAdminV7Locks.TABLES)setup.sql("grant maintain on public.\""+table+"\" to sis_s404_coordinator").update();
         jdbc=JdbcClient.create(data);var store=new AccountSessionStore(jdbc);var hashing=new PasswordHashing();
         var manager=new JdbcTransactionManager(data);
         bootstrap=new InitialAdminBootstrap(jdbc,store,hashing,manager);

@@ -3,11 +3,11 @@
 Implements the findings in [Arda's review6485436019](https://github.com/mert494/student-information-system/pull/92#pullrequestreview-6485436019) and [Barış's evaluation8007336904](https://github.com/mert494/student-information-system/pull/92#issuecomment-8007336904).
 Depends on #94's V7 source; carries forward #92's closed implementation. This is an isolated review successor, not an activation or merge decision. Do not apply #92 twice.
 
-## Arda: explicit V7 lock decision required
+## Arda final V7 lock order
 
-`createFreshDemo` retains the legacy nine-table implementation and rejects V7. The separate `createFreshDemoV7ReviewCandidate` is unwired from the CLI and tests this **unapproved** plan:
+`createFreshDemo` retains the legacy nine-table implementation and rejects V7. The separate `createFreshDemoV7ReviewCandidate` is unwired from the CLI and implements the final twelve-table plan recorded in [the relayed decision](Arda_Final_F94_S404_Decision.md); the GitHub decision URL is pending:
 
-| Order | Table | Proposed mode |
+| Order | Table | Approved mode |
 | --- | --- | --- |
 | 1 | academic_term | SHARE ROW EXCLUSIVE |
 | 2 | account | SHARE ROW EXCLUSIVE |
@@ -15,15 +15,14 @@ Depends on #94's V7 source; carries forward #92's closed implementation. This is
 | 4 | course_offering | SHARE ROW EXCLUSIVE |
 | 5 | department | SHARE ROW EXCLUSIVE |
 | 6 | enrollment | SHARE ROW EXCLUSIVE |
-| 7 | flyway_schema_history | ACCESS SHARE |
+| 7 | flyway_schema_history | SHARE ROW EXCLUSIVE |
 | 8 | grade | SHARE ROW EXCLUSIVE |
-| 9 | grade_audit | ACCESS SHARE |
+| 9 | grade_audit | SHARE ROW EXCLUSIVE |
 | 10 | instructor | SHARE ROW EXCLUSIVE |
 | 11 | session | SHARE ROW EXCLUSIVE |
 | 12 | student | SHARE ROW EXCLUSIVE |
 
-The original nine-table relative order is preserved. GradeAudit is still append-only: no UPDATE/DELETE/TRUNCATE/MAINTAIN grant is added. The candidate uses SELECT for its ACCESS SHARE lock and the locked, empty Grade parent plus immutable RESTRICT FK to exclude audit insertion. The test-only operator role uses MAINTAIN for the other business-table locks and INSERT only on Account. This privilege/lock design needs Arda's explicit review; it is not silently treated as approved.
-PostgreSQL18 [LOCK privilege rules](https://www.postgresql.org/docs/18/sql-lock.html#SQL-LOCK-NOTES) explain why SELECT/INSERT alone cannot acquire the stronger audit lock. History ACCESS SHARE does not exclude a nonparticipant history writer: E6 remains mandatory.
+The separate NOLOGIN/NOSUPERUSER/NOBYPASSRLS `sis_s404_coordinator` has MAINTAIN on exactly these twelve tables, USAGE on public, and no table SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER. The login has SET permission with INHERIT FALSE and ADMIN FALSE. On the same transaction/connection, the operator validates authority and takes the exclusive advisory lease, switches locally to coordinator for the ordered locks, then switches back before freshness and Account insertion. The ordinary operator has no audit MAINTAIN/DML; `sis_grade_runtime` retains audit SELECT/INSERT only. All twelve SRX locks, the before-history intermediate lock set, coordinator SQL-denial, trigger defense and transaction identity are tested on PostgreSQL18.7. MAINTAIN also permits PostgreSQL maintenance operations; this role is never exposed to an HTTP/CLI entry point or accepted as deployment authority.
 
 ## Source authority and independent resource witness
 
@@ -39,10 +38,16 @@ Barış's unnamed-UID finding is addressed by `backend/Dockerfile.s404-review`: 
 
 ## E6 and test boundaries
 
-The source keeps `(0x534953,1)`, one provisioning transaction,5s lock/30s statement timeout and read-only REPEATABLE_READ verification. Tests include session/xact lease contention, explicit rollback/connection close after lease loss, and two counterexamples: a separate migration connection survives lease loss; a privileged nonparticipant can perform DDL despite the advisory lock. These passing counterexample tests prove why E6 remains blocked. No partial Flyway strategy or startup bean is installed; Barış's lease/fencing HEAD is still missing.
+The source template is [s404_coordinator_authority.sql](../../scripts/s404_coordinator_authority.sql); runtime/startup never installs it. The coordinator has no inherited role memberships; the login membership explicitly disables inheritance.
+
+The source keeps `(0x534953,1)`, one provisioning transaction,5s lock/30s statement timeout and read-only REPEATABLE_READ verification. Tests include session/xact lease contention, explicit rollback/connection close after lease loss, and two counterexamples: a separate migration connection survives lease loss; a privileged nonparticipant can perform DDL despite the advisory lock. These passing counterexample tests prove why E6 remains blocked. No partial Flyway strategy or startup bean is installed; Barış's #102 HEAD `242a07e6cb7af30e34410aa01d05c926fc5e90d6` was inspected. It uses shared leases, contradicting the final exclusive same-connection decision, and is therefore NOT integrated. Same-connection termination/process-kill probes here validate the primitive protocol, not Flyway acceptance.
 
 Local review inventory: [exact classes/counts](../../scripts/s404_v7_review_inventory.json). Run the two classes with the existing Failsafe plugin override on a new explicitly owned PostgreSQL18.7 server, then validate XML with `verify_s404_v7_reports.py --started-at <actual start epoch>`. Signature/observer unit fixtures are separate from PostgreSQL evidence. The Docker witness tool requires `--confirm-disposable CREATE_NEW_ONLY`, creates only unique labelled empty resources and exposes no host PostgreSQL port.
 
-#100 remains the owner of hosted provisioning integration. POM, automatic CI inventory, runner and workflow are unchanged from #94. The local V7 class now has26 cases (including Grade/Audit freshness) and changes account/session cases to non-ADMIN rows with exact `DatabaseNotFresh` expectations; Barış must reconcile #100's24-case count on integration. No local proof is labelled hosted acceptance. #90's127 and historical126 remain bound to their own source SHAs.
+#100 remains the owner of hosted provisioning integration. POM and automatic provisioning CI inventory remain unchanged; inherited #94 HTTP-schema validation is carried forward once. The local V7 class now has26 cases (including Grade/Audit freshness) and changes account/session cases to non-ADMIN rows with exact `DatabaseNotFresh` expectations; Barış must reconcile #100's24-case count on integration. No local proof is labelled hosted acceptance. #90's127 and historical126 remain bound to their own source SHAs.
 
-CLI remains unconditionally closed before Spring/DataSource/Flyway. Outstanding: Arda's V7 lock/authority/attestation/final fingerprint review; independently enrolled E3/E5 values; Barış's complete E6 abort/fencing/nonparticipant exclusion; Ahmet's independent reproduction. No existing SIS DB/volume is used, no production migration, deployment, merge or force push.
+CLI remains unconditionally closed before Spring/DataSource/Flyway. Outstanding: final coordinator authority/attestation/fingerprint acceptance; independently enrolled E3/E5 values; Barış's complete E6 abort/fencing/nonparticipant exclusion; Ahmet's independent reproduction. No existing SIS DB/volume is used, no production migration, deployment, merge or force push.
+
+## Restore result and retained rejection
+
+The standalone `DemoAdminV7RestoreProbe` uses only its own new empty source/restore databases and actual pg_dump/psql with owner/ACL commands retained. Owners, ACLs/grant options, audit trigger/UPDATE/DELETE/TRUNCATE defense and all seven history checksums survive. PostgreSQL18.7 deparses fifteen CHECK definitions differently after restore (casts/parentheses), so the exact structural/security fingerprint differs. The trusted manifest is not relaxed or regenerated from the restored target; target-identity and exact-schema guards continue rejecting it. Restore-equivalence canonicalization requires a separately reviewed technical decision. The probe is outside hosted provisioning inventory and is not actual target/restore acceptance.

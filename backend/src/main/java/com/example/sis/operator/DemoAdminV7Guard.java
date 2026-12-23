@@ -27,6 +27,17 @@ public final class DemoAdminV7Guard implements DemoAdminTransactionGuard {
                 has_schema_privilege(current_user,'public','CREATE') or has_schema_privilege(current_user,'sis_technical','CREATE')
                 """).query((rs,n)->List.of(rs.getString(1),rs.getString(2),rs.getBoolean(3),rs.getBoolean(4))).single();
         if(!roles.equals(List.of(role,login,false,false)))deny();
+        String coordinator=com.example.sis.auth.DemoAdminV7Locks.COORDINATOR;
+        if(!jdbc.sql("select exists(select 1 from pg_roles where rolname=:role and not (rolsuper or rolcanlogin or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication))")
+                .param("role",coordinator).query(Boolean.class).single())deny();
+        if(!jdbc.sql("select exists(select 1 from pg_auth_members where roleid=(select oid from pg_roles where rolname=:role) and member=(select oid from pg_roles where rolname=session_user) and set_option and not inherit_option and not admin_option)")
+                .param("role",coordinator).query(Boolean.class).single())deny();
+        for(String table:com.example.sis.auth.DemoAdminV7Locks.TABLES) {
+            if(!jdbc.sql("select has_table_privilege(:role,:table,'MAINTAIN') and not has_table_privilege(:role,:table,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')")
+                    .param("role",coordinator).param("table","public."+table).query(Boolean.class).single())deny();
+        }
+        if(jdbc.sql("select has_schema_privilege(:role,'public','CREATE') or has_schema_privilege(:role,'sis_technical','CREATE') or has_database_privilege(:role,current_database(),'CREATE,TEMP')")
+                .param("role",coordinator).query(Boolean.class).single())deny();
         if(!jdbc.sql("select current_schema()='public' and current_setting('session_replication_role')='origin' and not has_parameter_privilege(current_user,'session_replication_role','SET') and not has_database_privilege(current_user,current_database(),'CREATE,TEMP')").query(Boolean.class).single())deny();
         if(jdbc.sql("select exists(select 1 from pg_class where relnamespace in('public'::regnamespace,'sis_technical'::regnamespace) and relowner=(select oid from pg_roles where rolname=current_user))").query(Boolean.class).single())deny();
         if(jdbc.sql("select exists(select 1 from pg_trigger where tgrelid='public.grade_audit'::regclass and tgname='grade_audit_append_only' and not tgisinternal and tgenabled='O')").query(Boolean.class).single()!=true)deny();
