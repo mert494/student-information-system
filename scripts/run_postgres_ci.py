@@ -4,6 +4,7 @@ No Docker provisioning/deletion, application behavior or database schema is impl
 GitHub Actions owns the ephemeral PostgreSQL service; credentials come only from its environment.
 """
 import argparse
+import copy
 import base64
 import hashlib
 import html
@@ -18,6 +19,23 @@ import xml.etree.ElementTree as ET
 
 NS = {'m': 'http://maven.apache.org/POM/4.0.0'}
 CONTRACT = Path(__file__).with_name('postgres_ci_inventory.json')
+
+def snapshot_definitions(contract, snapshot):
+    selected=contract['snapshots'][snapshot]
+    overrides=selected.get('profile_overrides',{})
+    if set(overrides)-set(selected['profiles']):raise ValueError('Override outside snapshot profiles')
+    result={name:copy.deepcopy(contract['profiles'][name]) for name in selected['profiles']}
+    for name,change in overrides.items():
+        if set(change)!={'expected','classes'}:raise ValueError('Only explicit testcase count/identity overrides permitted')
+        result[name].update(copy.deepcopy(change))
+    if 'testcases' in selected:
+        cases=selected['testcases']
+        if set(cases)!={c for d in result.values() for c in d['classes']}:raise ValueError('Exact testcase inventory incomplete')
+        for definition in result.values():
+            for name,count in definition['classes'].items():
+                if not isinstance(cases[name],list) or len(cases[name])!=count or len(set(cases[name]))!=count or not all(isinstance(x,str) and x for x in cases[name]):raise ValueError('Invalid exact testcase inventory')
+            definition['testcases']={name:cases[name] for name in definition['classes']}
+    return result
 
 
 def read_xml(path):
@@ -58,10 +76,16 @@ def inventory(root, contract_path=CONTRACT):
         raise ValueError('Unapproved/incomplete profile or migration inventory; no suites may be silently skipped')
     snapshot = matches[0]
     profiles = contract['snapshots'][snapshot]['profiles']
+    definitions = snapshot_definitions(contract, snapshot)
     required_classes = set()
     for name in profiles:
-        definition = contract['profiles'][name]
-        if len(definition['databases']) != len(definition['url_variables']) or not definition['databases']:
+        definition = definitions[name]
+        suite_prefix = definition.get('suite_database_prefix')
+        if suite_prefix is not None:
+            # The suite creates one fresh database per case itself; execute() checks exactly that afterwards.
+            if not re.fullmatch(r'sis_[a-z_]+_', suite_prefix) or definition['databases'] or definition['url_variables']:
+                raise ValueError('Suite-owned databases need one safe prefix and no runner databases: ' + name)
+        elif len(definition['databases']) != len(definition['url_variables']) or not definition['databases']:
             raise ValueError('Every database needs an explicit URL mapping: ' + name)
         if not definition['classes'] or any(not isinstance(count, int) or count <= 0 for count in definition['classes'].values()):
             raise ValueError('Positive explicit class counts are required: ' + name)
@@ -82,14 +106,14 @@ def inventory(root, contract_path=CONTRACT):
             source = root / 'backend/src/test/java' / (class_name.replace('.', '/') + '.java')
             if source.is_file() and class_name not in required_classes:
                 raise ValueError('Integration source exists outside the declared profile inventory: ' + class_name)
-    total = sum(contract['profiles'][name]['expected'] for name in profiles)
+    total = sum(definitions[name]['expected'] for name in profiles)
     if total != contract['snapshots'][snapshot]['expected']:
         raise ValueError('Snapshot total differs from its reviewed explicit count')
     return {'snapshot': snapshot, 'profiles': profiles, 'expected': total,
-            'definitions': {name: contract['profiles'][name] for name in profiles}}
+            'definitions': definitions}
 
 
-def verify_reports(folder, expected_classes, started=None):
+def verify_reports(folder, expected_classes, started=None, expected_cases=None):
     """Validate root counts AND actual testcases. Duplicate, stale or foreign suites never count."""
     reports = sorted(folder.glob('TEST-*.xml'))
     if not reports:
@@ -121,6 +145,8 @@ def verify_reports(folder, expected_classes, started=None):
             identities.add(identity)
             if any(case.find(key) is not None for key in ('failure', 'error', 'skipped', 'flakyFailure', 'flakyError')):
                 raise ValueError('Unreported failed/errored/skipped testcase')
+        if expected_cases is not None and {identity[1] for identity in identities}!=set(expected_cases.get(name,[])):
+            raise ValueError('Testcase identities differ from exact source inventory: '+name)
         classes[name] = counts['tests']
     if classes != expected_classes:
         raise ValueError('Required integration suite missing')
@@ -181,9 +207,22 @@ def execute(root, profile, definition, out, env):
         databases = [prefix + secrets.token_hex(6) for prefix in definition['databases']]
         for database in databases:
             sql("CREATE DATABASE " + database + " ENCODING 'UTF8' TEMPLATE template0")
-        jdbc = lambda database: 'jdbc:postgresql://127.0.0.1:' + env['PGPORT'] + '/' + database
+        server = 'jdbc:postgresql://127.0.0.1:' + env['PGPORT']
+        jdbc = lambda database: server + '/' + database
+        suite_prefix = definition.get('suite_database_prefix')
+        def suite_databases():
+            names = sql('select datname from pg_database order by datname').split()
+            return [name for name in names if re.fullmatch(re.escape(suite_prefix) + '[0-9a-f]{32}', name)]
+        if suite_prefix:
+            if suite_databases():
+                raise ValueError('A new disposable server without earlier suite databases is required')
+            env.update(SIS_DEMO_TEST_DISPOSABLE='yes', SIS_DEMO_TEST_SERVER=server,
+                       SIS_DEMO_TEST_USER=env['PGUSER'], SIS_DEMO_TEST_PASSWORD=env['PGPASSWORD'])
+            env.pop('SPRING_DATASOURCE_URL', None)
+        else:
+            env['SPRING_DATASOURCE_URL'] = jdbc(databases[0])
         env.update(SPRING_DATASOURCE_USERNAME=env['PGUSER'], SPRING_DATASOURCE_PASSWORD=env['PGPASSWORD'],
-                   SPRING_DATASOURCE_URL=jdbc(databases[0]), SIS_STUDENT_PERSISTENCE_DISPOSABLE='yes',
+                   SIS_STUDENT_PERSISTENCE_DISPOSABLE='yes',
                    SIS_COURSE_PERSISTENCE_DISPOSABLE='yes', SIS_APPLICATION_PERSISTENCE_DISPOSABLE='yes', SIS_AUTH_ENABLED='false')
         env.pop('SPRING_PROFILES_ACTIVE', None)
         # Integration sources explicitly activate postgres; do not force it onto default-profile Surefire.
@@ -208,9 +247,14 @@ def execute(root, profile, definition, out, env):
         completed = subprocess.run(command, cwd=root / 'backend', env=env, capture_output=True, text=True)
         write('build.log', completed.stdout + completed.stderr)
         result['maven_exit'] = completed.returncode
-        result['counts'] = verify_reports(root / 'backend/target/failsafe-reports', definition['classes'], started)
+        result['counts'] = verify_reports(root / 'backend/target/failsafe-reports', definition['classes'], started,definition.get('testcases'))
         if completed.returncode:
             raise ValueError('Maven build/Failsafe verify failed')
+        if suite_prefix:
+            databases = suite_databases()
+            if len(databases) != definition['expected']:
+                raise ValueError('Every suite case must create exactly one fresh database')
+            write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))
         for database in databases:
             env['PGDATABASE'] = database
             try:

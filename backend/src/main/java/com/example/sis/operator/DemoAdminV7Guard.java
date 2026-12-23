@@ -27,6 +27,13 @@ public final class DemoAdminV7Guard implements DemoAdminTransactionGuard {
                 has_schema_privilege(current_user,'public','CREATE') or has_schema_privilege(current_user,'sis_technical','CREATE')
                 """).query((rs,n)->List.of(rs.getString(1),rs.getString(2),rs.getBoolean(3),rs.getBoolean(4))).single();
         if(!roles.equals(List.of(role,login,false,false)))deny();
+        if(!jdbc.sql("""
+                select exists(select 1 from pg_event_trigger e join pg_proc p on p.oid=e.evtfoid
+                where e.evtname='sis_require_migration_lease' and e.evtevent='ddl_command_start' and e.evtenabled='O'
+                and p.oid='public.require_migration_lease()'::regprocedure and e.evtowner=p.proowner
+                and pg_get_userbyid(p.proowner) not in(current_user,session_user)
+                and not exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0))
+                """).query(Boolean.class).single())deny();
         String coordinator=com.example.sis.auth.DemoAdminV7Locks.COORDINATOR;
         if(!jdbc.sql("select exists(select 1 from pg_roles where rolname=:role and not (rolsuper or rolcanlogin or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication))")
                 .param("role",coordinator).query(Boolean.class).single())deny();

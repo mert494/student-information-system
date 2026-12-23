@@ -29,27 +29,27 @@ class DemoAdminV7SecurityCheck {
     }
     @Test void superuserConnectionIsDenied() {assertThrows(IllegalArgumentException.class,()->f.guard().preflight(f.admin,f.target));assertEquals(0,f.accounts());}
     @Test void wrongExpectedRoleIsDenied() {var g=new DemoAdminV7Guard(DemoAdminTrustedSchema.candidate(),f.attest(),f.payload,f.signature,f.target,"wrong_role",DemoAdminV7Fixture.LOGIN);assertThrows(IllegalArgumentException.class,()->g.preflight(f.operator,f.target));}
-    @Test void bypassRlsAttributeIsDenied() {f.jdbc.sql("alter role "+DemoAdminV7Fixture.ROLE+" bypassrls").update();try{deny();}finally{f.jdbc.sql("alter role "+DemoAdminV7Fixture.ROLE+" nobypassrls").update();}}
-    @Test void createRoleAuthorityIsDenied() {f.jdbc.sql("alter role "+DemoAdminV7Fixture.ROLE+" createrole").update();try{deny();}finally{f.jdbc.sql("alter role "+DemoAdminV7Fixture.ROLE+" nocreaterole").update();}}
-    @Test void modifiedColumnAclChangesFingerprint() {String before=f.metadata();f.jdbc.sql("grant update(username_normalized) on account to "+DemoAdminV7Fixture.ROLE).update();assertNotEquals(before,f.metadata());deny();}
-    @Test void publicAuditGrantChangesFingerprint() {String before=f.metadata();f.jdbc.sql("grant select on grade_audit to public").update();assertNotEquals(before,f.metadata());deny();}
-    @Test void auditRuntimeUpdateGrantIsDenied() {f.jdbc.sql("grant update on grade_audit to sis_grade_runtime").update();deny();}
-    @Test void schemaOwnershipChangeIsDenied() {f.jdbc.sql("alter schema public owner to "+DemoAdminV7Fixture.ROLE).update();deny();}
+    @Test void bypassRlsAttributeIsDenied() {f.ddl("alter role "+DemoAdminV7Fixture.ROLE+" bypassrls");try{deny();}finally{f.ddl("alter role "+DemoAdminV7Fixture.ROLE+" nobypassrls");}}
+    @Test void createRoleAuthorityIsDenied() {f.ddl("alter role "+DemoAdminV7Fixture.ROLE+" createrole");try{deny();}finally{f.ddl("alter role "+DemoAdminV7Fixture.ROLE+" nocreaterole");}}
+    @Test void modifiedColumnAclChangesFingerprint() {String before=f.metadata();f.ddl("grant update(username_normalized) on account to "+DemoAdminV7Fixture.ROLE);assertNotEquals(before,f.metadata());deny();}
+    @Test void publicAuditGrantChangesFingerprint() {String before=f.metadata();f.ddl("grant select on grade_audit to public");assertNotEquals(before,f.metadata());deny();}
+    @Test void auditRuntimeUpdateGrantIsDenied() {f.ddl("grant update on grade_audit to sis_grade_runtime");deny();}
+    @Test void schemaOwnershipChangeIsDenied() {f.ddl("alter schema public owner to "+DemoAdminV7Fixture.ROLE);deny();}
     @Test void roleMembershipChangesFingerprint() {
-        String before=f.metadata();f.jdbc.sql("grant "+DemoAdminV7Fixture.OWNER+" to "+DemoAdminV7Fixture.ROLE).update();
-        try{assertNotEquals(before,f.metadata());deny();}finally{f.jdbc.sql("revoke "+DemoAdminV7Fixture.OWNER+" from "+DemoAdminV7Fixture.ROLE).update();}
+        String before=f.metadata();f.ddl("grant "+DemoAdminV7Fixture.OWNER+" to "+DemoAdminV7Fixture.ROLE);
+        try{assertNotEquals(before,f.metadata());deny();}finally{f.ddl("revoke "+DemoAdminV7Fixture.OWNER+" from "+DemoAdminV7Fixture.ROLE);}
     }
-    @Test void rlsPolicyAndFlagsChangeFingerprint() {String before=f.metadata();f.jdbc.sql("alter table grade enable row level security").update();f.jdbc.sql("create policy unexpected on grade using (true)").update();assertNotEquals(before,f.metadata());deny();}
-    @Test void extensionChangeIsDenied() {String before=f.metadata();f.jdbc.sql("create extension hstore").update();assertNotEquals(before,f.metadata());deny();}
-    @Test void unexpectedSchemaIsDenied() {f.jdbc.sql("create schema unexpected").update();deny();}
+    @Test void rlsPolicyAndFlagsChangeFingerprint() {String before=f.metadata();f.ddl("alter table grade enable row level security");f.ddl("create policy unexpected on grade using (true)");assertNotEquals(before,f.metadata());deny();}
+    @Test void extensionChangeIsDenied() {String before=f.metadata();f.ddl("create extension hstore");assertNotEquals(before,f.metadata());deny();}
+    @Test void unexpectedSchemaIsDenied() {f.ddl("create schema unexpected");deny();}
     @Test void wrongMigrationChecksumIsDenied() {f.jdbc.sql("update flyway_schema_history set checksum=0 where version='7'").update();deny();}
     @Test void missingOrExtraMigrationIsDenied() {f.jdbc.sql("delete from flyway_schema_history where version='7'").update();deny();}
     @Test void unexpectedMigrationHistoryRowIsDenied() {f.jdbc.sql("insert into flyway_schema_history(installed_rank,version,description,type,script,checksum,installed_by,execution_time,success) values (8,'8','unexpected','SQL','V8__unexpected.sql',0,current_user,0,true)").update();deny();}
-    @Test void missingAuditTriggerIsDenied() {f.jdbc.sql("drop trigger grade_audit_append_only on grade_audit").update();deny();}
-    @Test void disabledAuditTriggerIsDenied() {f.jdbc.sql("alter table grade_audit disable trigger grade_audit_append_only").update();deny();}
+    @Test void missingAuditTriggerIsDenied() {f.ddl("drop trigger grade_audit_append_only on grade_audit");deny();}
+    @Test void disabledAuditTriggerIsDenied() {f.ddl("alter table grade_audit disable trigger grade_audit_append_only");deny();}
     @Test void privilegedParameterGrantChangesFingerprintAndIsDenied() {
-        String before=f.metadata();f.jdbc.sql("grant set on parameter session_replication_role to "+DemoAdminV7Fixture.ROLE).update();
-        try{assertNotEquals(before,f.metadata());deny();}finally{f.jdbc.sql("revoke set on parameter session_replication_role from "+DemoAdminV7Fixture.ROLE).update();}
+        String before=f.metadata();f.ddl("grant set on parameter session_replication_role to "+DemoAdminV7Fixture.ROLE);
+        try{assertNotEquals(before,f.metadata());deny();}finally{f.ddl("revoke set on parameter session_replication_role from "+DemoAdminV7Fixture.ROLE);}
     }
     @Test void operatorCannotModifyAuditOrItsTrigger() {
         for(String sql:List.of("update grade_audit set reason='tamper' where false","delete from grade_audit where false","truncate grade_audit","drop table grade_audit","alter table grade_audit disable trigger grade_audit_append_only")) {
@@ -110,18 +110,19 @@ class DemoAdminV7SecurityCheck {
             finally{s.execute("select pg_advisory_unlock(5458259,1)");}
         }
     }
-    @Test void nonparticipantOwnerDdlIsNotExcludedByAdvisoryProtocol() throws Exception {
+    @Test void nonparticipantOwnerDdlIsRejectedWithoutAnExclusiveLease() throws Exception {
         try(var c=f.admin.getConnection();var s=c.createStatement()) {
-            s.execute("select pg_advisory_lock(5458259,1)");
-            try{f.jdbc.sql("create table nonparticipant_probe(id int)").update();assertTrue(f.jdbc.sql("select to_regclass('nonparticipant_probe') is not null").query(Boolean.class).single());}
-            finally{s.execute("select pg_advisory_unlock(5458259,1)");}
-        } // Passing this counterexample is evidence E6 remains BLOCKED, not acceptance.
+            s.execute("set role "+DemoAdminV7Fixture.OWNER);
+            assertEquals("42501",assertThrows(SQLException.class,()->s.execute("create table public.nonparticipant_probe(id int)")).getSQLState());
+            s.execute("select pg_advisory_lock_shared(5458259,1)");
+            assertEquals("42501",assertThrows(SQLException.class,()->s.execute("create table public.nonparticipant_probe(id int)")).getSQLState());
+        }
     }
-    @Test void leaseLossAloneDoesNotAbortSeparateMigrationAndExplicitAbortMustBeConfirmed() throws Exception {
+    @Test void separateLeaseCannotAuthorizeAnUnleasedMigrationConnection() throws Exception {
         try(var lease=f.admin.getConnection();var migration=f.admin.getConnection();var pool=Executors.newSingleThreadExecutor()) {
             int leasePid;try(var s=lease.createStatement();var r=s.executeQuery("select pg_backend_pid()")){r.next();leasePid=r.getInt(1);}
             try(var s=lease.createStatement()){s.execute("select pg_advisory_lock(5458259,1)");}
-            migration.setAutoCommit(false);try(var s=migration.createStatement()){s.execute("create table lease_loss_probe(id int)");}
+            migration.setAutoCommit(false);try(var s=migration.createStatement()){assertEquals("42501",assertThrows(SQLException.class,()->s.execute("create table lease_loss_probe(id int)")).getSQLState());}migration.rollback();
             f.jdbc.sql("select pg_terminate_backend(:pid)").param("pid",leasePid).query(Boolean.class).single();
             try(var s=f.admin.getConnection();var q=s.createStatement();var r=q.executeQuery("select pg_try_advisory_xact_lock(5458259,1)")){assertTrue(r.next());assertTrue(r.getBoolean(1));}
             assertTrue(migration.isValid(2),"An unrelated migration connection survives lease loss; protocol alone is insufficient");
@@ -146,15 +147,15 @@ class DemoAdminV7SecurityCheck {
         f.guard().preflight(f.operator,f.target);
     }
     @Test void coordinatorDmlGrantIsDeniedByAuthorityAndFingerprint() {
-        f.jdbc.sql("grant insert on grade_audit to sis_s404_coordinator").update();deny();
+        f.ddl("grant insert on grade_audit to sis_s404_coordinator");deny();
     }
     @Test void defaultPrivilegesAndGrantOptionsAreFingerprintInputs() {
-        String before=f.metadata();f.jdbc.sql("alter default privileges for role sis_s404_schema_owner in schema public grant select on tables to sis_s404_operator with grant option").update();
+        String before=f.metadata();f.ddl("alter default privileges for role sis_s404_schema_owner in schema public grant select on tables to sis_s404_operator with grant option");
         assertNotEquals(before,f.metadata());deny();
     }
     @Test void eventTriggerIsFingerprintInput() {
-        String before=f.metadata();f.jdbc.sql("create function public.review_ddl_event() returns event_trigger language plpgsql as $$ begin return; end $$").update();
-        f.jdbc.sql("create event trigger review_ddl_event on ddl_command_start execute function public.review_ddl_event()").update();
+        String before=f.metadata();f.ddl("create function public.review_ddl_event() returns event_trigger language plpgsql as $$ begin return; end $$");
+        f.ddl("create event trigger review_ddl_event on ddl_command_start execute function public.review_ddl_event()");
         assertNotEquals(before,f.metadata());deny();
     }
     @Test void nonparticipantOperatorAndCoordinatorCannotDdlEvenWithAdvisoryLease() throws Exception {
@@ -214,6 +215,46 @@ class DemoAdminV7SecurityCheck {
             while(f.jdbc.sql("select exists(select 1 from pg_stat_activity where pid=:pid)").param("pid",pid).query(Boolean.class).single()) {assertTrue(System.nanoTime()<deadline);Thread.onSpinWait();}
             assertTrue(f.jdbc.sql("select pg_try_advisory_xact_lock(5458259,1)").query(Boolean.class).single());assertEquals(0,f.accounts());
         } finally {child.destroyForcibly();}
+    }
+
+    @Test void missingE6EventTriggerIsDenied() {f.ddl("drop event trigger sis_require_migration_lease");deny();}
+    @Test void disabledE6EventTriggerIsDenied() {f.ddl("alter event trigger sis_require_migration_lease disable");deny();}
+    @Test void changedE6FunctionOwnerIsDenied() {f.ddl("alter function public.require_migration_lease() owner to sis_s404_schema_owner");deny();}
+    @Test void publicE6FunctionExecutionGrantIsDenied() {f.ddl("grant execute on function public.require_migration_lease() to public");deny();}
+    @Test void changedE6FenceBodyIsDeniedBySourceManifest() {f.ddl("create or replace function public.require_migration_lease() returns event_trigger language plpgsql set search_path=pg_catalog as $$ begin return; end $$");deny();}
+    @Test void runtimeAndCoordinatorCannotDisableE6EvenWhenHoldingLease() throws Exception {
+        for(String role:List.of(DemoAdminV7Fixture.ROLE,DemoAdminV7Locks.COORDINATOR))try(var c=f.operator.getConnection();var s=c.createStatement()) {
+            s.execute("set role "+role);s.execute("select pg_advisory_lock(5458259,1)");
+            for(String ddl:List.of("alter event trigger sis_require_migration_lease disable","drop event trigger sis_require_migration_lease","drop function public.require_migration_lease() cascade"))
+                assertEquals("42501",assertThrows(SQLException.class,()->s.execute(ddl)).getSQLState());
+        }
+    }
+    @Test void allV1ThroughV7RunViaApplicationWithNonSuperuserMigrator() throws Exception {
+        var migrated=new DemoAdminV7Fixture(true);migrated.guard().preflight(migrated.operator,migrated.target);
+        assertEquals(DemoAdminTrustedSchema.V7_HISTORY,migrated.jdbc.sql("select version||':'||checksum||':'||success::text from flyway_schema_history order by installed_rank").query(String.class).list());
+        assertNotNull(migrated.bootstrap.createFreshDemoV7ReviewCandidate("non-super-migration",password,migrated.guard()));assertEquals(0,migrated.sessions());
+    }
+
+    @Test void actualFlywayLeaseSerializesWithTwelveLockProvisioning() throws Exception {
+        try(var gate=f.admin.getConnection();var statement=gate.createStatement();var pool=Executors.newFixedThreadPool(2)) {
+            statement.execute("select pg_advisory_lock(5458259,77)");
+            var migration=pool.submit(()->new org.springframework.boot.builder.SpringApplicationBuilder(com.example.sis.SisFoundationApplication.class).web(org.springframework.boot.WebApplicationType.NONE).run(
+                "--spring.profiles.active=postgres","--sis.auth.enabled=false","--spring.datasource.url="+f.target,
+                "--spring.datasource.username="+DemoAdminV7Fixture.MIGRATOR,"--spring.datasource.password="+DemoAdminV7Fixture.OP_PASSWORD,
+                "--spring.datasource.hikari.connection-init-sql=SET ROLE "+DemoAdminV7Fixture.OWNER,
+                "--spring.flyway.init-sqls[0]=SET ROLE "+DemoAdminV7Fixture.OWNER+";",
+                "--spring.flyway.init-sqls[1]=select pg_advisory_lock(5458259,77);","--spring.flyway.init-sqls[2]=select pg_advisory_unlock(5458259,77);"));
+            try {
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
+                while(!f.jdbc.sql("select exists(select 1 from pg_locks lease join pg_locks gate using(pid) where lease.classid=5458259 and lease.objid=1 and lease.mode='ExclusiveLock' and lease.granted and gate.classid=5458259 and gate.objid=77 and not gate.granted)").query(Boolean.class).single()) {if(migration.isDone())migration.get().close();assertTrue(System.nanoTime()<deadline);Thread.onSpinWait();}
+                var provision=pool.submit(()->f.bootstrap.createFreshDemoV7ReviewCandidate("after-flyway",password,f.guard()));
+                deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(4);
+                while(!f.jdbc.sql("select exists(select 1 from pg_locks where classid=5458259 and objid=1 and mode='ExclusiveLock' and not granted)").query(Boolean.class).single()){if(provision.isDone())provision.get();assertTrue(System.nanoTime()<deadline);Thread.onSpinWait();}
+                statement.execute("select pg_advisory_unlock(5458259,77)");
+                try(var app=migration.get(30,TimeUnit.SECONDS)){assertTrue(app.isActive());assertNotNull(provision.get(15,TimeUnit.SECONDS));}
+                assertEquals(1,f.accounts());assertEquals(0,f.sessions());
+            } finally {statement.execute("select pg_advisory_unlock(5458259,77)");}
+        }
     }
 
 }

@@ -11,7 +11,7 @@ def verify(root,reports,started):
     resource=root/'backend/src/main/resources/demo-admin/security-metadata-v2.txt'
     if hashlib.sha256(resource.read_bytes()).hexdigest()!=contract['securityCandidateSha256']:raise ValueError('Unexpected source security fingerprint')
     if sum(contract['classes'].values())!=contract['expected']:raise ValueError('Explicit case count mismatch')
-    return verify_reports(reports,contract['classes'],started)
+    return verify_reports(reports,contract['classes'],started,contract.get('testcases'))
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--reports',type=Path,required=True);p.add_argument('--started-at',type=float,required=True);a=p.parse_args()

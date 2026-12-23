@@ -9,3 +9,5 @@ backend/src/main/resources/grade-schema/* text eol=lf
 backend/src/main/resources/db/migration/*.sql text eol=lf
 .github/workflows/ci.yml text eol=lf
 backend/src/main/resources/demo-admin/* text eol=lf
+scripts/inventory-history/*.json text eol=lf
+scripts/require_migration_lease.sql text eol=lf
