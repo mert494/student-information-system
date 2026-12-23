@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "kind": "product-anonymous",
+  "project": "product-chromium",
+  "file": "auth-anonymous.spec.ts",
+  "cases": ["E2E-02-b", "E2E-02-d"]
+}

@@ -15,7 +15,9 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test --config playwright.config.ts",
     "test:e2e:list": "playwright test --config playwright.config.ts --list",
-    "test:e2e:typecheck": "tsc --noEmit --project tsconfig.e2e.json"
+    "test:e2e:typecheck": "tsc --noEmit --project tsconfig.e2e.json",
+    "test:e2e:product": "node ../scripts/run_product_e2e.mjs",
+    "test:e2e:product:typecheck": "tsc --noEmit --project tsconfig.product-e2e.json"
   },
   "dependencies": {
     "react": "19.3.1",
