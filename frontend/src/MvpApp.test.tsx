@@ -8,7 +8,7 @@ const initialStudent = { id: 7, studentNumber: 'S-7', firstName: 'Ada', lastName
 const initialCourse = { id: 3, courseCode: 'CS-3', courseName: 'Algorithms', localCredit: 3.5, ectsCredit: 6, departmentId: 9, status: 'ACTIVE' };
 const initialOffering = { id: 5, courseId: 3, termId: 8, instructorId: 10, capacity: 2, enrollmentStart: '2026-12-11T00:00:00Z', enrollmentEnd: '2026-12-12T00:00:00Z', status: 'ACTIVE' };
 const json = (value: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(value), { status });
-function server(role: Role) {
+function server(role: Role, departmentReady?: Promise<void>) {
   const students = [{ ...initialStudent }]; const courses = [{ ...initialCourse }];
   const registrations = [{ id: 11, studentId: 41, courseOfferingId: 5 }];
   const state = { protectedStatus: 200, writeStatus: 201, logoutStatus: 204 };
@@ -28,7 +28,10 @@ function server(role: Role) {
       return json(courses);
     }
     if (url === '/api/v1/courses/3') { if (method === 'PATCH') Object.assign(courses[0], body); return json(courses[0]); }
-    if (url === '/api/v1/departments') return json([{ id: 9, name: 'Synthetic test department' }]);
+    if (url === '/api/v1/departments') {
+      if (departmentReady) await departmentReady;
+      return json([{ id: 9, name: 'Synthetic test department' }]);
+    }
     if (url === '/api/v1/academic-terms') return json([{ id: 8 }]);
     if (url === '/api/v1/instructors') return json([{ id: 10 }]);
     if (url === '/api/v1/course-offerings') return method === 'POST' ? json({ ...initialOffering, ...body }, 201) : json([initialOffering]);
@@ -43,8 +46,8 @@ function server(role: Role) {
   vi.stubGlobal('fetch', requests); return { requests, state };
 }
 function fill(label: string, value: string) { fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } }); }
-async function signIn(role: Role = 'ADMIN') {
-  const wire = server(role); render(<MvpApp />);
+async function signIn(role: Role = 'ADMIN', departmentReady?: Promise<void>) {
+  const wire = server(role, departmentReady); render(<MvpApp />);
   fill('E-posta veya Kullanıcı Adı', 'synthetic-user'); fill('Şifre', 'synthetic-password');
   fireEvent.click(screen.getByRole('button', { name: 'Giriş Yap' })); await screen.findByRole('heading', { name: 'Ana sayfa' }); return wire;
 }
@@ -109,12 +112,19 @@ describe('minimum integrated product UI, controlled HTTP fixtures', () => {
     expect(requests.mock.calls.filter(call => call[1]?.method === 'PATCH')).toHaveLength(1);
   });
   it('reuses CourseList and keeps Local/ECTS controls separate during create and partial update', async () => {
-    const { requests } = await signIn(); fireEvent.click(screen.getByRole('button', { name: 'Dersler' })); await screen.findByRole('heading', { name: 'Algorithms' });
+    let releaseDepartments!: () => void;
+    const departmentReady = new Promise<void>(resolve => { releaseDepartments = resolve; });
+    const { requests } = await signIn('ADMIN', departmentReady); fireEvent.click(screen.getByRole('button', { name: 'Dersler' })); await screen.findByRole('heading', { name: 'Algorithms' });
     fireEvent.change(screen.getByLabelText('Düzenlenecek ders'), { target: { value: '3' } }); await screen.findByRole('form', { name: 'Ders güncelle' });
     expect(screen.getByLabelText('Ders kodu')).toHaveAttribute('readonly'); expect(screen.getByLabelText('Yerel kredi')).toHaveValue('3.5'); expect(screen.getByLabelText('AKTS kredisi')).toHaveValue('6');
     fill('Ders adı', 'Updated course'); fireEvent.click(screen.getByRole('button', { name: 'Dersi kaydet' })); await screen.findByText('Ders kaydedildi.');
     const patch = requests.mock.calls.find(call => call[1]?.method === 'PATCH'); expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ courseName: 'Updated course' });
-    fill('Ders kodu', 'CS-4'); fill('Ders adı', 'New course'); fill('Yerel kredi', '4.25'); fill('AKTS kredisi', '7.5'); fill('Mevcut bölüm kimliği', '9');
+    fill('Ders kodu', 'CS-4'); fill('Ders adı', 'New course'); fill('Yerel kredi', '4.25'); fill('AKTS kredisi', '7.5');
+    expect(screen.getByLabelText('Mevcut bölüm kimliği', { exact: true })).toBeDisabled();
+    await act(async () => { releaseDepartments(); await departmentReady; });
+    await screen.findByRole('option', { name: 'Synthetic test department' });
+    await waitFor(() => expect(screen.getByLabelText('Mevcut bölüm kimliği', { exact: true })).not.toBeDisabled());
+    fill('Mevcut bölüm kimliği', '9');
     fireEvent.click(screen.getByRole('button', { name: 'Dersi kaydet' })); await screen.findByRole('heading', { name: 'New course' });
     const create = requests.mock.calls.find(call => call[0] === '/api/v1/courses' && call[1]?.method === 'POST');
     expect(JSON.parse(String(create?.[1]?.body))).toMatchObject({ localCredit: 4.25, ectsCredit: 7.5, departmentId: 9 });
