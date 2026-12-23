@@ -39,4 +39,8 @@ class GradeTest {
     @Test void rejectsStaleVersion(){var grade=draft().revise(value("80"),0,null,2,now);assertThrows(Grade.VersionConflict.class,()->grade.revise(value("90"),0,null,2,now));assertThrows(Grade.VersionConflict.class,()->grade.publish(0,2,now));}
     @Test void auditHistoryIsAppendOnlyAndCannotBeMutated(){var grade=draft().publish(0,2,now);assertThrows(UnsupportedOperationException.class,()->grade.history().clear());assertEquals(2,grade.history().size());assertEquals(2,grade.history().getLast().actorAccountId());}
     @Test void auditRequiresAnActorAndTime(){assertThrows(IllegalArgumentException.class,()->Grade.create(1,value("0"),0,now));assertThrows(IllegalArgumentException.class,()->Grade.create(1,value("0"),1,null));}
+    @Test void reasonIsForbiddenBeforeFirstPublication(){assertThrows(IllegalArgumentException.class,()->draft().revise(value("80"),0,"",2,now));}
+    @Test void repeatedPublicationIsRejectedWithoutChangingImmutableAggregate(){var grade=draft().publish(0,2,now);assertThrows(Grade.InvalidState.class,()->grade.publish(1,2,now));assertEquals(1,grade.version());assertEquals(2,grade.history().size());}
+    @Test void restorePreservesPublishedSnapshotAndDoesNotInventAudit(){var grade=Grade.restore(7,3,value("90"),new Grade.Publication(value("70"),now));assertTrue(grade.history().isEmpty());assertTrue(grade.hasUnpublishedChanges());assertEquals(value("70"),grade.published().orElseThrow().value());}
+    @Test void correctionBackToPublishedValueHasNoPendingDifference(){var grade=draft().publish(0,2,now).revise(value("70.0"),1,"revert",2,now);assertFalse(grade.hasUnpublishedChanges());}
 }

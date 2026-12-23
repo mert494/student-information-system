@@ -63,8 +63,8 @@ class CourseDepartmentPersistenceCheck {
         courses = context.getBean(CoursePersistenceService.class);
         departments = context.getBean(DepartmentPersistenceService.class);
         jdbc = JdbcClient.create(context.getBean(DataSource.class));
-        assertEquals("6", context.getBean(Flyway.class).info().current().getVersion().getVersion());
-        assertEquals(6, context.getBean(Flyway.class).info().applied().length);
+        assertEquals("7", context.getBean(Flyway.class).info().current().getVersion().getVersion());
+        assertEquals(7, context.getBean(Flyway.class).info().applied().length);
     }
 
     @AfterAll

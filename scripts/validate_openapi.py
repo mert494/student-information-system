@@ -6,7 +6,8 @@ from pathlib import Path
 from importlib.metadata import version
 import yaml
 from openapi_spec_validator import validate
-from jsonschema import Draft4Validator,FormatChecker
+from jsonschema import FormatChecker
+from openapi_schema_validator import OAS30Validator
 with warnings.catch_warnings():
  warnings.simplefilter('ignore',DeprecationWarning)
  from jsonschema import RefResolver
@@ -28,7 +29,11 @@ def rules(doc):
   patch=doc['components']['schemas'][schema];assert not patch.get('required') and immutable not in patch['properties'] and patch['additionalProperties'] is False
  for path,item in doc['paths'].items():
   assert path=='/health' or path.startswith('/api/v1/')
-  assert not any(word in path.lower() for word in ('cancel','grades','section','registrations','sessions'))
+  assert not any(word in path.lower() for word in ('cancel','section','sessions'))
+  if any(word in path.lower() for word in ('grade','registrations','/instructor/')):
+   prefix='/api/v1/instructor/course-offerings';grade=prefix+'/{offeringId}/registrations/{registrationId}/grade'
+   allowed={prefix:{'get'},prefix+'/{offeringId}/students':{'get'},grade:{'get','put'},grade+'/publication':{'post'},'/api/v1/me/grades':{'get'}}
+   assert path in allowed and set(item)==allowed[path], 'Only canonical Grade/Instructor routes are permitted'
   for method,op in item.items():
    public=(method,path) in [('get','/health'),('post','/api/v1/auth/login')]
    if public:assert op.get('security')==[]
@@ -47,7 +52,7 @@ def validate_examples(doc,fixtures=None):
  resolver=RefResolver.from_schema(doc);count=0
  def check(schema,example):
   nonlocal count
-  Draft4Validator(schema,resolver=resolver,format_checker=FormatChecker()).validate(example);count+=1
+  OAS30Validator(schema,resolver=resolver,format_checker=FormatChecker()).validate(example);count+=1
  def visit(value):
   if isinstance(value,dict):
    if 'schema' in value and 'example' in value:check(value['schema'],value['example'])
@@ -70,6 +75,7 @@ def self_test(doc):
   'public_business_route':lambda d:d['paths']['/api/v1/students']['get'].update(security=[]),
   'missing_schema_reference':lambda d:d['paths']['/api/v1/students']['get']['responses']['200']['content']['application/json'].update(schema={'$ref':'#/components/schemas/Missing'}),
   'offset_free_timestamp':lambda d:d['paths']['/api/v1/course-offerings']['post']['requestBody']['content']['application/json']['example'].update(enrollmentStart='2026-12-14T12:00:00'),
+  'grade_alias':lambda d:d['paths'].update({'/api/v1/grades':{'post':{}}}),
  }
  for name,mutate in mutations.items():
   bad=copy.deepcopy(doc);mutate(bad)

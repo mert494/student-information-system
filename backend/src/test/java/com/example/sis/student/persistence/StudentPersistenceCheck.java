@@ -58,8 +58,8 @@ class StudentPersistenceCheck {
         service = context.getBean(StudentPersistenceService.class);
         jdbc = JdbcClient.create(context.getBean(DataSource.class));
         assertEquals("18.7", jdbc.sql("show server_version").query(String.class).single().split(" ")[0]);
-        assertEquals("6", context.getBean(Flyway.class).info().current().getVersion().getVersion());
-        assertEquals(6, context.getBean(Flyway.class).info().applied().length);
+        assertEquals("7", context.getBean(Flyway.class).info().current().getVersion().getVersion());
+        assertEquals(7, context.getBean(Flyway.class).info().applied().length);
     }
 
     @AfterAll

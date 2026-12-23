@@ -83,8 +83,8 @@ class EnrollmentPersistenceCheck {
     }
     @Test
     void freshV1ThroughV4HasIdentityOnlyReferencesAndUtcInstantColumns() {
-        assertEquals("6",db.bean(Flyway.class).info().current().getVersion().getVersion());
-        assertEquals(6,db.bean(Flyway.class).info().applied().length);
+        assertEquals("7",db.bean(Flyway.class).info().current().getVersion().getVersion());
+        assertEquals(7,db.bean(Flyway.class).info().applied().length);
         for(String table:List.of("academic_term","instructor","course_offering","enrollment")) {
             assertEquals("YES|BY DEFAULT|bigint",jdbc.sql("""
                     select is_identity || '|' || identity_generation || '|' || data_type

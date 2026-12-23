@@ -37,7 +37,8 @@ class ApiExceptionMapperTest {
     static Stream<Arguments> approvedStatuses() {
         return Stream.of(arguments(ApiFailure.Kind.VALIDATION, 400), arguments(ApiFailure.Kind.UNAUTHENTICATED, 401),
                 arguments(ApiFailure.Kind.FORBIDDEN, 403), arguments(ApiFailure.Kind.NOT_FOUND, 404),
-                arguments(ApiFailure.Kind.CONFLICT, 409), arguments(ApiFailure.Kind.UNEXPECTED, 500));
+                arguments(ApiFailure.Kind.CONFLICT, 409), arguments(ApiFailure.Kind.INVALID_STATE,409),
+                arguments(ApiFailure.Kind.PRECONDITION_REQUIRED,428), arguments(ApiFailure.Kind.UNEXPECTED, 500));
     }
 
     @Test

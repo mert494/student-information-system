@@ -13,6 +13,8 @@ public final class ApiFailure extends RuntimeException {
         FORBIDDEN(403, "FORBIDDEN", "Access is forbidden"),
         NOT_FOUND(404, "NOT_FOUND", "Resource was not found"),
         CONFLICT(409, "CONFLICT", "Request conflicts with existing state"),
+        INVALID_STATE(409, "INVALID_STATE", "Operation is invalid in the current state"),
+        PRECONDITION_REQUIRED(428, "PRECONDITION_REQUIRED", "Current Grade version is required"),
         UNEXPECTED(500, "INTERNAL_ERROR", "An unexpected error occurred");
 
         private final int status;

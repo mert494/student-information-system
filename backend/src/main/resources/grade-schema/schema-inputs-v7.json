@@ -1,0 +1,53 @@
+{
+  "authority" : "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596",
+  "metadataAlgorithm" : "sis-pg18-metadata-v1",
+  "algorithmSource" : "f3c774ecb75db1ef93f6d41b34a328a3d9ad68e9:DemoAdminMetadata.java",
+  "postgresVersion" : "18.7 (Debian 18.7-1.pgdg13+5)",
+  "metadataSha256" : "114ebc40baf21678c05f66d9a1c1480b925400d629a710d2ccab4f72dec9ba85",
+  "migrations" : [ {
+    "version" : "1",
+    "script" : "V1__technical_baseline.sql",
+    "flywayChecksum" : 1542557277,
+    "success" : true,
+    "sourceSha256Lf" : "220ee51da7d4afd3ac9f554b318d8c3d6f0e6c521fb1f15699c7531b12d84dab"
+  }, {
+    "version" : "2",
+    "script" : "V2__create_student.sql",
+    "flywayChecksum" : -582323256,
+    "success" : true,
+    "sourceSha256Lf" : "aa162747f36c86d43ece84aa4a2e24686456cf2b16fbd125ce2700c550be1811"
+  }, {
+    "version" : "3",
+    "script" : "V3__create_department_course.sql",
+    "flywayChecksum" : -599654467,
+    "success" : true,
+    "sourceSha256Lf" : "a3fa9ee8eb7becdb1c2b1f4f8a03b13b7d3e2f96b4792b87ecc837c6024beb88"
+  }, {
+    "version" : "4",
+    "script" : "V4__create_offering_enrollment.sql",
+    "flywayChecksum" : 577016984,
+    "success" : true,
+    "sourceSha256Lf" : "e0bd06d1c2d3f24f490ff50ce545e52be27424d419b044d395012c63317a6ed4"
+  }, {
+    "version" : "5",
+    "script" : "V5__create_account_session.sql",
+    "flywayChecksum" : 768145596,
+    "success" : true,
+    "sourceSha256Lf" : "e035094cc937716ad8cc08ac2748a10b79e2164154ffbd51f4a4f86a932065a0"
+  }, {
+    "version" : "6",
+    "script" : "V6__account_roles_instructor_link.sql",
+    "flywayChecksum" : 991656864,
+    "success" : true,
+    "sourceSha256Lf" : "49b1ad95dc8c582ada0660be6bd8e1fe4db25f11a2c716b08ab77474f6570cf5"
+  }, {
+    "version" : "7",
+    "script" : "V7__grade_and_append_only_audit.sql",
+    "flywayChecksum" : -1841633285,
+    "success" : true,
+    "sourceSha256Lf" : "ed7394183ebc40939041aa7c596d806fee0e07a94c67f3da08eb62b7e90725fa"
+  } ],
+  "targetAccepted" : false,
+  "cliEnabled" : false,
+  "note" : "Source-derived schema only. No deployment identity or production target is enrolled. Role ACLs are verified separately by the real Grade HTTP profile."
+}

@@ -81,6 +81,14 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(8, len(value['profiles'])); self.assertEqual(126, value['expected'])
             self.assertEqual(14, sum(len(item['databases']) for item in value['definitions'].values()))
 
+    def test_grade_v7_requires_nine_profiles_and_all_150_cases(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);fixture(root,'combined-grade-v1-v7');value=ci.inventory(root)
+            self.assertEqual(150,value['expected']);self.assertEqual(9,len(value['profiles']))
+            self.assertEqual(24,value['definitions']['grade-persistence-it']['expected'])
+            tree=ci.read_xml(root/'backend/pom.xml');profiles=tree.find('m:profiles',ci.NS);profiles.remove(profiles[-1]);tree_path=root/'backend/pom.xml';tree_path.write_bytes(ET.tostring(tree))
+            with self.assertRaises(ValueError):ci.inventory(root)
+
     def test_partial_profiles_or_migrations_fail_without_fallback(self):
         for mutation in ('profile', 'migration', 'class', 'repeatable-migration'):
             with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as temporary:

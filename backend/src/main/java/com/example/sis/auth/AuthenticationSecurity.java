@@ -37,6 +37,10 @@ public class AuthenticationSecurity {
                 if(enabled && services.getIfAvailable()!=null) {
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/auth/login").permitAll();
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/auth/logout").authenticated();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/instructor/course-offerings","/api/v1/instructor/course-offerings/*/students",
+                        "/api/v1/instructor/course-offerings/*/registrations/*/grade","/api/v1/me/grades").authenticated();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.PUT,"/api/v1/instructor/course-offerings/*/registrations/*/grade").authenticated();
+                    requests.requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/instructor/course-offerings/*/registrations/*/grade/publication").authenticated();
                     requests.requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/enrollments","/api/v1/students/*/enrollments").authenticated();
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/enrollments","/api/v1/enrollments/*").authenticated();
                     requests.requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/departments","/api/v1/academic-terms","/api/v1/instructors","/api/v1/course-offerings").authenticated();

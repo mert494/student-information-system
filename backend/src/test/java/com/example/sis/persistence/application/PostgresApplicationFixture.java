@@ -73,10 +73,10 @@ public final class PostgresApplicationFixture implements AutoCloseable {
     }
 
     public void assertV1ThroughV4() {
-        assertEquals(List.of("1", "2", "3", "4", "5", "6"), Arrays.stream(context.getBean(Flyway.class).info().applied())
+        assertEquals(List.of("1", "2", "3", "4", "5", "6", "7"), Arrays.stream(context.getBean(Flyway.class).info().applied())
                 .map(migration -> migration.getVersion().getVersion()).toList());
-        assertEquals("6", context.getBean(Flyway.class).info().current().getVersion().getVersion());
-        assertEquals(6L, jdbc.sql("select count(*) from flyway_schema_history where success")
+        assertEquals("7", context.getBean(Flyway.class).info().current().getVersion().getVersion());
+        assertEquals(7L, jdbc.sql("select count(*) from flyway_schema_history where success")
                 .query(Long.class).single());
         assertEquals("validate", context.getEnvironment().getProperty("spring.jpa.hibernate.ddl-auto"));
     }

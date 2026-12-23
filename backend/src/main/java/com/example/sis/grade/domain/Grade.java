@@ -9,6 +9,7 @@ import java.util.*;
  */
 public final class Grade {
     public static final class VersionConflict extends RuntimeException { }
+    public static final class InvalidState extends RuntimeException { }
     public enum Action {CREATE,UPDATE,PUBLISH}
     public record Publication(GradeValue value,Instant at) { }
     public record AuditEvent(long actorAccountId,Action action,GradeValue oldValue,
@@ -32,18 +33,27 @@ public final class Grade {
     }
     public Grade revise(GradeValue value,long expectedVersion,String reason,long actorAccountId,Instant at) {
         requireVersion(expectedVersion);requireActor(actorAccountId,at);Objects.requireNonNull(value);
+        if(published==null && reason!=null)throw new IllegalArgumentException("Reason is forbidden before first publication");
         if(published!=null && (reason==null || reason.isBlank()))throw new IllegalArgumentException("Published correction requires a reason");
         String normalizedReason=reason==null?null:reason.strip();
-        return next(value,published,true,new AuditEvent(actorAccountId,Action.UPDATE,draftValue,value,normalizedReason,at,Math.addExact(version,1)));
+        return next(value,published,published==null || !value.equals(published.value()),new AuditEvent(actorAccountId,Action.UPDATE,draftValue,value,normalizedReason,at,Math.addExact(version,1)));
     }
     public Grade publish(long expectedVersion,long actorAccountId,Instant at) {
         requireVersion(expectedVersion);requireActor(actorAccountId,at);
+        if(!unpublishedChanges)throw new InvalidState();
         return next(draftValue,new Publication(draftValue,at),false,
                 new AuditEvent(actorAccountId,Action.PUBLISH,draftValue,draftValue,null,at,Math.addExact(version,1)));
     }
     private Grade next(GradeValue value,Publication publication,boolean pending,AuditEvent event) {
         var events=new ArrayList<>(history);events.add(event);
         return new Grade(registrationId,event.version(),value,publication,pending,events);
+    }
+    /** Reconstitute an already validated database row without inventing audit events. */
+    public static Grade restore(long registrationId,long version,GradeValue draft,Publication published) {
+        if(registrationId<1 || version<0)throw new IllegalArgumentException("Invalid persisted identity/version");
+        Objects.requireNonNull(draft);
+        if(published!=null){Objects.requireNonNull(published.value());Objects.requireNonNull(published.at());}
+        return new Grade(registrationId,version,draft,published,published==null || !draft.equals(published.value()),List.of());
     }
     private void requireVersion(long expected) {if(expected!=version)throw new VersionConflict();}
     private static void requireActor(long actor,Instant at) {if(actor<1 || at==null)throw new IllegalArgumentException("Audit actor and timestamp required");}

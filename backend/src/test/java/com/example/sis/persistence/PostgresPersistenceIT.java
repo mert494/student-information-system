@@ -40,7 +40,7 @@ class PostgresPersistenceIT {
 
     private void assertMigrated(ConfigurableApplicationContext context) {
         assertEquals("validate", context.getEnvironment().getProperty("spring.jpa.hibernate.ddl-auto"));
-        assertEquals("6", context.getBean(Flyway.class).info().current().getVersion().getVersion());
+        assertEquals("7", context.getBean(Flyway.class).info().current().getVersion().getVersion());
         var jdbc = JdbcClient.create(context.getBean(DataSource.class));
         assertEquals(1L, jdbc.sql("select count(*) from flyway_schema_history where success and version = '1'")
                 .query(Long.class).single());
