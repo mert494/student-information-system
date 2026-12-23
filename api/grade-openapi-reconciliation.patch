@@ -46,7 +46,7 @@
  paths:
    /health:
      get:
-@@ -818,6 +817,247 @@
+@@ -818,6 +817,269 @@
              schema:
                $ref: '#/components/schemas/EnrollmentCreateRequest'
              example: *id006
@@ -195,6 +195,11 @@
 +            "application/json":
 +              "schema":
 +                "$ref": "#/components/schemas/Error"
++              "example":
++                "code": "PRECONDITION_REQUIRED"
++                "message": "Current Grade version is required"
++                "details": []
++                "requestId": "00000000-0000-4000-8000-000000000001"
 +      "requestBody":
 +        "required": true
 +        "content":
@@ -215,7 +220,7 @@
 +          "schema":
 +            "$ref": "#/components/schemas/Id"
 +      "x-contract-source": "https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596"
-+      "description": "Omit version only for first creation. Existing PUT requires matching version (428 if absent,409 if stale). Reject reason before first publication; require a trimmed nonblank correction reason thereafter. Unknown fields rejected. No silent rounding."
++      "description": "Omit version only for first creation (201); first create with version is 409. Two concurrent first-create attempts return one 201 and one 409. An existing Grade requires version (428 if absent,409 if stale), including while waiting for its lock. Reject reason before first publication; require a trimmed nonblank correction reason thereafter. Unknown fields rejected. No silent rounding."
 +  "/api/v1/instructor/course-offerings/{offeringId}/registrations/{registrationId}/grade/publication":
 +    "post":
 +      "operationId": "publishInstructorGrade"
@@ -233,7 +238,24 @@
 +        "404":
 +          "$ref": "#/components/responses/404"
 +        "409":
-+          "$ref": "#/components/responses/409"
++          "description": "Stale version or already published; no mutation."
++          "content":
++            "application/json":
++              "schema":
++                "$ref": "#/components/schemas/Error"
++              "examples":
++                "invalidState":
++                  "value":
++                    "code": "INVALID_STATE"
++                    "message": "Operation is invalid in the current state"
++                    "details": []
++                    "requestId": "00000000-0000-4000-8000-000000000001"
++                "staleVersion":
++                  "value":
++                    "code": "CONFLICT"
++                    "message": "Request conflicts with existing state"
++                    "details": []
++                    "requestId": "00000000-0000-4000-8000-000000000002"
 +        "500":
 +          "$ref": "#/components/responses/500"
 +        "200":
@@ -294,7 +316,16 @@
  components:
    securitySchemes:
      bearerAuth:
-@@ -1173,6 +1413,196 @@
+@@ -1125,6 +1387,8 @@
+           - FORBIDDEN
+           - NOT_FOUND
+           - CONFLICT
++          - INVALID_STATE
++          - PRECONDITION_REQUIRED
+           - INTERNAL_ERROR
+         message:
+           type: string
+@@ -1173,6 +1437,196 @@
        - service
        - uptimeSeconds
        description: Process availability only, not PostgreSQL readiness or product acceptance.
