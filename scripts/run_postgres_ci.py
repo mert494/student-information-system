@@ -221,6 +221,9 @@ def execute(root, profile, definition, out, env):
     except Exception as error:
         result['error'] = sanitize(str(error), sensitive, root)
     finally:
+        errors = root / 'backend/target/grade-http-error-examples.json'
+        if profile == 'grade-persistence-it' and errors.is_file():
+            write('grade-http-error-examples.json', errors.read_text(encoding='utf-8'))
         for folder in ('surefire-reports', 'failsafe-reports', 'http-contract-reports', 'http-contract-guard-reports', 'mvp-contract-reports'):
             for path in (root / 'backend/target' / folder).glob('*'):
                 if path.is_file() and path.suffix in ('.xml', '.txt'):

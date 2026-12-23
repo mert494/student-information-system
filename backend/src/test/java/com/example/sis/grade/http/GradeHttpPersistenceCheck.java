@@ -23,6 +23,8 @@ class GradeHttpPersistenceCheck {
     static PostgresApplicationFixture db;static ConfigurableApplicationContext web;static HttpClient http;
     static String base,hash;static final String PASSWORD="Synthetic-grade-test-only";
     static final ObjectMapper JSON=new ObjectMapper();
+    static final List<Map<String,Object>> ERROR_RESPONSES=Collections.synchronizedList(new ArrayList<>());
+    static final Instant STARTED=Instant.now();
     long offering,foreignOffering,registration,foreignRegistration,owner,other,actorAccount;
     String instructor,student,otherStudent,admin,unassigned,unbound;
     static String token(){return PostgresApplicationFixture.token();}
@@ -35,7 +37,12 @@ class GradeHttpPersistenceCheck {
             "--spring.flyway.user="+System.getenv("SPRING_DATASOURCE_USERNAME"),"--spring.flyway.password="+System.getenv("SPRING_DATASOURCE_PASSWORD"));
         base="http://127.0.0.1:"+((WebServerApplicationContext)web).getWebServer().getPort();http=HttpClient.newHttpClient();hash=new PasswordHashing().hash(PASSWORD);
     }
-    @AfterAll static void stop(){if(http!=null)http.close();if(web!=null)web.close();if(db!=null)db.close();}
+    @AfterAll static void stop() throws Exception {
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Path.of("target/grade-http-error-examples.json"),JSON.writeValueAsString(Map.of(
+                "scope","REAL_HTTP_POSTGRESQL","runId",UUID.randomUUID().toString(),"startedAt",STARTED.toString(),"finishedAt",Instant.now().toString(),"responses",ERROR_RESPONSES)),java.nio.file.StandardOpenOption.CREATE_NEW);
+        } finally {if(http!=null)http.close();if(web!=null)web.close();if(db!=null)db.close();}
+    }
     long studentRow(){String suffix=token();return jdbc().sql("insert into student(student_number,first_name,last_name,email,email_normalized,status) values (:n,'Synthetic','Student',:e,:e,'ACTIVE') returning id").param("n",suffix).param("e",suffix+"@example.test").query(Long.class).single();}
     String account(String role,Long student) throws Exception {
         String name="grade-"+token();jdbc().sql("insert into account(username_normalized,password_hash,status,role,student_id) values (:n,:h,'ACTIVE',:r,:s)").param("n",name).param("h",hash).param("r",role).param("s",student,Types.BIGINT).update();
@@ -58,7 +65,9 @@ class GradeHttpPersistenceCheck {
     }
     static HttpResponse<String> request(String method,String path,String body,String actor) throws Exception {
         var b=HttpRequest.newBuilder(URI.create(base+path)).timeout(Duration.ofSeconds(25));if(actor!=null)b.header("Authorization","Bearer "+actor);if(body!=null)b.header("Content-Type","application/json");
-        return http.send(b.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
+        var response=http.send(b.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
+        if(response.statusCode()>=400)ERROR_RESPONSES.add(Map.of("method",method,"path",path,"status",response.statusCode(),"body",JSON.readTree(response.body())));
+        return response;
     }
     String path(){return "/api/v1/instructor/course-offerings/"+offering+"/registrations/"+registration+"/grade";}
     HttpResponse<String> put(String body) throws Exception{return request("PUT",path(),body,instructor);}
@@ -74,7 +83,9 @@ class GradeHttpPersistenceCheck {
         assertEquals(Set.of("id","registrationId","studentId","studentNumber","firstName","lastName","draftValue","publishedValue","status","version","createdAt","updatedAt","publishedAt"),Set.copyOf(row.propertyNames()));assertEquals(1,audits());
     }
     @Test void existingPutRequiresVersionAndStaleOrDuplicateCreateCannotWrite() throws Exception {
-        create();json(put("{\"value\":80}"),428);json(put("{\"value\":80,\"version\":9}"),409);json(put("{\"value\":80,\"version\":0}"),200);
+        create();assertEquals(List.of(428,428),race("{\"value\":80}","{\"value\":90}"));
+        assertEquals(0,get().get("version").intValue());assertEquals(1,audits());
+        assertEquals("PRECONDITION_REQUIRED",json(put("{\"value\":80}"),428).get("code").stringValue());json(put("{\"value\":80,\"version\":9}"),409);json(put("{\"value\":80,\"version\":0}"),200);
         json(put("{\"value\":90,\"version\":0}"),409);assertEquals(1,get().get("version").intValue());assertEquals(2,audits());
     }
     @Test void noGradeWithVersionIsConflictAndDoesNotCreate() throws Exception {json(put("{\"value\":70,\"version\":0}"),409);assertEquals(0,audits());}
@@ -88,6 +99,9 @@ class GradeHttpPersistenceCheck {
     @Test void correctionsRequireReasonAndStudentSeesOnlyPreviousPublishedSnapshot() throws Exception {
         create();assertEquals(0,own(student).size());json(publish(0),200);
         for(String body:List.of("{\"value\":80,\"version\":1}","{\"value\":80,\"version\":1,\"reason\":\"  \"}"))json(put(body),400);
+        for(String blank:List.of("\u00a0","\u202f\u2007","\u0085\u3000","\u2028\u2029"))
+            json(put(JSON.writeValueAsString(Map.of("value",80,"version",1,"reason",blank))),400);
+        assertEquals(2,audits());assertEquals(1,get().get("version").intValue());
         var pending=json(put("{\"value\":80,\"version\":1,\"reason\":\" correction \"}"),200);assertEquals("CORRECTION_PENDING",pending.get("status").stringValue());assertEquals(70,own(student).get(0).get("value").intValue());
         assertEquals(Set.of("courseOfferingId","courseCode","courseName","termId","value","publishedAt"),Set.copyOf(own(student).get(0).propertyNames()));assertEquals(0,own(otherStudent).size());
         assertEquals("correction",jdbc().sql("select reason from grade_audit where grade_id=:id order by id desc limit 1").param("id",pending.get("id").longValue()).query(String.class).single());
@@ -169,7 +183,7 @@ class GradeHttpPersistenceCheck {
             awaitLockCount(1);
             var sessionWrite=pool.submit(()->jdbc().sql("update session set expires_at=expires_at where id=:id").param("id",session).update());
             var assignmentWrite=pool.submit(()->jdbc().sql("update course_offering set instructor_id=instructor_id where id=:id").param("id",offering).update());
-            awaitLockCount(3); // live Session and assignment locks survive the savepoint rollback
+            awaitLockCount(3); // live Session and assignment locks survive the Registration wait
             block.commit();json(create.get(20,TimeUnit.SECONDS),201);assertEquals(1,sessionWrite.get(20,TimeUnit.SECONDS));assertEquals(1,assignmentWrite.get(20,TimeUnit.SECONDS));
         }
     }

@@ -162,4 +162,10 @@ class MvpOpenApiContractCheck {
         assertTrue(json.has("publishedValue") && json.get("publishedValue").isNull());assertTrue(json.has("publishedAt") && json.get("publishedAt").isNull());
         Files.writeString(Path.of("target/grade-contract-examples.json"),mapper.writeValueAsString(examples));
     }
+    @Test void errorCodesExactlyMatchEveryApiFailureKind() {
+        var declared=(List<?>)map(map(schema("Error").get("properties")).get("code")).get("enum");
+        var expected=Arrays.stream(ApiFailure.Kind.values()).map(ApiFailure.Kind::code).collect(Collectors.toSet());
+        assertEquals(expected,new HashSet<>(declared),"Every controller error code must validate against active OpenAPI");
+        assertEquals(expected.size(),declared.size(),"No duplicate error codes");
+    }
 }
