@@ -74,6 +74,30 @@
         "V6__account_roles_instructor_link.sql",
         "V7__grade_and_append_only_audit.sql"
       ]
+    },
+    "combined-grade-lease-v1-v7": {
+      "expected": 161,
+      "profiles": [
+        "postgres-it",
+        "student-persistence-it",
+        "course-persistence-it",
+        "application-persistence-it",
+        "enrollment-persistence-it",
+        "authentication-persistence-it",
+        "http-persistence-it",
+        "runtime-persistence-it",
+        "grade-persistence-it",
+        "migration-lease-persistence-it"
+      ],
+      "migrations": [
+        "V1__technical_baseline.sql",
+        "V2__create_student.sql",
+        "V3__create_department_course.sql",
+        "V4__create_offering_enrollment.sql",
+        "V5__create_account_session.sql",
+        "V6__account_roles_instructor_link.sql",
+        "V7__grade_and_append_only_audit.sql"
+      ]
     }
   },
   "profiles": {
@@ -234,6 +258,21 @@
       ],
       "includes": [
         "**/GradeHttpPersistenceCheck.java"
+      ]
+    },
+    "migration-lease-persistence-it": {
+      "expected": 11,
+      "classes": {
+        "com.example.sis.auth.MigrationLeasePersistenceCheck": 11
+      },
+      "databases": [
+        "sis_lease_"
+      ],
+      "url_variables": [
+        "SIS_MIGRATION_LEASE_URL"
+      ],
+      "includes": [
+        "**/MigrationLeasePersistenceCheck.java"
       ]
     }
   }

@@ -131,9 +131,9 @@ class ReporterTests(unittest.TestCase):
         fixture = Fixture(self.base, all_profiles=True)
         report = fixture.report()
         self.assertEqual(report['status'], 'PASS')
-        self.assertEqual(report['categories']['integration']['verified_tests'], 150)
+        self.assertEqual(report['categories']['integration']['verified_tests'], 161)
         self.assertEqual(report['categories']['unit']['status'], 'MISSING EVIDENCE')
-        self.assertEqual(len(report['results']), 9)
+        self.assertEqual(len(report['results']), 10)
 
     def test_valid_partial_is_incomplete_not_not_run(self):
         report = self.f.report()
