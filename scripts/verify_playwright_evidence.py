@@ -17,14 +17,16 @@ def timestamp(value):
     require(result.tzinfo is not None, 'timestamp timezone')
     return result.timestamp()
 
-def verify(directory, run_id, invocation_id, head_sha):
+def verify(directory, run_id, invocation_id, head_sha, suite="anonymous"):
     directory = Path(directory)
     require(re.fullmatch(r'[a-z0-9][a-z0-9-]{0,39}', run_id), 'run ID')
     require(re.fullmatch(r'[0-9a-f]{40}', head_sha), 'source SHA')
     files = {name: directory / name for name in ['run.json', 'execution.json', 'results.json', 'junit.xml']}
     for path in files.values():
         require(path.is_file() and not path.is_symlink(), 'missing/nonregular ' + path.name)
-    inventory = json.loads(INVENTORY.read_text(encoding='utf-8'))
+    require(suite in ('anonymous', 'grade'), 'unknown evidence suite')
+    inventory_path = INVENTORY if suite == 'anonymous' else INVENTORY.with_name('grade_product_inventory.json')
+    inventory = json.loads(inventory_path.read_text(encoding='utf-8'))
     manifest = json.loads(files['run.json'].read_text(encoding='utf-8'))
     marker = json.loads(files['execution.json'].read_text(encoding='utf-8'))
     report = json.loads(files['results.json'].read_text(encoding='utf-8'))
@@ -33,8 +35,16 @@ def verify(directory, run_id, invocation_id, head_sha):
         require(record.get('schemaVersion') == 1, 'schema version')
         require(record.get('runId') == run_id and record.get('invocationId') == invocation_id, 'stale run/invocation')
         require(record.get('headSha') == head_sha and record.get('kind') == inventory['kind'], 'foreign source/kind')
-    require(manifest.get('preflight') == {'accountCount': 0, 'sessionCount': 0}, 'unverified anonymous fixture')
-    require(manifest.get('postflight') == {'accountCount': 0, 'sessionCount': 0}, 'post-run DB mutation')
+    if suite == 'anonymous':
+        require(manifest.get('preflight') == {'accountCount': 0, 'sessionCount': 0}, 'unverified anonymous fixture')
+        require(manifest.get('postflight') == {'accountCount': 0, 'sessionCount': 0}, 'post-run DB mutation')
+    else:
+        require(manifest.get('preflight') == inventory['fixture']['preflight'], 'unverified Grade fixture')
+        require(manifest.get('postflight') == inventory['fixture']['postflight'], 'unexpected Grade mutation')
+        require(manifest.get('provisioningAccepted') is False and manifest.get('cliActivated') is False, 'fixture is not provisioning acceptance')
+        require(re.fullmatch(r'[0-9a-f]{64}', manifest.get('sourceDigest', '')), 'Grade source digest')
+        require(marker.get('sourceDigest') == manifest['sourceDigest'], 'stale Grade execution source')
+        require(report['config'].get('metadata', {}).get('sourceDigest') == manifest['sourceDigest'], 'stale Grade JSON source')
     start = timestamp(manifest['startedAt'])
     end = timestamp(marker['completedAt'])
     require(end >= start and marker.get('executed') is True and marker.get('status') == 'passed', 'not successful execution')
@@ -99,9 +109,10 @@ def main():
     parser = argparse.ArgumentParser()
     for name in ['directory', 'run-id', 'invocation-id', 'expected-head']:
         parser.add_argument('--' + name, required=True)
+    parser.add_argument("--suite", choices=["anonymous", "grade"], default="anonymous")
     args = parser.parse_args()
     try:
-        count = verify(args.directory, args.run_id, args.invocation_id, args.expected_head)
+        count = verify(args.directory, args.run_id, args.invocation_id, args.expected_head, args.suite)
     except Exception as error:
         print(str(error)); return 1
     print(f'Playwright product evidence PASS: {count} exact cases, zero retry/skip')

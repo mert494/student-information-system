@@ -13,8 +13,8 @@ export default class ProductExecutionReporter {
     this.cases.push({title:test.title,project:test.parent.project().name,retry:result.retry,status:result.status});
   }
   onEnd(result) {
-    writeFileSync(path.join(this.directory,'execution.json'),JSON.stringify({schemaVersion:1,kind:'product-anonymous',
-      runId:this.manifest.runId,invocationId:this.manifest.invocationId,headSha:this.manifest.headSha,
+    writeFileSync(path.join(this.directory,'execution.json'),JSON.stringify({schemaVersion:1,kind:this.manifest.kind,
+      runId:this.manifest.runId,invocationId:this.manifest.invocationId,headSha:this.manifest.headSha,sourceDigest:this.manifest.sourceDigest,
       executed:!process.argv.includes('--list') && this.cases.length>0,status:result.status,
       retries:this.retries,workers:this.workers,completedAt:new Date().toISOString(),cases:this.cases},null,2),{flag:'wx'});
   }

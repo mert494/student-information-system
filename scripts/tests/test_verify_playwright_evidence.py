@@ -8,6 +8,7 @@ import sys
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from verify_playwright_evidence import verify
@@ -85,3 +86,60 @@ class PlaywrightEvidenceTest(unittest.TestCase):
     def test_stale_file_even_with_current_invocation_is_rejected(self):
         self.write(self.valid);os.utime(self.directory/'junit.xml',(0,0))
         with self.assertRaisesRegex(ValueError,'stale junit'):self.check()
+
+
+class GradeEvidenceTest(unittest.TestCase):
+    setUp = PlaywrightEvidenceTest.setUp
+    write = PlaywrightEvidenceTest.write
+    check = PlaywrightEvidenceTest.check
+    # Reuse the anonymous fixture builder, not its hardcoded two-case test methods.
+    def grade_fixture(self):
+        data = deepcopy(self.valid)
+        inventory = json.loads((Path(__file__).resolve().parents[1] / 'grade_product_inventory.json').read_text())
+        names, file, project = inventory['cases'], inventory['file'], inventory['project']
+        digest = 'c' * 64
+        for key in ['run.json', 'execution.json']:
+            data[key].update(kind=inventory['kind'], sourceDigest=digest)
+        data['run.json'].update(preflight=inventory['fixture']['preflight'], postflight=inventory['fixture']['postflight'], provisioningAccepted=False, cliActivated=False)
+        report = data['results.json']
+        report['config']['metadata']['sourceDigest'] = digest
+        report['config']['projects'][0]['name'] = project
+        report['stats']['expected'] = 5
+        report['suites'] = [dict(file=file, specs=[dict(title=name, file=file, ok=True, tests=[dict(projectName=project, expectedStatus='passed', status='expected', results=[dict(retry=0, status='passed', errors=[])])]) for name in names])]
+        data['execution.json']['cases'] = [dict(title=name, project=project, retry=0, status='passed') for name in names]
+        start = data['run.json']['startedAt']
+        root = ET.Element('testsuites', id=self.nonce, tests='5', failures='0', errors='0', skipped='0')
+        suite = ET.SubElement(root, 'testsuite', name=file, hostname=project, timestamp=start, tests='5')
+        for name in names: ET.SubElement(suite, 'testcase', name=name, classname=file)
+        data['junit.xml'] = ET.tostring(root, encoding='unicode')
+        return data
+
+    def test_grade_exact_five_case_execution_passes(self):
+        self.write(self.grade_fixture())
+        self.assertEqual(5, verify(self.directory, 'unit-positive', self.nonce, self.head, 'grade'))
+        with self.assertRaises(ValueError): self.check()  # anonymous default must stay strict
+
+    def test_grade_fixture_and_source_negatives(self):
+        mutations = [
+            lambda d:d['run.json'].update(provisioningAccepted=True),
+            lambda d:d['run.json'].update(cliActivated=True),
+            lambda d:d['run.json']['preflight'].update(accountCount=0),
+            lambda d:d['run.json']['postflight'].update(auditCount=7),
+            lambda d:d['run.json']['postflight'].update(sessionCount=10),
+            lambda d:d['run.json'].update(sourceDigest=''),
+            lambda d:d['execution.json'].update(sourceDigest='d'*64),
+            lambda d:d['results.json']['config']['metadata'].update(sourceDigest='d'*64),
+            lambda d:d['results.json']['config']['projects'][0].update(retries=1),
+            lambda d:d['results.json']['config']['projects'][0].update(repeatEach=2),
+            lambda d:d['results.json']['suites'][0]['specs'].pop(),
+            lambda d:d['results.json']['suites'][0]['specs'][1].update(title=d['results.json']['suites'][0]['specs'][0]['title']),
+            lambda d:d['execution.json'].update(executed=False),
+            lambda d:d['execution.json'].update(invocationId='old'),
+            lambda d:d['results.json']['stats'].update(skipped=1),
+            lambda d:d.pop('execution.json'),
+            lambda d:d.pop('junit.xml'),
+            lambda d:d.update({'junit.xml':d['junit.xml'].replace(self.nonce,'old')})]
+        for index, mutate in enumerate(mutations):
+            with self.subTest(index=index):
+                data=self.grade_fixture();mutate(data);self.write(data)
+                with self.assertRaises(Exception): verify(self.directory,'unit-positive',self.nonce,self.head,'grade')
