@@ -201,7 +201,7 @@ Linux'ta temiz bir clone'dan yapılan yeni koşuda **14/14** kontrol geçti. Ek 
 
 ### E6 ve güvenlik metadata'sı uyumu, 24 Aralık 2026
 
-**Durum:** Aday. [Arda'nın kararındaki](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995) 5. bölüme göre hazırlandı; Arda'nın incelemesi ve Ahmet'in bağımsız tekrarı bekleniyor. İlk deneme PR #103 (`0742d27`) ve PR #101 (`a776d96`) ile yapıldı. Aşağıdaki tablo, 24 Aralık'ta güncel sürümlerle tekrarlanan provadır.
+**Durum:** Aday. [Arda'nın kararındaki](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995) 5. bölüme göre hazırlandı. Güncel inceleme durumu aşağıda, "Arda'nın kararı ve #110 ile iş bölümü" bölümündedir. İlk deneme PR #103 (`0742d27`) ve PR #101 (`a776d96`) ile yapıldı. Aşağıdaki tablo, 24 Aralık'ta güncel sürümlerle tekrarlanan provadır.
 
 | Kullanılan sürüm | Commit |
 | --- | --- |
@@ -296,9 +296,15 @@ Yalnızca iki tür dönüşüm var. Tam metinler [known_check_rewrites.tsv](tool
 
 Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan nokta:** #110 gerçek bir geri yüklemeyi okumuyor, bu araç da sabit manifeste bakmıyor. Yani Arda'nın istediği denetim henüz gerçek geri yükleme adımına bağlı değil. Bağlantı, Arda karar vermeden yazılmadı.
 
+**İnceleme durumu, 25 Aralık 2026:**
+
+- **Ahmet** bu aracı `597b641` için [onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6501463634). Windows PostgreSQL 18.7'de yedekleyip geri yükledi; 15 metin çifti kendi ölçümüyle aynı çıktı. Zamanlanmış yedek, makine dışı kopya ve RPO/RTO onayın dışında.
+- **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Bu düzelene kadar 15 kısıtın eşdeğerliği **kabul edilmiş sayılmaz**.
+- Ahmet'in bu araç için iki küçük önerisi açık: `bc` yoksa süre boş kalıyor (F106-1); kimlik sayacı hatası, sorunun kaynakta da olduğunu söylemeli.
+
 **Arda'dan beklenen kararlar:**
 
-1. 6–15 numaralı 10 dönüşüm, #110'daki kanıtla kabul edilsin mi?
+1. #110 düzeltilince 6–15 numaralı 10 dönüşüm o kanıtla kabul edilsin mi?
 2. #110'un denetimi gerçek geri yüklemeye bağlansın mı? Önerim: evet, ama ayrı ve yalnızca okuyan bir adım olarak. #110 kabul edilince Barış ekler; kontrol kodu kopyalanmaz.
 
 **Sınırlar:**
@@ -309,7 +315,7 @@ Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan n
 - Nesnelerin birden çok sahibi varsa yeni sunucudaki yedek kullanıcısının adı aynı olmalıdır. Değilse yükleme geri alınır.
 - `ALTER DATABASE … SET` ayarları taşınmaz. Varsa araç farkı gösterir ve durur.
 
-**Yapılmadı:** Bağımsız QA tekrarı, gerçek kaynak ve gerçek hesapla deneme.
+**Yapılmadı:** Gerçek kaynak ve gerçek hesapla deneme.
 
 **Kanıt:** Barış'ın makinesinde `sis-s414-evidence/v7-20261224` (depoda değil, dump içermez).
 
