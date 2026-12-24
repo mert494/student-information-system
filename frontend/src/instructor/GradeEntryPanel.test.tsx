@@ -24,10 +24,15 @@ describe('GradeEntryPanel', () => {
     const existingGrade: InstructorGradeResponse = {
       id: 99,
       registrationId: 11,
+      studentId: 101,
+      studentNumber: '2026001',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
       draftValue: 92,
       publishedValue: 80,
       status: 'CORRECTION_PENDING',
       version: 3,
+      createdAt: '2026-03-31T10:00:00Z',
       publishedAt: '2026-04-01T10:00:00Z',
       updatedAt: '2026-04-02T10:00:00Z',
     };
