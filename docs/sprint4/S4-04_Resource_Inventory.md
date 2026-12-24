@@ -141,7 +141,7 @@ Volume'un oluşturulma zamanı önemlidir: kopyalanan bir volume'da `system_iden
 | --- | --- | --- |
 | PostgreSQL | 18.7, sabit imaj; tek volume, tek ağ, kapalı port, `healthy` durumu | `s404_resource_witness.py` |
 | Bellek | Boştayken 455 MB (backend 362, PostgreSQL 82, nginx 11). Rahat çalışma için 4 GB önerilir | İzole prova, 25 Aralık |
-| Disk | Yaklaşık 20 GB. Denenen en büyük veri 477 MB, yedeği 35 MB | [Backup/restore planı](S4-14_Backup_Restore_Plan.md) |
+| Disk | Yaklaşık 20 GB. Denenen en büyük veri 477 MB, yedeği 35 MB | [Backup/restore planı](S4-14_Backup_Restore_Plan.md), #106'daki sürüm, bölüm 10 |
 | Erişim | Docker'ı yöneten bir kişi; denetim container, volume ve ağ bilgisini okuyor | Aynı betik |
 
 Bu koşullar yüzünden **yönetilen PostgreSQL servisi uygun değil**: kendi container ve volume'umuz olmadan E5 denetimi geçmez.
