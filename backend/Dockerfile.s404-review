@@ -1,0 +1,12 @@
+# Isolated operator-image review candidate; not used by Compose or deployment.
+# Build context is the repository root. JAR must come from a successful verify.
+FROM eclipse-temurin:21-jre-jammy@sha256:a1f290685211bdddc1bae17d9de360807e6e2c21db84111d9420416786905e9c
+RUN groupadd --gid 10001 sisoperator \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin sisoperator \
+    && install -d -m 0700 -o 10001 -g 10001 /var/lib/sis/operator-output
+WORKDIR /app
+COPY --chown=10001:10001 backend/target/sis-foundation-0.0.1-SNAPSHOT.jar /app/sis.jar
+USER sisoperator:sisoperator
+# A dedicated private writable mount is still required under read_only runtime.
+# demo-admin is unconditionally closed in the application, regardless of image.
+ENTRYPOINT ["java", "-jar", "/app/sis.jar"]

@@ -25,9 +25,11 @@ public class RuntimeLookupService {
     private final AccountAuthorizationService authorization;private final DepartmentPersistenceService departments;
     private final CourseOfferingRepository offerings;private final PostgresEnrollmentFactsAdapter facts;
     private final JdbcClient jdbc;private final Clock clock;private final TransactionTemplate tx;
+    private final InstructorReferenceService instructorReferences;
     public RuntimeLookupService(AccountAuthorizationService authorization,DepartmentPersistenceService departments,
-            CourseOfferingRepository offerings,PostgresEnrollmentFactsAdapter facts,JdbcClient jdbc,Clock clock,PlatformTransactionManager manager) {
+            CourseOfferingRepository offerings,PostgresEnrollmentFactsAdapter facts,JdbcClient jdbc,Clock clock,PlatformTransactionManager manager,InstructorReferenceService instructorReferences) {
         this.authorization=authorization;this.departments=departments;this.offerings=offerings;this.facts=facts;this.jdbc=jdbc;this.clock=clock;
+        this.instructorReferences=instructorReferences;
         tx=new TransactionTemplate(manager);tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED); // live authorization takes SHARE locks
     }
@@ -35,7 +37,7 @@ public class RuntimeLookupService {
         return tx.execute(status->{authorization.requireAdmin(actor);return departments.list().stream().map(d->new DepartmentLookup(d.getId(),d.getName())).toList();});
     }
     public List<ReferenceLookup> terms(Authentication actor) {return references(actor,"academic_term");}
-    public List<ReferenceLookup> instructors(Authentication actor) {return references(actor,"instructor");}
+    public List<ReferenceLookup> instructors(Authentication actor) {return instructorReferences.listIds(actor).stream().map(ReferenceLookup::new).toList();}
     private List<ReferenceLookup> references(Authentication actor,String table) {
         return tx.execute(status->{authorization.requireAdmin(actor);
             return jdbc.sql("select id from public."+table).query(Long.class).list().stream().map(ReferenceLookup::new).toList();});
