@@ -1,8 +1,8 @@
 # Sprint 4: Backup/restore planı ve izole prova (S4-14)
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
-**Tarih:** 21 Aralık 2026, prova sonucu 22 Aralık'ta eklendi
-**Durum:** Mert'in onayıyla izole prova yapıldı (bölüm 8), tekrar kullanılabilir araç denendi (bölüm 9). Operasyonel kabul değildir; gerçek hesapla giriş S4-04'ü bekliyor.
+**Tarih:** 21 Aralık 2026, son güncelleme 25 Aralık (bölüm 10–12)
+**Durum:** Mert'in onayıyla izole prova yapıldı (bölüm 8), tekrar kullanılabilir araç denendi (bölüm 9), süreler ölçüldü (bölüm 10 ve 11). Operasyonel kabul değildir; gerçek hesapla giriş S4-04'ü bekliyor.
 **İlgili Issue:** [TODO] (backup/restore için açık bir Issue bulamadım)
 
 ## 1. Hedefler
@@ -14,7 +14,7 @@
 
 Nurefşan bu hedefleri ve **günlük** yedek sıklığını 22 Aralık'ta [#65'te onayladı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330). Karar yalnızca hedefleri kaydeder; uygulama veya test kabulü değildir. `docs/sprint2/NFR_Quality_Measures.md` içinde NFR-AVAIL-01 (OQ-10) hâlâ **Open** görünüyor.
 
-**Tam 24 saatte bir yedek, RPO'yu tek başına garanti etmez.** Kesinti bir sonraki yedek bitmeden hemen önce olursa kayıp, 24 saat artı yedek süresi ve gecikme olur. Bu yüzden **12 saatte bir** öneriyorum. Normal durumda kayıp en fazla yaklaşık 12 saat olur. Bir yedek başarısız olursa, sıradaki yedek saati gelmeden elle tekrarlanmalıdır; yoksa hedef yine aşılabilir.
+**Tam 24 saatte bir yedek, RPO'yu tek başına garanti etmez.** Kesinti bir sonraki yedek bitmeden hemen önce olursa kayıp, 24 saat artı yedek süresi ve gecikme olur. Bu yüzden plan **12 saatte birdir**. Nurefşan bunu 24 Aralık'ta [hedefle uyumlu ve kabul edilebilir buldu](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822); bu, yedeklemenin çalıştığının kabulü değildir. Normal durumda kayıp en fazla yaklaşık 12 saat olur. Bir yedek başarısız olursa, sıradaki yedek saati gelmeden elle tekrarlanmalıdır; yoksa hedef yine aşılabilir.
 
 ## 2. 21 Aralık ön provasının değerlendirmesi
 
@@ -92,7 +92,7 @@ Mert'in ilettiği `OPERATIONAL_QA.zip` (SHA-256 `5d7bce4e…8cc061fa`) içindeki
 - **Gerçek hesapla giriş, rol kontrolü ve API'den kayıt okuma:** S4-04 onayını bekliyor. Bu yapılmadan operasyonel kabul istenmez.
 - **RPO'nun sürekli sağlandığı:** Zamanlanmış yedeklerin bir süre izlenmesi gerekir.
 - **Makine kaybı:** Yedek başka bir yere kopyalanıp oradan yüklenmeden gösterilmiş olmaz.
-- **Gerçekçi veri boyutu:** Süre, küçük sentetik veriyle ölçülür.
+- **Gerçekçi veri boyutu:** Süre, küçük sentetik veriyle ölçülür. 25 Aralık'ta daha büyük veriyle tekrarlandı (bölüm 10).
 
 ## 6. Bekleyen kararlar
 
@@ -100,7 +100,7 @@ Mert'in ilettiği `OPERATIONAL_QA.zip` (SHA-256 `5d7bce4e…8cc061fa`) içindeki
 | --- | --- | --- | --- |
 | B-K1 | İzole prova bölüm 5'teki sınırlarla başlayabilir mi? | Mert | **Onaylandı ve yapıldı** (22 Aralık) |
 | B-K2 | Yedeğin ikinci kopyası nerede duracak? | Mert, Arda | Makine dışında, erişimi kısıtlı ve şifreli bir yer |
-| B-K3 | Yedek aralığı ve saklama süresi. Günlük sıklık onaylandı; kalan soru, RPO'yu garanti etmek için aralığın kısaltılması (bölüm 1) | Nurefşan, Arda | 12 saatte bir (günlük hedefi de karşılar); 7 gün |
+| B-K3 | Yedek aralığı ve saklama süresi | Nurefşan, Arda | Aralık: 12 saat, PO'ya [uygun](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822). Saklama süresi açık; önerim 7 gün |
 | B-K4 | Zamanlayıcı ders kapsamında gerekli mi, yoksa belgelenmiş elle yedek yeter mi? | Nurefşan, Mert | Elle çalışan tek komut ve belge. Zamanlayıcı istenirse WSL içinde kurulmamalı (bölüm 8) |
 | B-K5 | Geri yüklemeden sonra JWT anahtarının değişmesi kabul mü? | Arda | Evet |
 | B-K6 | RPO/RTO onayının GitHub'a kaydı | Nurefşan | **Yapıldı** ([#65](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330), 22 Aralık) |
@@ -319,11 +319,107 @@ Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan n
 
 **Kanıt:** Barış'ın makinesinde `sis-s414-evidence/v7-20261224` (depoda değil, dump içermez).
 
-## 10. PO'nun istediği kanıtlar
+## 10. RTO kanıtı, 25 Aralık 2026
+
+**Hedef:** 4 saat. **Sonuç:** Teknik adımlar 13–33 saniye sürdü. Operasyonel RTO **henüz kanıtlanmadı**.
+
+Araç değiştirilmedi (`597b641`). Uygulama, [hosted Playwright belgesinin](S4-06_Hosted_Runner_Evaluation.md) 8. bölümündeki birleşik kaynaktan derlendi. Veri sentetik, V1–V7 şeması. Her turda **yeni ve boş bir PostgreSQL sunucusu** açıldı, roller kuruldu, yedek yüklendi, uygulama yeni JWT anahtarıyla başlatıldı ve kontroller yapıldı.
+
+| Veri | Veritabanı | Yedek dosyası | Yedek alma | Geri yükleme aracı | Boş sunucudan doğrulanmış servise |
+| --- | --- | --- | --- | --- | --- |
+| 200 öğrenci, 1.000 not (3 tur) | 11 MB | 0,13 MB | 1,3–1,5 sn | 3,5–3,8 sn | 13,4–14,0 sn |
+| 10.000 öğrenci, 100.000 not (3 tur) | 103 MB | 6,6 MB | 3,9–6,8 sn | 7,1–8,0 sn | 17,3–21,0 sn |
+| 50.000 öğrenci, 500.000 not, 1,5 milyon audit kaydı (2 tur) | 477 MB | 35 MB | 14,8–15,0 sn | 20,7–20,8 sn | 31,0–33,1 sn |
+
+**Süreye dahil olmayanlar:** kesintinin fark edilmesi, karar, yedeğin makine dışından getirilmesi, yeni makine ve imajların hazırlanması. 4 saatin büyük bölümü bu adımlara kalıyor; süreleri ancak gerçek ortamdaki bir tatbikatla ölçülebilir.
+
+### Tutarlılık
+
+Karşılaştırma, araçtan bağımsız ayrı bir sorguyla yapıldı. Sekiz turda da aynı sonuç çıktı:
+
+| Konu | Kaynak | Geri yüklenen |
+| --- | --- | --- |
+| Tablo içeriği (satır sayısı ve hash) | 13 tablo | Aynı¹ |
+| Sahipsiz kayıt (yabancı anahtarlar) | 12 kontrol | Hepsi 0 |
+| Kısıtlar | 122 | 107'si aynı, 15'i bilinen `CHECK` metni (bölüm 9) |
+| Sütun ve indeks | 76 ve 25 | Aynı |
+| Trigger, event trigger, fonksiyon | 1, 1, 2 | Aynı |
+| Sahipler ve yetkiler (ACL) | 27 ve 264 | Aynı |
+| Roller ve üyelikler | 6 ve 3 | Aynı |
+| Kimlik sayaçları | 11 | Aynı¹ |
+| Servis | — | `/health` 200, kimliksiz istek 401, eski token 401, giriş 200, öğrencinin yayımlanmış notları öncekiyle aynı |
+
+¹ Tek fark, kontrol için yapılan girişin eklediği oturum kaydıdır.
+
+100 MB'lık turun veritabanı #110'un değiştirilmemiş koduyla (`9d8658b`) da denetlendi: 25 `CHECK`'in 25'i eşdeğer, 15'inin metni farklı. Arda'nın #110'daki [değişiklik isteği](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275) kapanana kadar bu sonuç kabul sayılmaz. Doğrulama kodu bu aracın içine kopyalanmadı.
+
+**Bulunan sınır:** Araç bir tablonun içerik hash'ini tek parça metin üzerinden hesaplıyor. Bir tablonun metni 1 GiB'ı geçerse yedek hata koduyla durur ve geçerli bir yedek oluşmaz. En büyük denememizde en büyük tablo yaklaşık 150 MB'tı (1,5 milyon audit kaydı). Bugün için engel değil; veri çok büyürse araç değiştirilmelidir.
+
+## 11. RPO kanıtı, 25 Aralık 2026
+
+**Hedef:** 24 saat. **Sonuç:** Yöntem doğru çalışıyor. Operasyonel RPO **kanıtlanmadı**, çünkü zamanlanmış yedek hiç çalıştırılmadı.
+
+Aralık kısaltılarak denendi: saniyede yaklaşık 17 kayıt eklenirken 15 saniyede bir yedek alındı, sonra veritabanı aniden öldürüldü.
+
+| Durum | Ölçülen kayıp | Üst sınır |
+| --- | --- | --- |
+| Son yedek kullanıldı | 16,0 sn | 16,4 sn (bir aralık ve yedek süresi) |
+| Son yedek yok, bir önceki kullanıldı | 28,3 sn | 31,9 sn (iki aralık ve yedek süresi) |
+
+**12 saatlik plana uygulanışı:**
+
+- Her yedek zamanında alınırsa kayıp en fazla 12 saat ve yedek süresidir. Hedef tutar.
+- **Bir yedek kaçarsa** kayıp 24 saati yedek süresi kadar aşabilir. Kaçan yedek bu yüzden sıradaki saat beklenmeden elle alınmalıdır.
+
+`age` komutu bu kuralı destekliyor:
+
+| Son yedek | Komutun sonucu |
+| --- | --- |
+| 11,9 saatlik | Geçti |
+| 12,1 ve 23,9 saatlik | Uyarı: hemen yedek al |
+| 24,1 saatlik | Hata: RPO aşıldı |
+| En yenisi bozuk, önceki 13 saatlik | Bozuk olanı atladı, uyarı verdi |
+| En yenisi bozuk, önceki 25 saatlik | Hata |
+
+## 12. 12 saatlik işletme planı
+
+**Durum: plan. Başlatılmadı.** Gerçek bir hedef ve B-K2, B-K4 kararları gerekiyor.
+
+| Konu | Öneri | Durum |
+| --- | --- | --- |
+| Aralık | 12 saat | PO'ya uygun |
+| Saatler | Her gün 02:00 ve 14:00 (Türkiye saati) | Öneri |
+| Sorumlu | Barış; yedek kişi [TODO] | Öneri |
+| Yöntem | `backup`, `verify`, ikinci kopya, `age` (runbook bölüm 5) | Komutlar denendi; ikinci kopya denenmedi |
+| Zamanlayıcı | WSL içinde kurulmaz; WSL boşta kapanınca saat kaçar | B-K4 açık |
+| Kaçan veya başarısız yedek | 2 saat içinde elle tekrar; olmazsa Mert'e haber | Öneri |
+| İkinci kopya | Makine dışında, şifreli | B-K2 açık |
+| Saklama | 7 gün, 14 yedek. Araç yedek silmez; silme elle ve onayla | Öneri |
+| Tatbikat | Ayda bir ve her yeni migration'dan önce geri yükleme | Öneri |
+
+**Planlanan ve kanıtlanan:**
+
+| Konu | Plan | Kanıt |
+| --- | --- | --- |
+| Yedek alma ve doğrulama | Var | Var (izole) |
+| Geri yükleme ve tutarlılık | Var | Var (izole) |
+| 12 saatte bir düzenli yedek | Var | **Yok** |
+| Makine dışı kopyadan geri dönüş | Var | **Yok** |
+| Gerçek kesintide RTO | Var | **Yok** |
+
+RPO'nun işletmede sağlandığını göstermek için en az 7 gün kesintisiz kayıt öneriyorum. Kayıt, her yedekten sonra doldurulur:
+
+| Planlanan saat | Başlangıç (UTC) | Bitiş (UTC) | Yedek klasörü | `verify` | İkinci kopya | `age` | Not |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | |
+
+## 13. PO'nun istediği kanıtlar
 
 | İstenen | Karşılığı |
 | --- | --- |
-| Yedek zamanı | Her yedeğin `meta.txt` dosyasında başlangıç ve bitiş (UTC). Son araç denemesi: `2026-12-22T19:11:38Z` |
-| Geri yükleme süresi | Provada veritabanı yüklemesi 0,3 sn; kesintiden doğrulanmış servise 18,5 sn (küçük sentetik veri) |
-| Okunabilirlik ve tutarlılık | Tam dosya okuması, satır sayıları, içerik hash'leri, ilişkiler ve kimlik sayaçları (bölüm 8 ve 9). Gerçek hesapla API'den okuma **NOT RUN** |
-| Ortam ve commit | WSL2 Ubuntu 24.04, Docker 29.1.3, PostgreSQL 18.7; backend imajı `56fd54a` |
+| Yedek zamanı | Her yedeğin `meta.txt` dosyasında başlangıç ve bitiş (UTC). 25 Aralık ölçümünden örnek: `2026-12-24T22:23:30Z`–`22:23:33Z`. Düzenli sıklık kaydı **yok** (bölüm 12) |
+| Geri yükleme süresi | Boş sunucudan doğrulanmış servise 13–33 sn, 11–477 MB sentetik veri (bölüm 10) |
+| Okunabilirlik ve tutarlılık | Tam dosya okuması, satır sayıları, içerik hash'leri, ilişkiler ve kimlik sayaçları (bölüm 8, 9 ve 10). Sentetik hesapla notlar API'den okundu; provisioning ile açılmış gerçek hesapla **NOT RUN** |
+| Ortam ve commit | WSL2 Ubuntu 24.04, Docker 29.1.3, PostgreSQL 18.7. Araç `597b641`; uygulama, yerelde birleştirilen kaynaktan (bölüm 10) |
+
+**Kanıt, bölüm 10 ve 11:** Barış'ın makinesinde `sis-ops-evidence-20261225` (depoda değil; dump, parola ve token içermez).
