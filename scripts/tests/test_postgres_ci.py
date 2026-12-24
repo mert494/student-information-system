@@ -90,11 +90,11 @@ class InventoryTests(unittest.TestCase):
             tree=ci.read_xml(root/'backend/pom.xml');profiles=tree.find('m:profiles',ci.NS);profiles.remove(profiles[-1]);tree_path=root/'backend/pom.xml';tree_path.write_bytes(ET.tostring(tree))
             with self.assertRaises(ValueError):ci.inventory(root)
 
-    def test_migration_lease_v7_requires_ten_profiles_and_all_160_cases(self):
+    def test_migration_lease_v7_requires_ten_profiles_and_all_161_cases(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);fixture(root,'combined-grade-lease-v1-v7');value=ci.inventory(root)
-            self.assertEqual(160,value['expected']);self.assertEqual(10,len(value['profiles']))
-            self.assertEqual(10,value['definitions']['migration-lease-persistence-it']['expected'])
+            self.assertEqual(161,value['expected']);self.assertEqual(10,len(value['profiles']))
+            self.assertEqual(11,value['definitions']['migration-lease-persistence-it']['expected'])
 
     def test_partial_profiles_or_migrations_fail_without_fallback(self):
         for mutation in ('profile', 'migration', 'class', 'repeatable-migration'):
@@ -187,7 +187,7 @@ class InventoryTests(unittest.TestCase):
     def test_current_combination_preserves_historical_counts_and_explicit_overrides(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);fixture(root,'combined-s404-e6-v1-v7');value=ci.inventory(root)
-            self.assertEqual(11,len(value['profiles']));self.assertEqual(187,value['expected'])
+            self.assertEqual(11,len(value['profiles']));self.assertEqual(188,value['expected'])
             self.assertEqual(26,value['definitions'][DEMO]['expected']);self.assertEqual(9,value['definitions']['runtime-persistence-it']['expected'])
             self.assertEqual(126,CONTRACT['snapshots']['combined-runtime-v1-v6']['expected'])
             self.assertEqual(24,CONTRACT['profiles'][DEMO]['expected']);self.assertEqual(8,CONTRACT['profiles']['runtime-persistence-it']['expected'])
