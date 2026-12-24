@@ -76,7 +76,8 @@ class Fixture:
         for index, (name, count) in enumerate(definition['classes'].items()):
             suite = ET.Element('testsuite', name=name, tests=str(count), failures='0', errors='0', skipped='0')
             for number in range(count):
-                ET.SubElement(suite, 'testcase', classname=name, name=f'test-{number}')
+                case=definition.get('testcases',{}).get(name,[f'test-{n}' for n in range(count)])[number]
+                ET.SubElement(suite, 'testcase', classname=name, name=case)
             members[f'failsafe-reports-TEST-{index}.xml'] = ET.tostring(suite)
         counts = {'tests': definition['expected'], 'failures': 0, 'errors': 0, 'skipped': 0,
                   'classes': definition['classes']}
@@ -131,9 +132,9 @@ class ReporterTests(unittest.TestCase):
         fixture = Fixture(self.base, all_profiles=True)
         report = fixture.report()
         self.assertEqual(report['status'], 'PASS')
-        self.assertEqual(report['categories']['integration']['verified_tests'], 150)
+        self.assertEqual(report['categories']['integration']['verified_tests'], 187)
         self.assertEqual(report['categories']['unit']['status'], 'MISSING EVIDENCE')
-        self.assertEqual(len(report['results']), 9)
+        self.assertEqual(len(report['results']), 11)
 
     def test_valid_partial_is_incomplete_not_not_run(self):
         report = self.f.report()
