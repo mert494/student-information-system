@@ -1,0 +1,44 @@
+"""#65. Counterexamples for the independent, closed typed-tree proof fragment."""
+import copy,json,sys,unittest,itertools
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from restore_check_equivalence import equivalent,normal,parse,Unproven
+FIXTURE=json.loads((Path(__file__).parent/'fixtures/restore_check_nodes.json').read_text())
+class RestoreCheckProofTests(unittest.TestCase):
+ def pair(self,name='grade_draft_value_check'):return FIXTURE[name]['source'],FIXTURE[name]['restored']
+ def rejected(self,a,b):
+  with self.assertRaises(Unproven):equivalent(a,b)
+ def test_and_association_preserves_all_twenty_seven_three_valued_cases(self):
+  def sql_and(a,b):return False if a is False or b is False else None if a is None or b is None else True
+  for a,b,c in itertools.product([False,None,True],repeat=3):self.assertIs(sql_and(sql_and(a,b),c),sql_and(a,sql_and(b,c)))
+ def test_actual_array_and_numeric_and_nullable_pairs(self):
+  for row in FIXTURE.values():
+   with self.subTest():self.assertTrue(equivalent(row['source'],row['restored']))
+ def test_changed_upper_bound_is_not_equivalent(self):
+  a,b=self.pair();self.assertIn('[ 100 0',b);self.rejected(a,b.replace('[ 100 0','[ 99 0',1))
+ def test_changed_enum_literal_is_not_equivalent(self):
+  a,b=self.pair('ck_account_role');self.assertIn('65 68 77 73 78',b);self.rejected(a,b.replace('65 68 77 73 78','88 68 77 73 78',1))
+ def test_and_cannot_become_or(self):
+  a,b=self.pair();self.rejected(a,b.replace(':boolop and',':boolop or',1))
+ def test_comparison_direction_cannot_change(self):
+  a,b=self.pair();self.rejected(a,b.replace(':opno 1757',':opno 1755',1))
+ def test_null_acceptance_branch_cannot_change(self):
+  a,b=self.pair('grade_audit_old_status_check');self.assertIn(':nulltesttype 0',b);self.rejected(a,b.replace(':nulltesttype 0',':nulltesttype 1',1))
+ def test_collation_cannot_change(self):
+  a,b=self.pair('ck_account_role');self.rejected(a,b.replace(':resultcollid 100',':resultcollid 200',1))
+ def test_typmod_narrowing_is_not_an_allowed_array_cast(self):
+  a,b=self.pair('ck_account_role');self.rejected(b,a.replace(':resulttypmod -1',':resulttypmod 8',1))
+ def test_unknown_function_is_unproven(self):
+  a,b=self.pair();self.rejected(a,b.replace(':funcid 1740',':funcid 999999',1))
+ def test_unknown_node_is_unproven(self):self.rejected(*["{COALESCEEXPR :args ()}"]*2)
+ def test_unknown_field_is_unproven(self):
+  a,b=self.pair();self.rejected(a,b[:-1]+' :unknown_semantics true}')
+ def test_duplicate_field_cannot_override_binding(self):
+  with self.assertRaises(Unproven):parse('{VAR :varno 1 :varno 2}')
+ def test_trailing_and_truncated_input_are_not_ignored(self):
+  a,b=self.pair()
+  for bad in [b+' junk',b[:-1]]:
+   with self.subTest():self.rejected(a,bad)
+ def test_array_conversion_is_not_generalized_to_other_types(self):
+  a,b=self.pair('ck_account_role');self.rejected(b,a.replace(':resulttype 1009',':resulttype 1007',1))
+if __name__=='__main__':unittest.main()
