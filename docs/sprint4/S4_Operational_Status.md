@@ -1,16 +1,59 @@
 # Sprint 4: Operasyon durumu, 25 Aralık 2026
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
+**Kapsam:** Güncel durum. Merge, deployment, gerçek kaynak oluşturma ve provisioning CLI için onay yok; hiçbiri yapılmadı.
 
-| Teslim | Durum | Belge veya kanıt | Bekleyen |
+| Alan | Hazır olan | Eksik | Kimden bekleniyor? |
 | --- | --- | --- | --- |
-| S4-04 kaynak envanteri | Arda E1–E6'yı [değerlendirdi](https://github.com/mert494/student-information-system/pull/92#pullrequestreview-6485436019), onaylı hedef yok | [Envanter](S4-04_Resource_Inventory.md) | E3 ve E5: kaynakların oluşturulması için izin ve gerçek değerler |
-| S4-04 E6 migration kilidi | Windows düzeltmesi (F103-1) #108'e alındı. Arda [onayladı](https://github.com/mert494/student-information-system/pull/108#issuecomment-8047420727); Ahmet Windows PostgreSQL 18.7'de bağımsız olarak [doğruladı](https://github.com/mert494/student-information-system/pull/108#pullrequestreview-6501462846) | [#103](https://github.com/mert494/student-information-system/pull/103), [#108](https://github.com/mert494/student-information-system/pull/108) | Nihai birleşik kaynakta doğrulama; merge izni yok |
-| #83 runtime QA paketi | Tamam; Ahmet ve Arda `56fd54a` için onayladı | [Yorum](https://github.com/mert494/student-information-system/pull/83#issuecomment-7963646045), [ZIP](https://github.com/mert494/student-information-system/pull/83#issuecomment-7963940316) | Merge kararı (#78'e bağlı) |
-| Backup/restore | Prova: belgelenmiş bir istisnayla 29/29 (ilk sonuç 28/29). Araç: 16/16 iki koşu, QA düzeltmelerinden sonra 14/14 | [Plan](S4-14_Backup_Restore_Plan.md), bölüm 8 ve 9 | Ahmet araçları ve kanıtı [onayladı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6481227810), Arda kısıt istisnasını [kabul etti](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800). Kalan: B-K2–B-K5. V7 aracı [#106](https://github.com/mert494/student-information-system/pull/106)'da, kısıtların anlam denetimi [#110](https://github.com/mert494/student-information-system/pull/110)'da; Ahmet ikisini de onayladı ([#106](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6501463634), [#110](https://github.com/mert494/student-information-system/pull/110#pullrequestreview-6501463471)), Arda #110 için [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275) |
-| SonarQube | İlk yerel analiz 23 Aralık'ta yapıldı, raporu henüz yayımlanmadı. Final SHA **NOT RUN** | [Plan](S4_SonarQube_Community_Build_Plan.md) | S3 ve S5 [karara bağlandı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800). Sırada: Barış, raporun yayımlanması |
-| Hosted Playwright | Workflow hazır, yerel prova geçti; hosted koşu **NOT RUN** | [Hazırlık](S4-06_Hosted_Runner_Evaluation.md) | Mert: nihai birleşik kaynağın SHA'sı. Arda: yapılandırma |
-| Docker runbook | Taslak hazır | [Runbook](S4_Docker_Runbook.md) | #78 kabulü |
+| Hosted Playwright | Workflow hazır; yerel prova 4 CPU'da da geçti ([rapor](S4-06_Hosted_Runner_Evaluation.md)) | Hosted koşu **NOT RUN**, F105-2 açık | Mert: nihai SHA ve çalıştırma onayı. Arda: workflow yapılandırması |
+| Backup/restore | Araç Ahmet onaylı. 8 ölçümde yedekten doğrulanmış servise 13–33 sn; veri ve yetkiler aynı ([plan](https://github.com/mert494/student-information-system/blob/fix/s4-14-backup-v7/docs/sprint4/S4-14_Backup_Restore_Plan.md), #106) | Zamanlanmış yedek, makine dışı kopya, gerçek ortamda ölçüm | Mert ve Nurefşan: B-K2, B-K4. Arda: 10 yeni `CHECK` metni |
+| RTO ≤ 4 saat | Teknik adımlar izole ortamda ölçüldü | Fark etme, karar ve yedeği getirme süresi | Gerçek ortam |
+| RPO ≤ 24 saat | 12 saatlik plan [PO'ya uygun](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822); mekanizma kısaltılmış aralıkla denendi | Gerçek zamanlamayla işletme kaydı | B-K4 |
+| Deployment | Ön koşullar, geri dönüş ve kontrol listeleri; geri dönüş yolları denendi ([belge](S4_Deployment_Readiness.md)) | 10 ön koşul açık. **#78/#83 imajı Grade içeren kaynaktan derlenmiyor** (U1) | Mert, Arda |
+| E3 ve E5 | İhtiyaç, maliyet ve güvenlik raporu ([envanter](S4-04_Resource_Inventory.md), bölüm 8) | Kaynaklar ve gerçek değerler | Mert: oluşturma izni. Arda: değerlerin onayı |
+| E6 migration kilidi | [#108](https://github.com/mert494/student-information-system/pull/108)'de; Arda [onayladı](https://github.com/mert494/student-information-system/pull/108#issuecomment-8047420727), Ahmet Windows'ta [doğruladı](https://github.com/mert494/student-information-system/pull/108#pullrequestreview-6501462846) | Nihai kaynakta tekrar | Mert |
+| SonarQube | İlk yerel analiz 23 Aralık'ta yapıldı ([plan](S4_SonarQube_Community_Build_Plan.md)) | Raporun yayımlanması; nihai SHA **NOT RUN** | Barış; nihai SHA için Mert |
+| Docker runbook | Komutlar tüm sistemle denendi ([runbook](S4_Docker_Runbook.md)) | #78 kabulü | Arda, Ahmet |
+
+## Normal CI
+
+Her PR'ın tam HEAD'indeki son koşu, 25 Aralık'ta okundu. Bu belgeyi içeren commit, #91 satırındaki HEAD'den yenidir.
+
+| PR | Head | Koşu | Sonuç | Not |
+| --- | --- | --- | --- | --- |
+| [#91](https://github.com/mert494/student-information-system/pull/91) | `87cc224` | [51675225482](https://github.com/mert494/student-information-system/actions/runs/51675225482) | 12/12 | Bu belgeler |
+| [#94](https://github.com/mert494/student-information-system/pull/94) | `865133d` | [51450076039](https://github.com/mert494/student-information-system/actions/runs/51450076039) | 13/13 | Backend tabanı |
+| [#98](https://github.com/mert494/student-information-system/pull/98) | `22c36ed` | [51393727653](https://github.com/mert494/student-information-system/actions/runs/51393727653) | 12/12 | Anonim ürün testi |
+| [#103](https://github.com/mert494/student-information-system/pull/103) | `49f4f49` | [51614017512](https://github.com/mert494/student-information-system/actions/runs/51614017512) | 14/14 | Migration kilidi; içeriği #108'de |
+| [#104](https://github.com/mert494/student-information-system/pull/104) | `5d33f53` | [51663664894](https://github.com/mert494/student-information-system/actions/runs/51663664894) | 12/12 | Arayüz; birleşik ve bağımsız test kanıtı bekleniyor |
+| [#105](https://github.com/mert494/student-information-system/pull/105) | `e4f88b3` | [51603065106](https://github.com/mert494/student-information-system/actions/runs/51603065106) | 12/12 | Grade E2E; F105-2 açık |
+| [#106](https://github.com/mert494/student-information-system/pull/106) | `74bd47f` | [51675231217](https://github.com/mert494/student-information-system/actions/runs/51675231217) | 12/12 | Backup/restore aracı; Ahmet onayladı |
+| [#107](https://github.com/mert494/student-information-system/pull/107) | `4a87556` | [51662172442](https://github.com/mert494/student-information-system/actions/runs/51662172442) | 13/13 | F94-8; Arda onayladı |
+| [#108](https://github.com/mert494/student-information-system/pull/108) | `e2bca35` | [51662212774](https://github.com/mert494/student-information-system/actions/runs/51662212774) | 15/15 | Arda onayladı; INACTIVE kuralı eksik |
+| [#109](https://github.com/mert494/student-information-system/pull/109) | `23b2690` | [51662231256](https://github.com/mert494/student-information-system/actions/runs/51662231256) | 12/12 | Test aracı düzeltmesi; Arda onayladı |
+| [#110](https://github.com/mert494/student-information-system/pull/110) | `9d8658b` | [51662252361](https://github.com/mert494/student-information-system/actions/runs/51662252361) | 15/15 | Arda değişiklik istedi |
+
+#91, #98, #101, #105 ve #106'daki kırmızı kayıtlar, yeni koşu başlayınca iptal edilen eski koşulardır. #86, #87 ve #88 bilerek başarısız olan kontrollerdir. #80 hâlâ 10/12: Maven Central 18 Aralık'ta 429 vermişti; #82 bunu `develop`'ta çözdü.
+
+**Bu job'lar tarayıcıda ürün testi çalıştırmaz ve Docker imajı derlemez.** U1 bu yüzden CI'da görünmedi.
+
+## Hosted ürün testleri
+
+Normal CI'dan ayrı raporlanır.
+
+| Test | SHA | Koşu | Sonuç |
+| --- | --- | --- | --- |
+| Anonim, 2 senaryo | Nihai SHA yok | — | **NOT RUN** |
+| Grade, 5 senaryo | Nihai SHA yok | — | **NOT RUN** |
+
+## Artifact ve gizli bilgi kontrolü
+
+Yukarıdaki 11 koşunun 120 artifact'i indirildi:
+
+- 120'sinin de özeti GitHub'ın gösterdiği değerle aynı, bütün ZIP'ler açılıyor. İçlerindeki `SHA256SUMS` dosyaları doğru.
+- Test raporlarında başarısız, hatalı veya atlanan test yok.
+- Token, parola hash'i veya özel anahtar bulunmadı. Tek eşleşme, kapsama raporundaki kaynak kod satırıydı (`password=console.readPassword`); gizli bilgi değil.
+- Artifact'ler 22–23 Ocak 2027'de silinir. Teslim için gerekenler o tarihten önce ayrıca saklanmalıdır.
 
 ## CI ve Maven cache
 
@@ -19,21 +62,15 @@
 - Backend unit ve 8 PostgreSQL job'ının **9'unda da** Maven cache'i tam anahtarla geldi (`…1d423e04…`). Maven Wrapper cache'i 9/9, npm cache'i 1/1.
 - 10 artifact var; 20 Ocak 2027'ye kadar saklanıyor.
 
-Böylece #82'deki cache düzeltmesi, merge sonrası ikinci `develop` koşusunda doğrulandı. `pom.xml` veya Wrapper ayarı değişirse anahtar da değişir ve ilk koşu cache'siz olur. Açık PR'lardan yalnızca #89 bu dosyaları değiştiriyor.
+Böylece #82'deki cache düzeltmesi, merge sonrası ikinci `develop` koşusunda doğrulandı. `pom.xml` veya Wrapper ayarı değişirse anahtar da değişir ve ilk koşu cache'siz olur. #89, #94, #103 ve #108 `pom.xml` dosyasını değiştiriyor; merge sonrası ilk koşu cache'siz ve daha yavaş olur.
 
-## Açık PR'lar
+## Eski taban üzerindeki PR'lar
 
-| PR | Head | CI | Not |
-| --- | --- | --- | --- |
-| #78 | `05090da` | 12/12 | Draft. Bu SHA için Ahmet'in incelemesi ve Arda'nın onayı yok; Ahmet'in tek incelemesi eski `e692c23` için. Gerçek hesapla giriş S4-04'ü bekliyor |
-| #83 | `56fd54a` | 12/12 | Draft, #78'in branch'ine açık. [Ahmet](https://github.com/mert494/student-information-system/pull/83#pullrequestreview-6468152491) ve [Arda](https://github.com/mert494/student-information-system/pull/83#pullrequestreview-6485565407) onayladı |
-| #81 | `4c99646` | 12/12 | Draft, Arda ve Ahmet onayladı (yalnızca sentetik harness). Yerine #95 (`24b0de3`) geçti |
-| #80 | `4c4bbcd` | **10/12** | `application-persistence-it` ve ona bağlı `CI result` başarısız. Neden: Failsafe 3.6.1 indirilirken Maven Central 429 verdi (18 Aralık, eski cache anahtarı `5691e919…`). #82 bu sorunu `develop`'ta çözdü; #80 güncel `develop` ile yeniden koşmalı |
+#78, #80, #81 ve #83 `develop`'un 8 commit gerisinde. #83'ü Ahmet ve Arda `56fd54a` için onayladı; #78'in güncel SHA'sı (`05090da`) için onay yok. Güncellenirlerse SHA değişir; SHA'ya bağlı onaylar ve runtime kanıtları yeniden değerlendirilir. U1 düzeltmesi de bu branch'lerde gerekir.
 
-#78, #80, #81 ve #83 `develop`'un 8 commit gerisinde ve #82'deki cache düzeltmesini içermiyor. Güncellenirlerse SHA değişir; SHA'ya bağlı onayların ve runtime kanıtlarının yeniden değerlendirilmesi gerekir. CI, Docker imajlarını build etmiyor.
+## Nihai SHA belli olunca
 
-## Final SHA belli olunca
-
-1. 12 job'ın sonucu, cache satırları ve artifact'ler aynı yöntemle kontrol edilir.
-2. Runtime kontrolleri final SHA'nın imajlarıyla tekrarlanır.
-3. Gerçek hesapla giriş, rol ve kayıt okuma kontrolleri S4-04 onayından sonra yapılır.
+1. CI job'ları, cache satırları ve artifact'ler aynı yöntemle kontrol edilir.
+2. Onay alınınca hosted Playwright çalıştırılır.
+3. İmajlar o SHA'dan derlenir, runtime ve geri yükleme kontrolleri tekrarlanır.
+4. SonarQube analizi o SHA ile yapılır.

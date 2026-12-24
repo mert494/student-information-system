@@ -90,7 +90,7 @@ bash "$TOOLS/sis_backup.sh" age "$B"
 - Her yedek kendi klasörüne yazılır: `sis.dump`, `manifest.txt`, `constraints.txt`, `meta.txt`, `SHA256SUMS`.
 - `age`, son **geçerli** yedeğin yaşını gösterir. 12 saatten eskiyse uyarır, 24 saatten eskiyse hata verir.
 - Araç yedek silmez. Yedek parola hash'leri ve kişisel veri içerir; depoya, PR'a veya CI artifact'ine konmaz.
-- **Sıklık:** [PO kararı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330) günlük yedek ve RPO ≤ 24 saat. Yalnızca 24 saatte bir yedek, kesinti bir sonraki yedekten hemen önce olursa hedefi yedek süresi kadar aşar. Bu yüzden 12 saatte bir öneriyorum.
+- **Sıklık:** [PO kararı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330) günlük yedek ve RPO ≤ 24 saat. Yalnızca 24 saatte bir yedek, kesinti bir sonraki yedekten hemen önce olursa hedefi yedek süresi kadar aşar. Bu yüzden plan **12 saatte birdir**; PO bunu [uygun buldu](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822). Saatler, sorumlu ve kayıt şablonu [backup/restore planında](S4-14_Backup_Restore_Plan.md).
 
 ## 6. Geri yükleme
 
@@ -143,6 +143,6 @@ Eski veritabanı silinmez. Bundan sonraki bütün Compose komutlarında aynı ik
 | 2: env dosyası ve `config --quiet` | 22 Aralık'ta geçici bir proje adıyla denendi, container açılmadı |
 | 3 ve 4 | 17 Aralık (`05090da`) ve 18 Aralık (`56fd54a`) S4-03-B testlerinde çalıştırıldı |
 | 5 ve 6: araç | 22 Aralık'ta iki koşu, her birinde 16/16; QA düzeltmelerinden sonra 23 Aralık'ta 14/14 ([S4-14 planı](S4-14_Backup_Restore_Plan.md), bölüm 9) |
-| 6, adım 4–5 | Backend, override dosyası ve farklı anahtarla ayrı hedef projede açıldı: 200 ve 401. Frontend üzerinden denenmedi |
-| Gerçek hesapla giriş ve kayıt okuma | **NOT RUN**, S4-04 bekleniyor |
+| 6, adım 1–5 | 25 Aralık'ta tüm sistemle, sentetik hesaplarla denendi: durdurmadan nginx üzerinden doğrulanmış girişe 26,2 sn. İmajlar U1 düzeltmesiyle derlendi ([deployment belgesi](S4_Deployment_Readiness.md), bölüm 4) |
+| Gerçek (provisioning ile açılmış) hesapla giriş ve kayıt okuma | **NOT RUN**, S4-04 bekleniyor |
 | Zamanlanmış yedek ve makine dışı kopya | **NOT RUN**, B-K2 ve B-K4 bekleniyor |

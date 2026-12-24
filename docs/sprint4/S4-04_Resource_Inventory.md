@@ -130,3 +130,50 @@ Kaynaklar henüz **oluşturulmadı**. Sıra:
 Volume'un oluşturulma zamanı önemlidir: kopyalanan bir volume'da `system_identifier` aynı kalır, oluşturulma zamanı değişir.
 
 **Geri yüklenen veritabanı hedef olamaz.** 15 `CHECK` metni değiştiği için #101'in fingerprint kontrolü onu reddeder. Ayrıntı [backup/restore planında](S4-14_Backup_Restore_Plan.md) ve ayrı V7 PR'ındadır.
+
+## 8. E3 ve E5: ihtiyaç, maliyet ve güvenlik
+
+**Durum, 25 Aralık 2026:** Rapor. Hiçbir kaynak oluşturulmadı veya satın alınmadı.
+
+### İhtiyaç
+
+| Kaynak | Gereken | Dayanak |
+| --- | --- | --- |
+| PostgreSQL | 18.7, sabit imaj; tek volume, tek ağ, kapalı port, `healthy` durumu | `s404_resource_witness.py` |
+| Bellek | Boştayken 455 MB (backend 362, PostgreSQL 82, nginx 11). Rahat çalışma için 4 GB önerilir | İzole prova, 25 Aralık |
+| Disk | Yaklaşık 20 GB. Denenen en büyük veri 477 MB, yedeği 35 MB | [Backup/restore planı](S4-14_Backup_Restore_Plan.md) |
+| Erişim | Docker'ı yöneten bir kişi; denetim container, volume ve ağ bilgisini okuyor | Aynı betik |
+
+Bu koşullar yüzünden **yönetilen PostgreSQL servisi uygun değil**: kendi container ve volume'umuz olmadan E5 denetimi geçmez.
+
+### Seçenekler
+
+| Seçenek | Maliyet | Artı | Eksi |
+| --- | --- | --- | --- |
+| **A. Barış'ın makinesinde yeni, izole Compose projesi (önerim)** | 0 | Hazır; bugünkü prova da böyle yapıldı | Makine açık kalmalı. WSL boşta kapanıyor. Dışarıdan erişim yok |
+| B. Kiralık sunucu, 4 GB | [Hetzner](https://www.hetzner.com/cloud/): yaklaşık 5–10 €/ay, KDV ve IPv4 hariç. [DigitalOcean](https://www.digitalocean.com/pricing/droplets): yaklaşık 24 $/ay | Sürekli açık, zamanlayıcı kurulabilir | HTTPS, güvenlik duvarı, güncelleme ve ödeme sorumlusu gerekir |
+| C. Öğrenci kredisiyle Azure sanal makinesi | [100 $ kredi, 12 ay, kart gerekmez](https://azure.microsoft.com/en-us/pricing/offers/ms-azr-0170p) | Ücretsiz başlangıç | B'deki işler aynen gerekir; kredi bitince abonelik kapanır |
+
+Fiyatlar 25 Aralık 2026 web aramasından; satın almadan önce sağlayıcının sayfasından doğrulanmalı.
+
+**Neden A?** S4-04 yalnızca izole bir demo/test hedefi istiyor; sürekli açık bir sunucu gerekmiyor. B ve C, dışarıdan sürekli erişim gerekirse ayrı bir kararla açılmalı.
+
+### Güvenlik
+
+| Konu | A | B ve C'de ek olarak |
+| --- | --- | --- |
+| Ağ | PostgreSQL kapalı, HTTP yalnızca `127.0.0.1` | HTTPS zorunlu; yalnızca 443 ve kısıtlı SSH açık |
+| Veritabanı hesapları | Uygulama ve migration için iki ayrı hesap, ikisi de superuser değil | Aynı |
+| Parola ve JWT anahtarı | Depo dışında, 600 izinli dosya | Sunucuya elle aktarılır, CI'a verilmez |
+| Yedek | Kişisel veri ve parola hash'i içerir; 700/600 izin | İkinci kopya şifreli ve başka yerde |
+| Veri | Yalnızca sentetik | Yalnızca sentetik |
+
+### Kaynak oluşturulmadan önce gereken değişiklikler
+
+#78'in Compose dosyası olduğu gibi kullanılırsa hedef denetimi geçmez: PostgreSQL portu açık, varsayılan kullanıcı adı farklı ve uygulama hesabı superuser. Denenen çözümler [deployment belgesinin](S4_Deployment_Readiness.md) 2. bölümünde (U2–U4).
+
+### Gereken onaylar
+
+1. **Mert:** A seçeneğiyle kaynakların oluşturulması.
+2. **Arda:** U2–U4 çözümleri ve uygulama hesabının yetki listesi.
+3. Oluşturulunca 12 değer okunur ve Arda'ya sunulur (bölüm 7). E3 ve E5 ancak o zaman kapanır.
