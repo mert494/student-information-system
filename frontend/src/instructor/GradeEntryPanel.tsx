@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { GradeApiError, createGradeClient } from '../api/gradeClient';
 import type {
   GradeEntryPayload,
@@ -13,6 +13,7 @@ interface GradeEntryPanelProps {
   student: RosterStudentItem | null;
   existingGrade?: InstructorGradeResponse | null;
   authToken?: string | null;
+  fetchImpl?: typeof fetch;
   onSubmitDraft?: (payload: GradeEntryPayload) => Promise<void> | void;
   onGradeUpdated?: (grade: InstructorGradeResponse) => void;
   onClose?: () => void;
@@ -23,6 +24,7 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
   student,
   existingGrade = null,
   authToken = null,
+  fetchImpl,
   onSubmitDraft,
   onGradeUpdated,
   onClose,
@@ -36,8 +38,8 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
   const [publishing, setPublishing] = useState<boolean>(false);
 
   const client = useMemo(
-    () => createGradeClient({ getToken: () => authToken }),
-    [authToken],
+    () => createGradeClient({ getToken: () => authToken, fetchImpl }),
+    [authToken, fetchImpl],
   );
 
   const isPublishedBefore =

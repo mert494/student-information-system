@@ -1,19 +1,20 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { GradeApiError, createGradeClient } from '../api/gradeClient';
 import type { StudentPublishedGrade } from '../api/gradeContract';
 
 interface StudentGradesViewProps {
   authToken?: string | null;
+  fetchImpl?: typeof fetch;
 }
 
-export const StudentGradesView: React.FC<StudentGradesViewProps> = ({ authToken = null }) => {
+export const StudentGradesView: React.FC<StudentGradesViewProps> = ({ authToken = null, fetchImpl }) => {
   const [grades, setGrades] = useState<StudentPublishedGrade[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const client = useMemo(
-    () => createGradeClient({ getToken: () => authToken }),
-    [authToken],
+    () => createGradeClient({ getToken: () => authToken, fetchImpl }),
+    [authToken, fetchImpl],
   );
 
   useEffect(() => {
