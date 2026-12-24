@@ -23,7 +23,6 @@ describe('GradeEntryPanel', () => {
   it('preserves previous publishedValue notice during CORRECTION_PENDING and shows publish button', () => {
     const existingGrade: InstructorGradeResponse = {
       id: 99,
-      offeringId: 5,
       registrationId: 11,
       draftValue: 92,
       publishedValue: 80,
