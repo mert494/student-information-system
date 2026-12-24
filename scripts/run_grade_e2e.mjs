@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import net from 'node:net';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { runtimeEnvironment } from './product_runtime_env.mjs';
 
 // #60/#64. New tmpfs container only. No target URL, account provisioning CLI or existing SIS resource is accepted.
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = realpathSync.native(fileURLToPath(new URL('../', import.meta.url)));
 const image = 'postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328';
 const runId = process.env.SIS_GRADE_E2E_RUN_ID;
 const children = [];
