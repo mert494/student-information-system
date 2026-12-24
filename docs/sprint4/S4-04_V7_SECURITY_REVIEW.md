@@ -112,13 +112,18 @@ TEMP policy before real target acceptance.
 
 ## Terminated lease test cleanup (F101-4)
 
-Only the deliberately terminated lease resource tolerates a close-time SQLSTATE08006
-with a causal SocketException containing connection-reset text, and only after the
+Only the deliberately terminated lease resource tolerates a close-time SQLSTATE08006,
+or PgJDBC42.7.14 PSQLException UNKNOWN_STATE (empty) with the exact close wrapper message
+"Unable to close connection properly". Both require a causal SocketException containing
+connection-reset text, and only after the
 server confirms termination and absence of that backend PID. The unrelated migration
-connection and all body assertions/errors remain ordinary failing resources. Nine unit
+connection and all body assertions/errors remain ordinary failing resources. Fifteen unit
 cases cover expected reset cleanup and propagation of unconfirmed resets, unrelated
 SQL/socket errors and primary assertion/connection failures. The 52 security testcase
-identities remain unchanged. This F101-4 test-only accommodation remains unchanged. The separately imported #103
+identities remain unchanged. Native Windows exposed PgJDBC's empty-state close wrapper; the six added unit cases
+cover that signature and reject generic unknown-state errors, unrelated driver errors,
+timeouts, missing reset causes and unconfirmed termination. No assertion or unrelated
+connection error is suppressed. This F101-4 accommodation remains confined to tests. The separately imported #103
 `49f4f49` production delta adds a checked platform fallback; it does not remove the GUC
 on supporting servers. Native Windows execution, architectural acceptance and independent
 QA acceptance must be reported separately; none is implied by Linux or mock results.

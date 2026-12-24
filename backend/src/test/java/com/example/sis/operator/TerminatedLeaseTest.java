@@ -7,6 +7,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.PSQLState;
 
 class TerminatedLeaseTest {
     private static Connection connection(SQLException failure, AtomicBoolean closed) {
@@ -25,6 +27,32 @@ class TerminatedLeaseTest {
         var resource = new TerminatedLease(connection(failure, new AtomicBoolean()));
         if (confirmed) resource.confirmTermination();
         return resource;
+    }
+    private static SQLException driverReset() {
+        return new PSQLException("Unable to close connection properly", PSQLState.UNKNOWN_STATE,
+                new SocketException("Connection reset by peer"));
+    }
+    @Test void confirmedPgjdbcUnknownStateResetOnCloseIsTolerated() {
+        assertDoesNotThrow(() -> lease(driverReset(), true).close());
+    }
+    @Test void unconfirmedPgjdbcUnknownStateResetIsNotHidden() {
+        var error = driverReset(); assertSame(error, assertThrows(SQLException.class, () -> lease(error, false).close()));
+    }
+    @Test void genericUnknownStateResetIsNotHidden() {
+        var error = new SQLException("Unable to close connection properly", "", new SocketException("Connection reset"));
+        assertSame(error, assertThrows(SQLException.class, () -> lease(error, true).close()));
+    }
+    @Test void unrelatedPgjdbcUnknownStateErrorIsNotHidden() {
+        var error = new PSQLException("unrelated connection operation failed", PSQLState.UNKNOWN_STATE, new SocketException("Connection reset"));
+        assertSame(error, assertThrows(SQLException.class, () -> lease(error, true).close()));
+    }
+    @Test void pgjdbcUnknownStateTimeoutIsNotHidden() {
+        var error = new PSQLException("Unable to close connection properly", PSQLState.UNKNOWN_STATE, new SocketException("Read timed out"));
+        assertSame(error, assertThrows(SQLException.class, () -> lease(error, true).close()));
+    }
+    @Test void pgjdbcUnknownStateWithoutSocketResetIsNotHidden() {
+        var error = new PSQLException("Unable to close connection properly", PSQLState.UNKNOWN_STATE);
+        assertSame(error, assertThrows(SQLException.class, () -> lease(error, true).close()));
     }
     @Test void normalConnectionIsClosed() throws Exception {
         var closed = new AtomicBoolean();
