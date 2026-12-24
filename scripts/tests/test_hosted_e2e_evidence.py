@@ -1,0 +1,87 @@
+"""Issue #64: the last step of the hosted Playwright pilot must fail closed. Synthetic files only."""
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from hosted_e2e_evidence import collect
+
+SHA, KEY = 'a' * 40, 'gha-1-1'
+VERIFIER = '''import argparse, json, pathlib
+p = argparse.ArgumentParser()
+for n in ('suite', 'directory', 'run-id', 'invocation-id', 'expected-head'): p.add_argument('--' + n)
+a = p.parse_args(); run = json.loads((pathlib.Path(a.directory) / 'run.json').read_text())
+ok = run == {'invocationId': a.invocation_id, 'headSha': a.expected_head} and a.run_id.endswith({'anonymous': '-anon', 'grade': '-grade'}[a.suite])
+print('verified' if ok else 'rejected'); raise SystemExit(not ok)
+'''
+
+
+class HostedEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.source, self.output = self.root / 'source', self.root / 'evidence'
+        (self.source / 'scripts').mkdir(parents=True)
+        (self.source / 'scripts/verify_playwright_evidence.py').write_text(VERIFIER, encoding='utf-8')
+        for suffix, failed in (('pass', 0), ('fail', 1)):
+            self.report(suffix, failed)
+        for suffix in ('anon', 'grade'):
+            directory = self.source / '_local/product-e2e' / f'{KEY}-{suffix}'
+            directory.mkdir(parents=True)
+            (directory / 'run.json').write_text(json.dumps({'invocationId': 'x-' + suffix, 'headSha': SHA}), encoding='utf-8')
+            (directory / 'backend.log').write_text('Started\n', encoding='utf-8')
+
+    def report(self, suffix, failed):
+        directory = self.source / '_local/s4-06' / f'{KEY}-{suffix}'
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / 'results.json').write_text(json.dumps(
+            {'stats': {'expected': 1 - failed, 'unexpected': failed, 'flaky': 0, 'skipped': 0}}), encoding='utf-8')
+        (directory / 'junit.xml').write_text(
+            f'<testsuites><testsuite><testcase name="t">{"<failure/>" * failed}</testcase></testsuite></testsuites>', encoding='utf-8')
+
+    def run_collect(self, sha=SHA):
+        rows, safe = collect(self.source, sha, KEY, self.output)
+        return {name: passed for name, passed, _ in rows}, safe, rows
+
+    def test_complete_run_passes_and_keeps_only_known_files(self):
+        extra = self.source / '_local/product-e2e' / f'{KEY}-grade/test-results'
+        extra.mkdir()
+        (extra / 'error-context.md').write_text('page', encoding='utf-8')
+        result, safe, _ = self.run_collect()
+        self.assertTrue(safe and all(result.values()), result)
+        self.assertEqual({'SHA256SUMS', 'synthetic', 'negative-control', 'anonymous', 'grade'}, set(os.listdir(self.output)))
+        self.assertEqual({'run.json', 'backend.log'}, set(os.listdir(self.output / 'grade')))
+        self.assertEqual(8, len((self.output / 'SHA256SUMS').read_text(encoding='utf-8').splitlines()))
+
+    def test_evidence_of_another_commit_is_rejected(self):
+        result, _, _ = self.run_collect('b' * 40)
+        self.assertEqual((False, False, True), (result['anonymous'], result['grade'], result['synthetic']))
+
+    def test_missing_suite_fails_but_the_rest_is_kept(self):
+        for file in (self.source / '_local/product-e2e' / f'{KEY}-grade').iterdir():
+            file.unlink()
+        result, safe, _ = self.run_collect()
+        self.assertEqual((False, True, True), (result['grade'], result['anonymous'], safe))
+
+    def test_negative_control_that_passes_is_rejected(self):
+        self.report('fail', 0)
+        self.assertFalse(self.run_collect()[0]['negative-control'])
+
+    def test_credentials_block_the_whole_upload_without_being_printed(self):
+        log = self.source / '_local/product-e2e' / f'{KEY}-grade/backend.log'
+        for value in ('eyJhbGciOiJIUzI1NiJ9.c3ludGhldGljLW9ubHk.c2ln', '$argon2id$v=19$synthetic', 'Bearer synthetic-value-0123456789',
+                      'password=synthetic-value-0123456789', '"accessToken": "synthetic-value-0123456789"'):
+            with self.subTest(value=value[:8]):
+                log.write_text(f'line {value}\n', encoding='utf-8')
+                result, safe, rows = self.run_collect()
+                self.assertFalse(safe or result['credential scan'] or self.output.exists())
+                self.assertIn('grade/backend.log', str(rows))
+                self.assertNotIn(value, str(rows))
+
+
+if __name__ == '__main__':
+    unittest.main()
