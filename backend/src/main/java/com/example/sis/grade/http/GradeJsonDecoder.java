@@ -31,7 +31,7 @@ public final class GradeJsonDecoder {
         java.math.BigDecimal number=value.decimalValue();
         try {new GradeValue(number);}catch(IllegalArgumentException error){throw invalid();}
         String reason=null;
-        if(node.has("reason")) {if(!node.get("reason").isString())throw invalid();reason=node.get("reason").stringValue();}
+        if(node.has("reason")) {if(!node.get("reason").isString())throw invalid();reason=node.get("reason").stringValue();if(reason.indexOf(0)>=0)throw invalid();}
         return new GradeUpsertRequest(number,version(node,false),reason);
     }
     public GradePublicationRequest publication(String body) {var node=object(body,Set.of("version"));return new GradePublicationRequest(version(node,true));}

@@ -102,9 +102,16 @@ class GradeHttpPersistenceCheck {
         for(String blank:List.of("\u00a0","\u202f\u2007","\u0085\u3000","\u2028\u2029"))
             json(put(JSON.writeValueAsString(Map.of("value",80,"version",1,"reason",blank))),400);
         assertEquals(2,audits());assertEquals(1,get().get("version").intValue());
-        var pending=json(put("{\"value\":80,\"version\":1,\"reason\":\" correction \"}"),200);assertEquals("CORRECTION_PENDING",pending.get("status").stringValue());assertEquals(70,own(student).get(0).get("value").intValue());
+        var unchanged=get();
+        String auditSnapshot=jdbc().sql("select coalesce(jsonb_agg(to_jsonb(a) order by a.id),'[]'::jsonb)::text from grade_audit a join grade g on g.id=a.grade_id where g.registration_id=:r").param("r",registration).query(String.class).single();
+        for(String reason:List.of("before"+(char)0+"after", ""+(char)0, "prefix"+(char)0, (char)0+"suffix")) {
+            var error=json(put(JSON.writeValueAsString(Map.of("value",80,"version",1,"reason",reason))),400);
+            assertEquals("VALIDATION_ERROR",error.get("code").stringValue());assertEquals(unchanged,get());assertEquals(2,audits());
+            assertEquals(auditSnapshot,jdbc().sql("select coalesce(jsonb_agg(to_jsonb(a) order by a.id),'[]'::jsonb)::text from grade_audit a join grade g on g.id=a.grade_id where g.registration_id=:r").param("r",registration).query(String.class).single());
+        }
+        var pending=json(put(JSON.writeValueAsString(Map.of("value",80,"version",1,"reason"," 修正📌 e\u0301\u200b\u0001 "))),200);assertEquals("CORRECTION_PENDING",pending.get("status").stringValue());assertEquals(70,own(student).get(0).get("value").intValue());
         assertEquals(Set.of("courseOfferingId","courseCode","courseName","termId","value","publishedAt"),Set.copyOf(own(student).get(0).propertyNames()));assertEquals(0,own(otherStudent).size());
-        assertEquals("correction",jdbc().sql("select reason from grade_audit where grade_id=:id order by id desc limit 1").param("id",pending.get("id").longValue()).query(String.class).single());
+        assertEquals("修正📌 e\u0301\u200b\u0001",jdbc().sql("select reason from grade_audit where grade_id=:id order by id desc limit 1").param("id",pending.get("id").longValue()).query(String.class).single());
         json(publish(2),200);assertEquals(80,own(student).get(0).get("value").intValue());
     }
     @Test void secondPendingCorrectionRetainsLastPublishedValueAndTimestamp() throws Exception {
