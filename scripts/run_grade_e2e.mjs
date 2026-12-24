@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { runtimeEnvironment } from './product_runtime_env.mjs';
+import { alignFixtureSequences, readFixtureSequences, requireConsistentFixtureSequences } from './grade_fixture_sequences.mjs';
 
 // #60/#64. New tmpfs container only. No target URL, account provisioning CLI or existing SIS resource is accepted.
 const root = realpathSync.native(fileURLToPath(new URL('../', import.meta.url)));
@@ -95,6 +96,15 @@ try {
     insert into course_offering(id,course_id,term_id,instructor_id,capacity,enrollment_start,enrollment_end,status) values
       (1,1,1,1,10,now()-interval '1 hour',now()+interval '1 day','ACTIVE'),(2,1,1,2,10,now()-interval '1 hour',now()+interval '1 day','ACTIVE');
     insert into enrollment(id,student_id,course_offering_id) values(1,1,1),(2,2,2); commit;`);
+  // The newly owned explicit-ID fixture is the only sequence-alignment target.
+  manifest.identitySequencePreAlignment = readFixtureSequences(sql);
+  try { requireConsistentFixtureSequences(manifest.identitySequencePreAlignment); }
+  catch (error) {
+    if (error.code !== 'FIXTURE_IDENTITY_BEHIND') throw error;
+    manifest.identitySequenceNegativeControlRejected = true;
+  }
+  check(manifest.identitySequenceNegativeControlRejected === true, 'Expected explicit-ID counter negative control');
+  manifest.identitySequenceAligned = alignFixtureSequences(sql);
   function counts() {
     return JSON.parse(sql("select json_build_object('accountCount',(select count(*) from account),'sessionCount',(select count(*) from session),'studentCount',(select count(*) from student),'gradeCount',(select count(*) from grade),'auditCount',(select count(*) from grade_audit));"));
   }
@@ -104,6 +114,7 @@ try {
   await ready(async () => { try { return (await fetch(env.SIS_GRADE_E2E_BASE_URL)).ok; } catch { return false; } }, frontend);
   command(process.execPath, [path.join(root, 'frontend/node_modules/@playwright/test/cli.js'), 'test', '--config', path.join(root, 'frontend/playwright.grade.config.ts')], { cwd: path.join(root, 'frontend'), env, stdio: 'inherit' });
   manifest.postflight = counts();
+  manifest.identitySequencePostflight = requireConsistentFixtureSequences(readFixtureSequences(sql));
   const afterFiles = command('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean).sort();
   const afterSource = afterFiles.map(file => ({ file, sha256: createHash('sha256').update(readFileSync(path.join(root, file))).digest('hex') }));
   check(createHash('sha256').update(JSON.stringify(afterSource)).digest('hex') === manifest.sourceDigest, 'Source changed during execution; rerun the final tree');
