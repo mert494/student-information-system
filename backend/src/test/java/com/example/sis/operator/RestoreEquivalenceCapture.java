@@ -64,6 +64,8 @@ public final class RestoreEquivalenceCapture {
         result.put("sourceChecks",mapper.readTree(source.jdbc.sql(checks).query(String.class).single()));
         result.put("restoredChecks",mapper.readTree(jdbc.sql(checks).query(String.class).single()));
         result.put("serverVersion",jdbc.sql("select current_setting('server_version')").query(String.class).single());
+        result.put("serverVersionNumber",jdbc.sql("select current_setting('server_version_num')").query(String.class).single());
+        result.put("serverIdentity",jdbc.sql("select version()").query(String.class).single());
         String context="select jsonb_build_object('datcollate',datcollate,'datctype',datctype,'provider',datlocprovider,'locale',datlocale)::text from pg_database where datname=current_database()";
         result.put("sourceLocale",mapper.readTree(source.jdbc.sql(context).query(String.class).single()));result.put("restoredLocale",mapper.readTree(jdbc.sql(context).query(String.class).single()));
         result.put("varcharTextCast",mapper.readTree(jdbc.sql("select jsonb_build_object('source',castsource,'target',casttarget,'function',castfunc,'method',castmethod)::text from pg_cast where castsource=1043 and casttarget=25").query(String.class).single()));

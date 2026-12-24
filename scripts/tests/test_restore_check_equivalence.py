@@ -7,6 +7,28 @@ import restore_check_equivalence as verifier
 from restore_check_equivalence import equivalent,normal,parse,Unproven
 FIXTURE=json.loads((Path(__file__).parent/'fixtures/restore_check_nodes.json').read_text())
 class RestoreCheckProofTests(unittest.TestCase):
+ def version_capture(self,windows=True):
+  version='18.7' if windows else '18.7 (Debian 18.7-1.pgdg13+1)'
+  platform='x86_64-windows, compiled by msvc-19.44.35229, 64-bit' if windows else 'x86_64-pc-linux-gnu, compiled by gcc (Debian) 14.2.0, 64-bit'
+  return {'serverVersion':version,'serverVersionNumber':'180007','serverIdentity':'PostgreSQL '+version+' on '+platform}
+ def test_exact_windows_and_pinned_linux_release_contexts(self):
+  for windows in [True,False]:verifier.validate_server_version(self.version_capture(windows))
+ def test_lookalike_or_different_display_versions_are_rejected(self):
+  for version in ['18.6','18.8','18.70','18.7.1','18.7rc1','18.7 ','18.7\n','18.7 (unknown build)']:
+   cap=self.version_capture();cap['serverVersion']=version
+   with self.subTest(version=version),self.assertRaises(Unproven):verifier.validate_server_version(cap)
+ def test_numeric_release_is_mandatory_and_must_agree(self):
+  for version in ['180006','180008','180070',180007,None]:
+   cap=self.version_capture();cap['serverVersionNumber']=version
+   with self.subTest(version=version),self.assertRaises(Unproven):verifier.validate_server_version(cap)
+  cap=self.version_capture();del cap['serverVersionNumber']
+  with self.assertRaises(KeyError):verifier.validate_server_version(cap)
+ def test_build_identity_and_supported_platform_are_required(self):
+  for identity in ['PostgreSQL 18.6 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit',
+    'PostgreSQL 18.7 on x86_64-apple-darwin, compiled by clang, 64-bit',
+    'PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit\n']:
+   cap=self.version_capture();cap['serverIdentity']=identity
+   with self.subTest(identity=identity),self.assertRaises(Unproven):verifier.validate_server_version(cap)
  def test_manifest_and_adjacent_checksum_tampering_cannot_replace_trust_anchor(self):
   original=(verifier.ROOT/'backend/src/main/resources/demo-admin/security-metadata-v2.txt').read_bytes()
   changed=original.replace(b'sis-pg18-security-metadata-v2',b'sis-pg18-security-metadata-v3',1)
