@@ -273,15 +273,38 @@ Yalnızca iki tür dönüşüm var. Tam metinler [known_check_rewrites.tsv](tool
 
 **Davranış:** Her kısıtın eski ve yeni metni aynı değerlerle denendi: izin verilen değerler, `NULL`, `NaN`, sonsuz, sınırın hemen altı ve üstü, fazla ondalık, büyük-küçük harf, boşluk ve Türkçe `İ`. **390 denemenin 390'ı aynı sonucu verdi** (286 ret, 104 kabul). İşlevsel fark bulunmadı.
 
+### Arda'nın kararı ve #110 ile iş bölümü, 25 Aralık 2026
+
+[Arda 24 Aralık'ta karar verdi](https://github.com/mert494/student-information-system/pull/101#issuecomment-8041443197): provisioning fingerprint'i değişmeyecek ve geri yüklenen veritabanını reddetmeye devam edecek. Geri yükleme için ayrı bir denetim gerekiyor: her `CHECK`, güvenilir kaynakla ve metin yerine anlam olarak karşılaştırılmalı. Bu denetimi [#110](https://github.com/mert494/student-information-system/pull/110) hazırladı; burada ikinci kez yazılmadı.
+
+| Konu | Bu araç (#106) | #110 |
+| --- | --- | --- |
+| Görev | Gerçek yedek ve geri yükleme | 15 `CHECK` dönüşümünün aynı anlama geldiğini gösterme |
+| Neyle karşılaştırır | Yedeğin kendi kaydıyla | Depodaki sabit v2 manifestiyle |
+| `CHECK` yöntemi | 15 satırlık listeyle birebir metin | PostgreSQL'in ifade ağacı |
+| Veri, sayaçlar, roller, üyelikler, bağlantı sınırları | Denetler | Kapsamı dışında veya yalnızca test verisinde |
+| Nerede çalışır | Compose projesindeki veritabanında | Yalnızca kendi oluşturduğu test veritabanında |
+
+İki PR'da ortak dosya yok. #110'un değiştirilmemiş kontrol kodu (`9d8658b`), bu aracın (`597b641`) yedekleyip geri yüklediği veritabanlarında denendi:
+
+| Deneme | Bu araç | #110 |
+| --- | --- | --- |
+| Normal yedek ve geri yükleme | Geçti | 25 `CHECK`'in 25'i eşdeğer; 15'inin metni farklı |
+| Listedeki 15 önceki ve sonraki metin | — | 15/15 birebir aynı; önceki metinlerin hepsi sabit manifestte de var |
+| Geri yüklemeden sonra bir sınır 101 yapıldı | Bu aşamada çalışmaz | Reddetti |
+| Yedekten **önce** kaynakta bir `CHECK` gevşetildi | **Geçti**, çünkü yedek de aynı kaydı taşıyor | Reddetti: kaynak, sabit manifestle aynı değil |
+
+Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan nokta:** #110 gerçek bir geri yüklemeyi okumuyor, bu araç da sabit manifeste bakmıyor. Yani Arda'nın istediği denetim henüz gerçek geri yükleme adımına bağlı değil. Bağlantı, Arda karar vermeden yazılmadı.
+
 **Arda'dan beklenen kararlar:**
 
-1. 6–15 numaralı 10 dönüşüm, ilk 5 gibi belgelenmiş istisna sayılsın mı?
-2. Geri yüklenen veritabanında provisioning gerekecek mi? Gerekirse fingerprint yalnızca bu 15 kesin satırı tanıyabilir. Önerim şimdilik değiştirmemek: provisioning hedefi yeni ve boş bir veritabanıdır, geri yüklenen kopyanın reddedilmesi güvenli davranıştır.
+1. 6–15 numaralı 10 dönüşüm, #110'daki kanıtla kabul edilsin mi?
+2. #110'un denetimi gerçek geri yüklemeye bağlansın mı? Önerim: evet, ama ayrı ve yalnızca okuyan bir adım olarak. #110 kabul edilince Barış ekler; kontrol kodu kopyalanmaz.
 
 **Sınırlar:**
 
 - Araç sonucu yedekle karşılaştırır, güvenilir bir kaynakla değil. Kaynakta koruma zaten kapalıysa aynen öyle geri gelir. Kabul için v2 fingerprint ve E3/E5 kimlik kanıtı ayrıca gerekir.
-- PR #101'in v2 fingerprint'i geri yüklenen veritabanını reddeder (yukarıdaki 2. karar).
+- v2 fingerprint geri yüklenen veritabanını reddeder; Arda'nın kararına göre bu değişmeyecek.
 - Araç migration kilidini almaz. Event trigger dump'ın son maddesi olduğu için yükleme kilitsiz tamamlanır. Bu yüzden backend, yükleme bitmeden bu veritabanına bağlanmamalıdır (bölüm 4).
 - Nesnelerin birden çok sahibi varsa yeni sunucudaki yedek kullanıcısının adı aynı olmalıdır. Değilse yükleme geri alınır.
 - `ALTER DATABASE … SET` ayarları taşınmaz. Varsa araç farkı gösterir ve durur.
