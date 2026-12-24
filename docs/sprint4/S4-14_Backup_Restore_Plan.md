@@ -175,12 +175,12 @@ Linux'ta temiz bir clone'dan yapılan yeni koşuda **14/14** kontrol geçti. Ek 
 
 ### Grade şeması (V7) uyumu, 23 Aralık 2026
 
-**Durum:** Aday. PR #94 (`0103785`) henüz `develop`'ta değil; teknik onay ve QA bekliyor.
+**Durum:** Aday. PR #94 (o gün `0103785`) henüz `develop`'ta değil; teknik onay ve QA bekliyor.
 
 Önceki araç V7 yedeğini yüklemiyordu: 5 yerine 15 `CHECK` metni değişiyor. Ayrıca yetkileri yedeklemediği için `sis_grade_runtime` geri yüklenen veritabanında `grade` tablosunu okuyamıyordu.
 
 - Yetkiler artık dump'a dahil. Yedekteki `access.txt`; yetkileri, rol özelliklerini, trigger'ları ve satır güvenliği ayarlarını saklar. Geri yüklemede her fark hatadır.
-- 10 yeni `CHECK` dönüşümü [listeye](tools/known_check_rewrites.tsv) eklendi. Bunları Arda ve Ahmet onaylamalı.
+- 10 yeni `CHECK` dönüşümü [listeye](tools/known_check_rewrites.tsv) eklendi. Bunları Arda ve Ahmet onaylamalı. Ayrıntılı inceleme aşağıda, "15 `CHECK` farkının incelemesi" bölümündedir.
 - Araç rol oluşturmaz. Rol yoksa veritabanını açmadan durur.
 - `access.txt` içermeyen eski yedekler yüklenmez.
 
@@ -201,7 +201,13 @@ Linux'ta temiz bir clone'dan yapılan yeni koşuda **14/14** kontrol geçti. Ek 
 
 ### E6 ve güvenlik metadata'sı uyumu, 24 Aralık 2026
 
-**Durum:** Aday. [Arda'nın kararındaki](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995) 5. bölüme göre hazırlandı; Arda'nın incelemesi ve Ahmet'in bağımsız tekrarı bekleniyor. Kaynak: PR #103 (`0742d27`) ve PR #101'deki coordinator rolü (`a776d96`).
+**Durum:** Aday. [Arda'nın kararındaki](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995) 5. bölüme göre hazırlandı; Arda'nın incelemesi ve Ahmet'in bağımsız tekrarı bekleniyor. İlk deneme PR #103 (`0742d27`) ve PR #101 (`a776d96`) ile yapıldı. Aşağıdaki tablo, 24 Aralık'ta güncel sürümlerle tekrarlanan provadır.
+
+| Kullanılan sürüm | Commit |
+| --- | --- |
+| Araç, temiz clone | `2f9845d37f866805ceb4614ad224f5fafc8b1d8e` |
+| Roller, yetkiler ve fingerprint kodu (#101) | `815928867bb6cd2d6785f48f4fe1a7d440fee207` |
+| Uygulama, Grade verisi ve DDL koruması (#103) | `49f4f494b01ca8ee79e896ea2f78b87e4628ddb7` |
 
 Araç artık şunları da yedekler ve geri yüklemede karşılaştırır. Her fark veya eksik kayıt geri yüklemeyi başarısız sayar:
 
@@ -209,29 +215,80 @@ Araç artık şunları da yedekler ve geri yüklemede karşılaştırır. Her fa
 - event trigger'ın olayı, fonksiyonu ve açık olup olmadığı; fonksiyonların içeriği
 - veritabanı yetkileri, varsayılan yetkiler, sistem fonksiyonlarına verilen ek yetkiler
 - rol üyeliklerindeki `ADMIN`, `INHERIT`, `SET` seçenekleri ve rol ayarları
+- rollerin ve veritabanının bağlantı sınırı, rolün son geçerlilik tarihi (24 Aralık'ta eklendi)
 
-| Kontrol | Sonuç |
+**Sonuç: 67 kontrolün 67'si geçti.** Veri sentetiktir: 20 not, 36 audit kaydı, 48 öğrenci.
+
+| Konu | Denenen | Sonuç |
+| --- | --- | --- |
+| Yedek ve geri yükleme | Tek sahipli şema; ayrı sahip, runtime ve coordinator rolleri; ikinci tur; V6 şeması | Geçti |
+| Sahip, yetki, rol, üyelik, trigger | 137 satırlık `access.txt` kaynakta ve iki turda | Birebir aynı |
+| DDL koruması | Kilitsiz DDL (sahip ve superuser), yalnızca shared kilit, sahibin korumayı kapatması | Hepsi reddedildi; exclusive kilitle DDL çalıştı |
+| Audit | `UPDATE`, `DELETE`, `TRUNCATE`: runtime, coordinator ve superuser | 9 denemenin 9'u reddedildi (superuser'ı trigger durdurdu) |
+| Runtime | `grade` okuma, `grade_audit` ekleme | Çalıştı |
+| Coordinator | 12 tabloda sıralı `SHARE ROW EXCLUSIVE` kilidi; audit'e ekleme | Kilit alındı; ekleme reddedildi |
+| Bağlantı hesabı | `SET ROLE` olmadan okuma; sahip rolüne geçme | Reddedildi |
+| Yedek kaydında 10 fark | Event trigger yok veya kapalı; koruma fonksiyonunun sahibi, içeriği, yetkisi; tablo sahibi; audit yetkisi; audit trigger'ı kapalı; üyelik seçeneği; sahipsiz eski kayıt | Araç 10'unda da durdu |
+| Sunucudaki rol farkı | Login izni, bağlantı sınırı, `ADMIN` seçeneği, rol ayarı | Araç 4'ünde de durdu; düzeltilince geçti |
+| `CHECK` listesi | 15 satırın her biri tek tek çıkarıldı; bir satırın sınırı 101 yapıldı | Araç 16 denemede de durdu |
+| Rollerin olmadığı ayrı sunucu | Roller yokken, sonra oluşturulunca | Önce durdu, veritabanı oluşmadı; sonra geçti |
+| Yedek kullanıcısının adı farklı sunucu | Ayrı sahipli yedek | Geri alındı, tablo kalmadı |
+| Veritabanının bağlantı sınırı farklı | Sınırı 7 olan kaynak | Araç durdu |
+| Uygulama, geri yüklenen veritabanıyla | Açılış ve yeni migration | `/health` 200, anonim istek 401, 7 migration doğrulandı; ikinci kopyada yeni migration uygulandı |
+
+### 15 `CHECK` farkının incelemesi, 24 Aralık 2026
+
+Mert, #101'in v2 fingerprint'inin geri yüklemeden sonra değiştiğini bildirdi. Bunu kendi ortamımda, #101'in değiştirilmemiş koduyla ve bu aracın kendi yedeğiyle yeniden ürettim.
+
+| | v2 fingerprint (SHA-256) |
 | --- | --- |
-| Tek sahipli V7 (19 not, 35 audit kaydı) ve DDL koruması: yedek ve geri yükleme | Geçti |
-| Ayrı roller (superuser olmayan migration sahibi, runtime, coordinator, kısıtlı bağlantı) ve DDL koruması | Geçti |
-| Geri yüklenenin ikinci kez yedeklenmesi ve yüklenmesi; V6 şeması | Geçti |
-| Geri yüklenen veritabanında kilitsiz DDL (sahip ve superuser) | Reddedildi |
-| Sahibin korumayı kapatması, runtime'ın audit silmesi, coordinator'ın audit okuması | Reddedildi |
-| Coordinator'ın `grade_audit` üzerinde `SHARE ROW EXCLUSIVE` kilidi | Alındı |
-| #103 uygulamasının geri yüklenen veritabanıyla açılması | `/health` 200, anonim istek 401 |
-| Aynı uygulamanın geri yüklenen veritabanına yeni migration uygulaması | Geçti |
-| Yedek kaydında 7 fark: event trigger yok, kapalı, sahibi farklı; fonksiyon içeriği, fonksiyon yetkisi, tablo sahibi, audit yetkisi farklı | Araç 7'sinde de durdu |
-| Sunucuda rol özelliği, üyelik seçeneği veya rol ayarı farklı | Araç 3'ünde de durdu; düzeltilince geçti |
-| Rollerin olmadığı ayrı sunucu | Araç durdu, veritabanı oluşmadı; roller oluşturulunca geçti |
+| Kaynak (#101'deki sabit değerle aynı) | `239b176df3be595babc02042f6df137515c524c6ae08b309b61843a2af9b8e5b` |
+| Birinci geri yükleme | `64de63a6d2cd6340f295d4c5b4ce009fff69ddb6edea8cfa0bf56d618c82b992` |
+| İkinci geri yükleme | Birinciyle aynı |
+
+İki metin arasında tam 15 satır farklı ve hepsi `CHECK` kısıtı. Diğer 107 kısıt ve `access.txt` satırlarının tamamı aynı.
+
+| No | Kısıt | Tür | Durum |
+| --- | --- | --- | --- |
+| 1 | `account.ck_account_role` | Liste | Kabul edildi (23 Aralık) |
+| 2 | `account.ck_account_status` | Liste | Kabul edildi |
+| 3 | `course.ck_course_status` | Liste | Kabul edildi |
+| 4 | `course_offering.ck_offering_status` | Liste | Kabul edildi |
+| 5 | `student.ck_student_status` | Liste | Kabul edildi |
+| 6 | `grade.grade_status_check` | Liste | **Onay bekliyor** |
+| 7 | `grade.grade_draft_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 8 | `grade.grade_published_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 9 | `grade_audit.grade_audit_action_check` | Liste | **Onay bekliyor** |
+| 10 | `grade_audit.grade_audit_old_status_check` | Liste | **Onay bekliyor** |
+| 11 | `grade_audit.grade_audit_new_status_check` | Liste | **Onay bekliyor** |
+| 12 | `grade_audit.grade_audit_old_draft_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 13 | `grade_audit.grade_audit_new_draft_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 14 | `grade_audit.grade_audit_old_published_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 15 | `grade_audit.grade_audit_new_published_value_check` | Sayı aralığı | **Onay bekliyor** |
+
+Yalnızca iki tür dönüşüm var. Tam metinler [known_check_rewrites.tsv](tools/known_check_rewrites.tsv) dosyasında.
+
+- **Liste (9 kısıt):** Tür dönüşümü dizinin tamamı yerine her elemana yazılıyor. Örnek: `(ARRAY['ACTIVE'::character varying, …])::text[]` yerine `ARRAY[('ACTIVE'::character varying)::text, …]`. Değerler aynı.
+- **Sayı aralığı (6 kısıt):** İç içe `AND` parantezi düzleşiyor: `((a AND b) AND c)` yerine `(a AND b AND c)`. Sınırlar aynı.
+
+**Davranış:** Her kısıtın eski ve yeni metni aynı değerlerle denendi: izin verilen değerler, `NULL`, `NaN`, sonsuz, sınırın hemen altı ve üstü, fazla ondalık, büyük-küçük harf, boşluk ve Türkçe `İ`. **390 denemenin 390'ı aynı sonucu verdi** (286 ret, 104 kabul). İşlevsel fark bulunmadı.
+
+**Arda'dan beklenen kararlar:**
+
+1. 6–15 numaralı 10 dönüşüm, ilk 5 gibi belgelenmiş istisna sayılsın mı?
+2. Geri yüklenen veritabanında provisioning gerekecek mi? Gerekirse fingerprint yalnızca bu 15 kesin satırı tanıyabilir. Önerim şimdilik değiştirmemek: provisioning hedefi yeni ve boş bir veritabanıdır, geri yüklenen kopyanın reddedilmesi güvenli davranıştır.
 
 **Sınırlar:**
 
 - Araç sonucu yedekle karşılaştırır, güvenilir bir kaynakla değil. Kaynakta koruma zaten kapalıysa aynen öyle geri gelir. Kabul için v2 fingerprint ve E3/E5 kimlik kanıtı ayrıca gerekir.
-- Geri yüklemeden sonra 15 `CHECK` metni değişir. Bu yüzden PR #101'in v2 fingerprint'i geri yüklenen veritabanını reddeder. [known_check_rewrites.tsv](tools/known_check_rewrites.tsv) bu 15 farkın tam listesidir; fingerprint için kullanılıp kullanılmayacağına Arda karar vermeli.
+- PR #101'in v2 fingerprint'i geri yüklenen veritabanını reddeder (yukarıdaki 2. karar).
+- Araç migration kilidini almaz. Event trigger dump'ın son maddesi olduğu için yükleme kilitsiz tamamlanır. Bu yüzden backend, yükleme bitmeden bu veritabanına bağlanmamalıdır (bölüm 4).
 - Nesnelerin birden çok sahibi varsa yeni sunucudaki yedek kullanıcısının adı aynı olmalıdır. Değilse yükleme geri alınır.
 - `ALTER DATABASE … SET` ayarları taşınmaz. Varsa araç farkı gösterir ve durur.
 
-**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/e6-20261224` (depoda değil, dump içermez).
+**Yapılmadı:** Bağımsız QA tekrarı, gerçek kaynak ve gerçek hesapla deneme.
+
+**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/v7-20261224` (depoda değil, dump içermez).
 
 ## 10. PO'nun istediği kanıtlar
 
