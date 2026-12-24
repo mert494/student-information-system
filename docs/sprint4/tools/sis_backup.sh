@@ -46,8 +46,9 @@ rr(oid) as (select oid from (select grantee from g union select owner from own u
 r as (select * from pg_roles where oid in (select oid from rr) and rolname<>current_user and rolname !~ '^pg_')
 select l from (
   select format('owner|%s|%s|%s',kind,name,w.n) from own join who w on w.oid=owner
+  union all select format('database|connlimit=%s allowconn=%s template=%s',datconnlimit,datallowconn,datistemplate) from db
   union all select format('acl|%s|%s|%s|%s',kind,name,w.n,string_agg(p,',' order by p collate "C")) from g join who w on w.oid=grantee group by kind,name,w.n
-  union all select format('role|%s|login=%s super=%s createdb=%s createrole=%s replication=%s bypassrls=%s inherit=%s',rolname,rolcanlogin,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolinherit) from r
+  union all select format('role|%s|login=%s super=%s createdb=%s createrole=%s replication=%s bypassrls=%s inherit=%s connlimit=%s validuntil=%s',rolname,rolcanlogin,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolinherit,rolconnlimit,coalesce(extract(epoch from rolvaliduntil)::text,'-')) from r
   union all select format('member|%s|%s|admin=%s inherit=%s set=%s',a.n,b.n,m.admin_option,m.inherit_option,m.set_option) from pg_auth_members m join who a on a.oid=roleid join who b on b.oid=member where roleid in (select oid from r) or member in (select oid from r)
   union all select format('setting|%s|%s|%s',w.n,case setdatabase when 0 then 'server' else 'database' end,setconfig) from pg_db_role_setting join who w on w.oid=setrole where setdatabase=(select oid from db) or (setdatabase=0 and setrole in (select oid from r))
   union all select format('body|%s.%s(%s)|%s',ns.nspname,proname,pg_get_function_identity_arguments(p.oid),md5(pg_get_functiondef(p.oid))) from (select * from pg_proc where prokind in ('f','p')) p join ns on ns.oid=pronamespace
