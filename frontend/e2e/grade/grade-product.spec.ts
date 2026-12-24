@@ -25,13 +25,32 @@ async function mutate(page: Page, button: string, method: string, status = 200) 
   await page.getByRole('button', { name: button, exact: true }).click();
   const result = await response; expect(result.status()).toBe(status); return result.json();
 }
+async function expectStudentValue(page: Page, value: string) {
+  await expect(page.getByRole('cell', { name: value, exact: true })).toBeVisible();
+  await expect(page.getByText('CORRECTION_PENDING')).toHaveCount(0);
+  await expect(page.getByText('Düzeltme gerekçesi')).toHaveCount(0);
+}
 async function studentValue(page: Page, value: string) {
   await page.goto('/#/me/grades'); // full reload requires a real login; token is memory-only
   await login(page, 'e2e-student');
   await page.getByRole('button', { name: 'Notlarım', exact: true }).click();
-  await expect(page.getByRole('cell', { name: value, exact: true })).toBeVisible();
-  await expect(page.getByText('CORRECTION_PENDING')).toHaveCount(0);
-  await expect(page.getByText('Düzeltme gerekçesi')).toHaveCount(0);
+  await expectStudentValue(page, value);
+}
+function trackGradeWrites(page: Page) {
+  let writes = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === grade && request.method() === 'PUT') writes++;
+  });
+  return () => writes;
+}
+async function reloadGrade(page: Page, value: number) {
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === grade && r.request().method() === 'GET');
+  await page.getByRole('button', { name: 'Not kaydını yeniden yükle', exact: true }).click();
+  const result = await response;
+  expect(result.status()).toBe(200);
+  expect((await result.json()).draftValue).toBe(value);
+  await expect(page.getByLabel('Not (0–100, en fazla 2 ondalık)')).toHaveValue(String(value));
+  await expect(page.getByRole('button', { name: 'Notu Güncelle', exact: true })).toBeEnabled();
 }
 
 test('Grade lifecycle: create, update, publish, correction, previous snapshot, republish', async ({ page, context }) => {
@@ -41,9 +60,29 @@ test('Grade lifecycle: create, update, publish, correction, previous snapshot, r
   expect(created.version).toBe(0); expect(created.publishedValue).toBeNull();
   await page.getByLabel('Not (0–100, en fazla 2 ondalık)').fill('75');
   expect((await mutate(page, 'Notu Güncelle', 'PUT')).version).toBe(1);
+
+  // The actual student must not receive the draft, even when it exists in the DB.
+  // Reuse this login for the first published observation; preserve the fixture session inventory.
+  const observer = await context.newPage();
+  await login(observer, 'e2e-student');
+  const unpublished = observer.waitForResponse(r =>
+    new URL(r.url()).pathname === '/api/v1/me/grades' && r.request().method() === 'GET');
+  await observer.getByRole('button', { name: 'Notlarım', exact: true }).click();
+  const unpublishedResult = await unpublished;
+  expect(unpublishedResult.status()).toBe(200);
+  expect(await unpublishedResult.json()).toStrictEqual({ items: [] });
+  await expect(observer.getByText('Henüz yayımlanmış bir notunuz bulunmuyor.')).toBeVisible();
+  await expect(observer.getByRole('table')).toHaveCount(0);
+  await observer.getByRole('button', { name: 'Ana sayfa', exact: true }).click();
+  await expect(observer.getByRole('heading', { name: 'Ana sayfa', exact: true })).toBeVisible();
+
   expect((await mutate(page, 'Notu Yayımla', 'POST')).status).toBe('PUBLISHED');
   await expect(page.getByLabel('Düzeltme gerekçesi')).toBeVisible();
-  const observer = await context.newPage(); await studentValue(observer, '75');
+  const published = observer.waitForResponse(r =>
+    new URL(r.url()).pathname === '/api/v1/me/grades' && r.request().method() === 'GET');
+  await observer.getByRole('button', { name: 'Notlarım', exact: true }).click();
+  expect((await published).status()).toBe(200);
+  await expectStudentValue(observer, '75');
   await page.getByLabel('Not (0–100, en fazla 2 ondalık)').fill('90');
   await page.getByLabel('Düzeltme gerekçesi').fill('Synthetic reviewed correction');
   const pending = await mutate(page, 'Notu Güncelle', 'PUT');
@@ -61,12 +100,13 @@ test('409 stale update locks editor until an explicit real reload', async ({ pag
   expect((await page.request.put(grade, { headers, data: { value: 91, version: row.version, reason: 'Concurrent synthetic correction' } })).status()).toBe(200);
   await page.getByLabel('Not (0–100, en fazla 2 ondalık)').fill('92');
   await page.getByLabel('Düzeltme gerekçesi').fill('Stale synthetic correction');
-  await mutate(page, 'Notu Güncelle', 'PUT', 409);
+  const writes = trackGradeWrites(page);
+  expect((await mutate(page, 'Notu Güncelle', 'PUT', 409)).code).toBe('CONFLICT');
   await expect(page.getByRole('alert')).toContainText('409');
   await expect(page.getByRole('button', { name: 'Notu Güncelle', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Not kaydını yeniden yükle', exact: true }).click();
-  await expect(page.getByLabel('Not (0–100, en fazla 2 ondalık)')).toHaveValue('91');
-  await expect(page.getByRole('button', { name: 'Notu Güncelle', exact: true })).toBeEnabled();
+  expect(writes()).toBe(1);
+  await reloadGrade(page, 91);
+  expect(writes()).toBe(1); // explicit reload is GET, never an automatic PUT replay
 });
 
 test('428 real versionless update locks editor and reload recovers without automatic replay', async ({ page }) => {
@@ -81,12 +121,13 @@ test('428 real versionless update locks editor and reload recovers without autom
   });
   await page.getByLabel('Not (0–100, en fazla 2 ondalık)').fill('93');
   await page.getByLabel('Düzeltme gerekçesi').fill('Versionless synthetic correction');
-  await mutate(page, 'Notu Güncelle', 'PUT', 428);
+  const writes = trackGradeWrites(page);
+  expect((await mutate(page, 'Notu Güncelle', 'PUT', 428)).code).toBe('PRECONDITION_REQUIRED');
   await expect(page.getByRole('alert')).toContainText('428');
   await expect(page.getByRole('button', { name: 'Notu Güncelle', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Not kaydını yeniden yükle', exact: true }).click();
-  await expect(page.getByLabel('Not (0–100, en fazla 2 ondalık)')).toHaveValue('91');
-  await expect(page.getByRole('button', { name: 'Notu Güncelle', exact: true })).toBeEnabled();
+  expect(writes()).toBe(1);
+  await reloadGrade(page, 91);
+  expect(writes()).toBe(1); // no automatic mutation after user-requested GET
   const current = await (await page.request.get(grade, { headers: { Authorization: `Bearer ${token}` } })).json();
   expect(current.draftValue).toBe(91); expect(current.publishedValue).toBe(90);
 });
