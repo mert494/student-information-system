@@ -9,6 +9,9 @@ import argparse, copy, hashlib, json, re
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
+# #65 / F110-1: independently verified against immutable #101 815928867bb6cd2d6785f48f4fe1a7d440fee207.
+# Arda's reviewed anchor: #110 issuecomment-8047422275. Never supplied by target, environment or CLI.
+TRUSTED_MANIFEST_SHA256='239b176df3be595babc02042f6df137515c524c6ae08b309b61843a2af9b8e5b'
 FIELDS={
  'VAR':'varno varattno vartype vartypmod varcollid varnullingrels varlevelsup varreturningtype varnosyn varattnosyn location',
  'CONST':'consttype consttypmod constcollid constlen constbyval constisnull location constvalue',
@@ -118,8 +121,9 @@ def rows(text):
 
 def review(capture):
  manifest=ROOT/'backend/src/main/resources/demo-admin/security-metadata-v2.txt'
- expected=(manifest.with_suffix('.sha256')).read_text(encoding='ascii').strip();trusted=manifest.read_bytes()
+ expected=TRUSTED_MANIFEST_SHA256;trusted=manifest.read_bytes()
  require(hashlib.sha256(trusted).hexdigest()==expected,'trusted source manifest digest mismatch')
+ require(manifest.with_suffix('.sha256').read_text(encoding='ascii').strip()==expected,'adjacent checksum differs from pinned trust anchor')
  require(capture['sourceMetadata'].encode()==trusted,'source capture is not the trusted manifest')
  require(capture['serverVersion'].startswith('18.7 '),'unsupported PostgreSQL version')
  require(capture['sourceLocale']==capture['restoredLocale'],'database collation/locale mismatch')

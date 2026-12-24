@@ -1,10 +1,31 @@
 """#65. Counterexamples for the independent, closed typed-tree proof fragment."""
-import copy,json,sys,unittest,itertools
+import copy,json,sys,unittest,itertools,hashlib,tempfile
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import restore_check_equivalence as verifier
 from restore_check_equivalence import equivalent,normal,parse,Unproven
 FIXTURE=json.loads((Path(__file__).parent/'fixtures/restore_check_nodes.json').read_text())
 class RestoreCheckProofTests(unittest.TestCase):
+ def test_manifest_and_adjacent_checksum_tampering_cannot_replace_trust_anchor(self):
+  original=(verifier.ROOT/'backend/src/main/resources/demo-admin/security-metadata-v2.txt').read_bytes()
+  changed=original.replace(b'sis-pg18-security-metadata-v2',b'sis-pg18-security-metadata-v3',1)
+  self.assertNotEqual(original,changed)
+  with tempfile.TemporaryDirectory() as directory:
+   manifest=Path(directory)/'backend/src/main/resources/demo-admin/security-metadata-v2.txt'
+   manifest.parent.mkdir(parents=True);manifest.write_bytes(changed)
+   manifest.with_suffix('.sha256').write_text(hashlib.sha256(changed).hexdigest(),encoding='ascii')
+   with patch.object(verifier,'ROOT',Path(directory)):
+    with self.assertRaisesRegex(Unproven,'trusted source manifest digest mismatch'):
+     verifier.review({'sourceMetadata':changed.decode()})
+ def test_checksum_alone_cannot_override_pinned_anchor(self):
+  original=(verifier.ROOT/'backend/src/main/resources/demo-admin/security-metadata-v2.txt').read_bytes()
+  with tempfile.TemporaryDirectory() as directory:
+   manifest=Path(directory)/'backend/src/main/resources/demo-admin/security-metadata-v2.txt'
+   manifest.parent.mkdir(parents=True);manifest.write_bytes(original)
+   manifest.with_suffix('.sha256').write_text('0'*64,encoding='ascii')
+   with patch.object(verifier,'ROOT',Path(directory)):
+    with self.assertRaisesRegex(Unproven,'adjacent checksum differs from pinned trust anchor'):verifier.review({})
  def pair(self,name='grade_draft_value_check'):return FIXTURE[name]['source'],FIXTURE[name]['restored']
  def rejected(self,a,b):
   with self.assertRaises(Unproven):equivalent(a,b)

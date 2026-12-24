@@ -6,6 +6,8 @@ This tool is completely separate from provisioning. It never supplies a fingerpr
 
 ## Argument, not similarity
 
+F110-1 follow-up: [Arda's exact-HEAD review](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275) requires an independent anchor. The verifier now pins SHA-256 `239b176df3be595babc02042f6df137515c524c6ae08b309b61843a2af9b8e5b` in source. Its bytes were independently fetched from immutable #101 `815928867bb6cd2d6785f48f4fe1a7d440fee207`, file `backend/src/main/resources/demo-admin/security-metadata-v2.txt` (Git blob `ad17061f72a9c055092aa09b4aa534e8e3645d74`), and matched the local Git object and Arda's decision. The adjacent checksum is only a consistency check, never the expected trust anchor. Changing both manifest and checksum is rejected before reading capture metadata. Target, environment and CLI values cannot select the expected digest. The change remains a local review candidate; independent re-review is pending.
+
 The capture must exactly match the versioned trusted source manifest (including its SHA-256). All non-constraint security/structural metadata and all other constraints must match. CHECK sets, validation state, columns, type modifiers and collations must match. PostgreSQL 18.7 and identical database locale/collation context are required. Fresh pinned owned servers and their unmodified pg_catalog are part of the execution assumptions; capture JSON by itself is not resource attestation.
 
 The parser rejects unknown nodes, fields, functions, types and coercions. Equality of normalized typed trees preserves operator/function/type IDs, column numbers, literal Datum bytes, argument order, null-test kinds, collations and thresholds. Only these rules are allowed:
