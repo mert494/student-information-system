@@ -90,7 +90,7 @@ bash "$TOOLS/sis_backup.sh" age "$B"
 - Her yedek kendi klasörüne yazılır: `sis.dump`, `manifest.txt`, `constraints.txt`, `access.txt`, `meta.txt`, `SHA256SUMS`. `access.txt`; sahipleri, yetkileri, rolleri, fonksiyonları, trigger ve event trigger'ları kaydeder.
 - `age`, son **geçerli** yedeğin yaşını gösterir. 12 saatten eskiyse uyarır, 24 saatten eskiyse hata verir.
 - Araç yedek silmez. Yedek parola hash'leri ve kişisel veri içerir; depoya, PR'a veya CI artifact'ine konmaz.
-- **Sıklık:** [PO kararı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330) günlük yedek ve RPO ≤ 24 saat. Yalnızca 24 saatte bir yedek, kesinti bir sonraki yedekten hemen önce olursa hedefi yedek süresi kadar aşar. Bu yüzden plan **12 saatte birdir**; PO bunu [uygun buldu](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822). Saatler, sorumlu ve kayıt şablonu [backup/restore planında](S4-14_Backup_Restore_Plan.md).
+- **Sıklık:** [PO kararı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330) günlük yedek ve RPO ≤ 24 saat. Yalnızca 24 saatte bir yedek, kesinti bir sonraki yedekten hemen önce olursa hedefi yedek süresi kadar aşar. Bu yüzden plan **12 saatte birdir**; PO bunu [uygun buldu](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822). Saatler, sorumlu ve kayıt şablonu [backup/restore planının](S4-14_Backup_Restore_Plan.md) #106'daki sürümünde, bölüm 12.
 
 ## 6. Geri yükleme
 
