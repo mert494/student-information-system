@@ -13,6 +13,7 @@ const offering: InstructorOffering = {
 
 const student: InstructorStudent = {
   registrationId: 11,
+  studentId: 101,
   studentNumber: '2026001',
   firstName: 'Ada',
   lastName: 'Lovelace',
@@ -22,7 +23,7 @@ describe('GradeEntryPanel', () => {
   it('preserves previous publishedValue notice during CORRECTION_PENDING and shows publish button', () => {
     const existingGrade: InstructorGradeResponse = {
       id: 99,
-      courseOfferingId: 5,
+      offeringId: 5,
       registrationId: 11,
       draftValue: 92,
       publishedValue: 80,
