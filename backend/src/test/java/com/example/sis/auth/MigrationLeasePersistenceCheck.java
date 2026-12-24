@@ -24,6 +24,7 @@ class MigrationLeasePersistenceCheck {
     static final String WAITING="exists(select 1 from pg_locks l where not l.granted and "+KEY+")";
     static final String SLEEPING="exists(select 1 from pg_stat_activity a where a.datname=current_database() and a.state='active' and a.query like '%pg_sleep%' and a.pid<>pg_backend_pid())";
     static final String KILL="select count(*) from (select pg_terminate_backend(a.pid) from pg_stat_activity a where a.datname=current_database() and a.query like '%pg_sleep%' and a.pid<>pg_backend_pid()) killed";
+    static final String GUARD="DDL requires the SIS migration lease";
     @TempDir Path extra;
     final String declared=System.getenv("SIS_MIGRATION_LEASE_URL"),user=System.getenv("SPRING_DATASOURCE_USERNAME"),password=System.getenv("SPRING_DATASOURCE_PASSWORD");
     String url;Connection sql;
@@ -47,8 +48,9 @@ class MigrationLeasePersistenceCheck {
         long end=System.nanoTime()+Duration.ofSeconds(40).toNanos();
         while(!"t".equals(one("select "+condition))) {assertTrue(System.nanoTime()<end,"not reached: "+condition);Thread.sleep(50);}
     }
-    void probe(int seconds) throws Exception {
-        Files.writeString(extra.resolve("V900__probe.sql"),"create table public.lease_probe_a(id int);\nselect pg_sleep("+seconds+");\ncreate table public.lease_probe_b(id int);\n");
+    void probe(int seconds) throws Exception {probe("",seconds);}
+    void probe(String setting,int seconds) throws Exception {
+        Files.writeString(extra.resolve("V900__probe.sql"),setting+"create table public.lease_probe_a(id int);\nselect pg_sleep("+seconds+");\ncreate table public.lease_probe_b(id int);\n");
     }
     /** Credentials come only from the environment. */
     String[] arguments() {
@@ -83,8 +85,41 @@ class MigrationLeasePersistenceCheck {
         String actual=one("select concat_ws(',',(select count(*) from public.flyway_schema_history where version='900' and success),to_regclass('public.lease_probe_a') is not null,to_regclass('public.lease_probe_b') is not null)");
         assertEquals(expected?"1,t,t":"0,f,f",actual,"history and schema must agree, without a partial migration");
     }
-    void refused(Connection connection,String statement) {
-        assertEquals("42501",assertThrows(SQLException.class,()->{try(var s=connection.createStatement()) {s.execute(statement);}},statement).getSQLState());
+    /** 42501 is also the code of ordinary privilege errors, so the message tells which control refused the statement. */
+    void refused(Connection connection,String statement,boolean byGuard) {
+        var error=assertThrows(SQLException.class,()->{try(var s=connection.createStatement()) {s.execute(statement);}},statement);
+        assertEquals("42501",error.getSQLState(),statement);assertEquals(byGuard,error.getMessage().contains(GUARD),statement);
+    }
+    /** False where the server platform refuses the setting (F103-1). Linux, which CI and the deployment use, must support it. */
+    boolean serverDetectsLostClients() throws SQLException {
+        boolean supported=true;
+        try(var c=connect();var s=c.createStatement()) {s.execute("set client_connection_check_interval='1s'");}
+        catch(SQLException error) {assertEquals("22023",error.getSQLState());supported=false;}
+        assertTrue(supported||!one("select version()").contains("linux"),"early detection must not disappear on Linux");
+        return supported;
+    }
+    /** Kills the migrating process while another participant already waits for the lease. That participant must never meet the old DDL or a part of it. */
+    void killedProcess(String setting,int seconds,boolean detectedEarly) throws Exception {
+        probe(setting,seconds);var process=process();
+        try {
+            await(SLEEPING);assertEquals("t",one("select "+HELD));
+            var next=background(()->{try(var c=connect();var s=c.createStatement()) {
+                c.setAutoCommit(false);s.execute("set local lock_timeout='60s'");s.execute("select pg_advisory_xact_lock("+0x534953+",1)");
+                try(var r=s.executeQuery("select concat_ws(',',"+SLEEPING+",(select count(*) from public.flyway_schema_history where version='900'),to_regclass('public.lease_probe_a') is not null,to_regclass('public.lease_probe_b') is not null)")) {
+                    assertTrue(r.next());return r.getString(1);
+                } finally {c.rollback();}
+            }});
+            await(WAITING);process.destroyForcibly();assertTrue(process.waitFor(10,TimeUnit.SECONDS));long lost=System.nanoTime();
+            if(!detectedEarly) {
+                Thread.sleep(3000); // three times the interval that a supporting server would use
+                assertEquals("t",one("select "+SLEEPING),"the statement of the dead client still runs");
+                assertFalse(next.isDone());assertFalse(provisioningCanLock("300ms"));
+            }
+            assertEquals("f,0,f,f",next.get(45,TimeUnit.SECONDS),"the lease must open only after the DDL ended and was rolled back");
+            if(detectedEarly)assertTrue(Duration.ofNanos(System.nanoTime()-lost).toSeconds()<15,"PostgreSQL must notice the lost client before the statement ends");
+            assertEquals("f",one("select "+SLEEPING));probeApplied(false);assertTrue(provisioningCanLock("300ms"));
+        } finally {process.destroyForcibly();}
+        probe(0);starts(application());probeApplied(true);
     }
     void installGuard() throws Exception {
         starts(application()); // the guard follows V1-V7: Flyway refuses a schema that is not empty and has no history
@@ -134,13 +169,11 @@ class MigrationLeasePersistenceCheck {
         probeApplied(false);assertTrue(provisioningCanLock("300ms"));
     }
     @Test void killedProcessAbortsItsDdlBeforeTheLeaseOpens() throws Exception {
-        probe(60);var process=process();
-        try {
-            await(SLEEPING);assertEquals("t",one("select "+HELD));process.destroyForcibly();assertTrue(process.waitFor(10,TimeUnit.SECONDS));
-            long lost=System.nanoTime();await("not "+HELD);
-            assertTrue(Duration.ofNanos(System.nanoTime()-lost).toSeconds()<15,"PostgreSQL must notice the lost client before the statement ends");
-            assertEquals("f",one("select "+SLEEPING));probeApplied(false);assertTrue(provisioningCanLock("300ms"));
-        } finally {process.destroyForcibly();}
+        boolean detected=serverDetectsLostClients();killedProcess("",detected?60:15,detected);
+    }
+    /** The fallback of F103-1 on every platform: the migration switches the early detection off, as on a server that refuses it. */
+    @Test void withoutEarlyDetectionTheLeaseStaysHeldUntilTheDdlOfAKilledProcessEnds() throws Exception {
+        killedProcess("set client_connection_check_interval=0;\n",15,false);
     }
     @Test void twoDeploymentsMigrateOneAfterTheOther() throws Exception {
         probe(2);var first=application();await(SLEEPING);var second=application();await(WAITING);
@@ -159,16 +192,16 @@ class MigrationLeasePersistenceCheck {
         installGuard();probe(0);starts(application());probeApplied(true);
         for(String ddl:List.of("create table public.intruder(id int)","create schema intruder","alter table public.grade_audit disable trigger grade_audit_append_only","drop table public.lease_probe_a",
                 "grant delete on public.grade_audit to sis_grade_runtime","create or replace function public.reject_grade_audit_mutation() returns trigger language plpgsql as 'begin return null; end'",
-                "drop function public.require_migration_lease() cascade"))refused(sql,ddl);
+                "drop function public.require_migration_lease() cascade"))refused(sql,ddl,true);
         probeApplied(true);
-        try(var shared=connect();var s=shared.createStatement()) {s.execute("select pg_advisory_lock_shared("+0x534953+",1)");refused(shared,"create table public.intruder(id int)");}
+        try(var shared=connect();var s=shared.createStatement()) {s.execute("select pg_advisory_lock_shared("+0x534953+",1)");refused(shared,"create table public.intruder(id int)",true);}
     }
     @Test void nonSuperuserOwnerCannotSwitchTheGuardOff() throws Exception {
         installGuard();String role="sis_lease_owner_"+UUID.randomUUID().toString().replace("-",""),secret=UUID.randomUUID().toString();
         try(var s=sql.createStatement()) {s.execute("create role "+role+" login nosuperuser nobypassrls password '"+secret+"'");s.execute("alter database "+url.substring(url.lastIndexOf('/')+1)+" owner to "+role);}
         try(var owner=DriverManager.getConnection(url,role,secret)) {
-            for(String statement:List.of("create table public.intruder(id int)","alter event trigger sis_require_migration_lease disable","drop event trigger sis_require_migration_lease","set event_triggers=off",
-                    "set session_replication_role=replica","drop function public.require_migration_lease() cascade"))refused(owner,statement);
+            for(String statement:List.of("create table public.intruder(id int)","drop function public.require_migration_lease() cascade"))refused(owner,statement,true);
+            for(String statement:List.of("alter event trigger sis_require_migration_lease disable","drop event trigger sis_require_migration_lease","set event_triggers=off","set session_replication_role=replica"))refused(owner,statement,false);
         }
         assertEquals("O",one("select evtenabled from pg_event_trigger where evtname='sis_require_migration_lease'"));
     }

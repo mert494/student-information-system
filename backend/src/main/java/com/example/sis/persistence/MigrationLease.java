@@ -4,8 +4,11 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,6 +24,7 @@ import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 public class MigrationLease {
     /** The same key as the exclusive transaction lock in InitialAdminBootstrap. */
     static final String ACQUIRE="select pg_advisory_lock("+0x534953+",1)";
+    private static final Logger LOG=LoggerFactory.getLogger(MigrationLease.class);
 
     @Bean FlywayMigrationStrategy migrationLeaseStrategy() {return MigrationLease::migrate;}
 
@@ -34,8 +38,7 @@ public class MigrationLease {
                 statement.execute("set lock_timeout='30s'");
                 statement.execute(ACQUIRE);
                 statement.execute("reset lock_timeout");
-                // A vanished client must not leave its DDL running and the lease held for hours.
-                statement.execute("set client_connection_check_interval='1s'");
+                watchClient(statement);
                 statement.execute("set tcp_keepalives_idle=10");
                 statement.execute("set tcp_keepalives_interval=5");
                 statement.execute("set tcp_keepalives_count=3");
@@ -43,6 +46,24 @@ public class MigrationLease {
             Flyway.configure(configuration.getClassLoader()).configuration(configuration).dataSource(new LeaseSession(session)).load().migrate();
         } catch(SQLException error) {
             throw new IllegalStateException("Migration lease was not acquired or was lost",error);
+        }
+    }
+
+    /** Lets PostgreSQL stop the DDL of a vanished client at once, instead of after the running statement.
+     * Servers whose platform cannot report a closed client, such as Windows, refuse the setting with 22023 (F103-1). Only that
+     * refusal is tolerated: the exclusive lease, the single session and the rollback before release do not depend on the setting,
+     * so without it a lost lease opens later, never earlier. Every other error, and any unexpected value, stops the migration.
+     */
+    static void watchClient(Statement statement) throws SQLException {
+        String expected="1s";
+        try {statement.execute("set client_connection_check_interval='1s'");}
+        catch(SQLException error) {
+            if(!"22023".equals(error.getSQLState()))throw error;
+            expected="0";
+            LOG.warn("PostgreSQL on this platform cannot detect a lost client early. If this process is killed, the migration lease stays held until the running statement ends.");
+        }
+        try(var actual=statement.executeQuery("show client_connection_check_interval")) {
+            if(!actual.next()||!expected.equals(actual.getString(1)))throw new SQLException("Unexpected client_connection_check_interval","55000");
         }
     }
 

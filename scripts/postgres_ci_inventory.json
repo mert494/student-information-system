@@ -76,7 +76,7 @@
       ]
     },
     "combined-grade-lease-v1-v7": {
-      "expected": 160,
+      "expected": 161,
       "profiles": [
         "postgres-it",
         "student-persistence-it",
@@ -261,9 +261,9 @@
       ]
     },
     "migration-lease-persistence-it": {
-      "expected": 10,
+      "expected": 11,
       "classes": {
-        "com.example.sis.auth.MigrationLeasePersistenceCheck": 10
+        "com.example.sis.auth.MigrationLeasePersistenceCheck": 11
       },
       "databases": [
         "sis_lease_"
