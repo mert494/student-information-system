@@ -56,9 +56,21 @@ Bu düzey pilot için yeterli. Sabit olmayan değerler loga yazılır. Daha sık
 | İçerik | JUnit ve JSON raporları, koşu kaydı, kaynak dosya hash'leri, backend ve frontend logları, `SHA256SUMS` |
 | İçermediği | Ekran görüntüsü, video, trace ve hata sayfası içeriği |
 | Ad ve süre | `product-e2e-<run_id>-<run_attempt>`, 30 gün |
-| Gizli veri | Depo herkese açık. Seçilen dosyalarda JWT, Argon2 hash'i, Bearer başlığı veya parola benzeri bir değer bulunursa **hiçbir dosya yüklenmez** ve job başarısız olur |
+| Gizli bilgi | Depo herkese açık. Seçilen dosyalarda JWT, Argon2 hash'i, Bearer başlığı veya parola benzeri bir değer bulunursa **hiçbir dosya yüklenmez** ve job başarısız olur |
 
-Parolalar ve JWT anahtarı her koşuda rastgele üretilir ve yalnızca o koşunun geçici veritabanında geçerlidir. Tarama ek bir önlemdir; her tür gizli bilgiyi bulacağı garanti değildir.
+Parolalar ve JWT anahtarı her koşuda rastgele üretilir ve yalnızca o koşunun geçici veritabanında geçerlidir. Tarama ek bir önlemdir; her tür gizli bilgiyi bulacağı garanti değildir. Asıl koruma, yalnızca adı önceden belli dosyaların seçilmesidir.
+
+### Trace
+
+**Öneri: kabul koşusunda trace kapalı kalsın.** Ürün testlerinin ayarı (#98, #105) zaten böyle. Nedenini ölçtüm: aynı beş senaryo yerelde trace açık çalıştırıldığında 5 trace dosyası (toplam 2,4 MB) **82 oturum token'ı ve yazılan parolaları** açık metin olarak içeriyordu. Bu dosyalar herkese açık bir depoya yüklenemez.
+
+| Durum | Yapılacak |
+| --- | --- |
+| Kabul koşusu | Trace yok. Kanıt: JUnit, JSON, koşu kaydı, loglar ve `SHA256SUMS` |
+| Senaryo hosted'da başarısız, yerelde geçiyor | Ayrı bir teşhis koşusu. Sonucu kabul kanıtı sayılmaz |
+| Teşhis koşusunun trace'i | Yalnızca şifreli yüklenir, en fazla 3 gün saklanır. Özel anahtar GitHub'a konmaz |
+
+Şifreleme yerelde `openssl cms` ile denendi: dosya geri açıldığında birebir aynı, şifreli hâlinde token görünmüyor. Bu yol workflow'a **eklenmedi**; teşhis koşusu gerekirse Mert ve Arda karar verir (P5).
 
 ## 6. Workflow
 
@@ -87,6 +99,20 @@ Workflow dosyasındaki komutlar dosyadan okunup WSL'de sırayla çalıştırıld
 | `SOURCE_SHA` seçilmemiş | Job ilk adımda durdu |
 | Aynı kaynağın backend testleri | 655 unit, 5 HTTP, 7 sözleşme, 1 koruma testi geçti |
 
+### Kaynak ihtiyacı
+
+Aynı workflow, hosted runner'a benzemesi için 4 CPU ile sınırlanarak tekrarlandı. Sonuç yine geçti.
+
+| Konu | Ölçülen | Hosted runner (herkese açık depo) |
+| --- | --- | --- |
+| Süre | 102 sn: derleme 44, bağımlılıklar 6, sentetik 9, anonim 15, Grade 22 | Job sınırı 30 dk |
+| Ek bellek | En çok yaklaşık 1,1 GB | 16 GB |
+| Disk | Yaklaşık 750 MB ve PostgreSQL imajı | 14 GB |
+| Artifact | Yaklaşık 140 KB | 30 gün |
+| Ücret | — | Standart runner'lar herkese açık depolarda [ücretsiz](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) |
+
+Yerelde Maven ve npm cache'i doluydu; ilk hosted koşu indirmeler yüzünden daha uzun sürer.
+
 **Provanın göstermediği:** GitHub'ın checkout, setup, cache ve artifact adımları; `--with-deps` ile sistem paketlerinin kurulması; indirme hızı. Bunlar yerel karşılıklarla değiştirildi. Yerel sonuç, hosted koşunun yerine geçmez.
 
 ## 8. Nihai kaynak hazır olunca
@@ -106,12 +132,12 @@ GitHub'da henüz birleşik bir branch yok. Provada şu sürümler yalnızca yere
 **Birleştirmeden önce kapanması gerekenler:**
 
 - **#110:** Arda [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275). SHA'sı değişecek; yalnızca test kodu olduğu için Playwright sonucunu etkilemez.
-- **INACTIVE ders:** PO, INACTIVE CourseOffering'de not işlemlerinin 403 ile reddedilmesine [karar verdi](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). #108'in not kodunda bu kontrol yok ve beş Grade senaryosu bunu denemiyor. Arda bu kanıtı [istiyor](https://github.com/mert494/student-information-system/pull/104#issuecomment-8047423498).
+- **INACTIVE ders:** PO, INACTIVE CourseOffering'de not işlemlerinin 403 ile reddedilmesine [karar verdi](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). Ahmet #108'de denedi: [beş davranıştan dördü başarısız](https://github.com/mert494/student-information-system/pull/108#issuecomment-8047759948). Backend değişikliği gerekiyor ve beş Grade senaryosu bunu denemiyor. Arda bu kanıtı [istiyor](https://github.com/mert494/student-information-system/pull/104#issuecomment-8047423498).
 
 Sıradaki adımlar:
 
 1. Mert birleşik kaynağı bir branch olarak yayımlar ve tam SHA'yı verir.
-2. Barış `SOURCE_SHA` satırını değiştirir ve workflow için ayrı bir Draft PR açar.
+2. Mert çalıştırma onayını verir. Barış `SOURCE_SHA` satırını değiştirir ve workflow için ayrı bir Draft PR açar; koşu PR ile başlar.
 3. Koşu biter; job özeti ve artifact Ahmet'e verilir.
 4. Kaynak değişirse SHA güncellenir ve koşu tekrarlanır. Eski sonuç yeni SHA'ya taşınmaz.
 
@@ -119,7 +145,38 @@ Sıradaki adımlar:
 
 **Bilinen riskler:** İlk koşuda Maven cache'i boştur; Maven Central veya Docker Hub sınır koyarsa kurulum adımı başarısız olabilir. Bu bir test sonucu değildir, job yeniden çalıştırılır. Anonim test aracı container'ını durdurur ama silmez (F98-1); hosted makine koşudan sonra silindiği için etkisi yoktur.
 
-## 9. Bekleyen kararlar
+## 9. F105-2'nin kapanması için gereken kanıt
+
+[F105-2](https://github.com/mert494/student-information-system/pull/105#pullrequestreview-6499312359): normal CI yeşil, ama tarayıcı senaryolarını çalıştırmıyor. Kapanması için hepsi gerekir:
+
+| No | Kanıt | Nerede görülür? | Bugün |
+| --- | --- | --- | --- |
+| 1 | Koşu GitHub runner'ında, nihai birleşik SHA ile yapıldı | Koşu bağlantısı, "clean pinned checkout" adımı | Yok |
+| 2 | Beş Grade senaryosu geçti; atlanan ve tekrar denenen yok | JUnit, JSON ve koşu kaydı; `verify_playwright_evidence.py` sonucu | Yalnızca yerel |
+| 3 | Gerçek PostgreSQL 18.7, backend ve Chromium kullanıldı | Loglar ve sürüm adımı | Yalnızca yerel |
+| 4 | Olumsuz kontrol beklendiği gibi başarısız oldu | `negative-control` satırı | Yalnızca yerel |
+| 5 | Artifact indirildi, `SHA256SUMS` tuttu, gizli bilgi bulunmadı | Artifact ve kontrol kaydı | Yok |
+| 6 | Ahmet artifact'i bağımsız kontrol etti ve bulguyu kapattı | #105 | Yok |
+
+Yerel koşu, `CI result` veya eski bir SHA'nın sonucu bu kanıtın yerine geçmez.
+
+### Beş senaryo
+
+| Senaryo (`grade-product.spec.ts`) | Gösterdiği |
+| --- | --- |
+| Not oluşturma, güncelleme, yayımlama, düzeltme, yeniden yayımlama | Düzeltme yayımlanana kadar öğrenci eski notu görür |
+| 409, eski sürümle güncelleme | Ekran kilitlenir, yeniden yüklemeyle açılır |
+| 428, sürüm bilgisi olmadan güncelleme | Ekran kilitlenir, istek kendiliğinden tekrarlanmaz |
+| Başka eğitmen ve başka öğrenci | İstek reddedilir, not görünmez |
+| ADMIN | Menü, doğrudan adres, okuma ve yazma reddedilir |
+
+**Eksik:** PO her senaryo için test kimliği ve FR-06/FR-07 eşlemesi [istiyor](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). Kodda kimlik yok; kimlikleri Ahmet ve Mert belirlemeli. INACTIVE ders kuralı için de senaryo yok. Yeni senaryo eklenirse #105'teki sabit liste değişir ve koşu yeni SHA ile tekrarlanır.
+
+### Sonucun raporlanması
+
+Hosted ürün testi, normal CI'dan ayrı bir satırda yazılır: SHA, koşu bağlantısı, senaryo sayısı, sonuç, artifact adı. 12 CI job'ının yeşil olması bu satırı doldurmaz. Güncel satır: [operasyon durumu](S4_Operational_Status.md).
+
+## 10. Bekleyen kararlar
 
 | No | Karar | Kim |
 | --- | --- | --- |
@@ -127,6 +184,7 @@ Sıradaki adımlar:
 | P2 | Workflow yapılandırması ve tarayıcı cache'i kullanılmaması | Arda |
 | P3 | Pilot sonrası job'ın kalıcı veya zorunlu olması | Mert, Arda |
 | P4 | Raporların bağımsız doğrulanması | Ahmet |
+| P5 | Teşhis koşusunda şifreli trace kullanılması | Mert, Arda |
 
 Pilot için ayrı Draft PR'a Mert 23 Aralık'ta izin verdi (mesaj; GitHub kaydı [TODO]).
 
