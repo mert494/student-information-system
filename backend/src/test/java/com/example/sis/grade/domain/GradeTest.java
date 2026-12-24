@@ -43,4 +43,19 @@ class GradeTest {
     @Test void repeatedPublicationIsRejectedWithoutChangingImmutableAggregate(){var grade=draft().publish(0,2,now);assertThrows(Grade.InvalidState.class,()->grade.publish(1,2,now));assertEquals(1,grade.version());assertEquals(2,grade.history().size());}
     @Test void restorePreservesPublishedSnapshotAndDoesNotInventAudit(){var grade=Grade.restore(7,3,value("90"),new Grade.Publication(value("70"),now));assertTrue(grade.history().isEmpty());assertTrue(grade.hasUnpublishedChanges());assertEquals(value("70"),grade.published().orElseThrow().value());}
     @Test void correctionBackToPublishedValueHasNoPendingDifference(){var grade=draft().publish(0,2,now).revise(value("70.0"),1,"revert",2,now);assertFalse(grade.hasUnpublishedChanges());}
+    @Test void unicodeWhitespaceOnlyCorrectionReasonsAreRejected(){
+        var published=draft().publish(0,2,now);
+        for(int point:new int[]{0x09,0x0a,0x0b,0x0c,0x0d,0x20,0x85,0xa0,0x1680,0x2000,0x2001,0x2002,0x2003,0x2004,0x2005,0x2006,0x2007,0x2008,0x2009,0x200a,0x2028,0x2029,0x202f,0x205f,0x3000}) {
+            String reason=" "+new String(Character.toChars(point))+"\t";
+            assertThrows(IllegalArgumentException.class,()->published.revise(value("80"),1,reason,2,now),"U+"+Integer.toHexString(point));
+        }
+        assertEquals(1,published.version());assertEquals(2,published.history().size());
+    }
+    @Test void unicodePaddingIsTrimmedWithoutRestrictingValidReasonCharacters(){
+        var published=draft().publish(0,2,now);
+        for(String reason:new String[]{"!?","—","📌","Düzeltme: ١ / 修正"}) {
+            var corrected=published.revise(value("80"),1,"\u00a0\u202f"+reason+"\u0085\u3000",2,now);
+            assertEquals(reason,corrected.history().getLast().reason());
+        }
+    }
 }

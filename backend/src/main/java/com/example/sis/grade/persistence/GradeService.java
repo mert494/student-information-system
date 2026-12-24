@@ -36,24 +36,12 @@ public class GradeService {
                 .param("offering",offering).param("instructor",current.instructorId()).query(Long.class).optional().isEmpty())throw denied();
         return current;
     }
-    private boolean registration(Long offering,Long registration,boolean lock) {
-        boolean contended=false;
+    private void registration(Long offering,Long registration,boolean lock) {
         String sql="select course_offering_id from public.enrollment where id=:id";
         Long actual;
-        if(lock) {
-            // Savepoint preserves prior Account/Session/binding/Offering locks.
-            // A concurrent versionless first PUT must be a 409, not a 428 update.
-            jdbc.sql("SAVEPOINT grade_registration_lock").update();
-            try {actual=jdbc.sql(sql+" for update nowait").param("id",registration).query(Long.class).optional().orElse(null);}
-            catch(org.springframework.dao.DataAccessException busy) {
-                if(!(busy.getMostSpecificCause() instanceof java.sql.SQLException sqlError) || !"55P03".equals(sqlError.getSQLState()))throw busy;
-                jdbc.sql("ROLLBACK TO SAVEPOINT grade_registration_lock").update();contended=true;
-                actual=jdbc.sql(sql+" for update").param("id",registration).query(Long.class).optional().orElse(null);
-            }
-            jdbc.sql("RELEASE SAVEPOINT grade_registration_lock").update();
-        } else actual=jdbc.sql(sql).param("id",registration).query(Long.class).optional().orElse(null);
+        actual=jdbc.sql(sql+(lock?" for update":"")).param("id",registration).query(Long.class).optional().orElse(null);
         if(actual==null)throw failure(ApiFailure.Kind.NOT_FOUND);
-        if(!actual.equals(offering))throw denied();return contended;
+        if(!actual.equals(offering))throw denied();
     }
     private InstructorGradeResponse grade(Long registration,boolean lock) {
         return jdbc.sql("""
@@ -71,9 +59,19 @@ public class GradeService {
     }
     public Mutation upsert(Authentication actor,Long offering,Long registration,GradeUpsertRequest request) {
         return tx.execute(s->{
-            var current=scope(actor,offering);boolean contended=registration(offering,registration,true);
+            var current=scope(actor,offering);
+            // Nonlocking intent observation only, AFTER authorized Offering scope.
+            // Authoritative absence/version checks and all writes remain below the
+            // Registration lock. Existing-Grade requests never become create intent
+            // merely because they wait for a lock (Arda's F94-6 final disposition).
+            boolean createIntent=!jdbc.sql("select exists(select 1 from public.grade g join public.enrollment e on e.id=g.registration_id where e.id=:id and e.course_offering_id=:offering)")
+                    .param("id",registration).param("offering",offering).query(Boolean.class).single();
+            registration(offering,registration,true);
             var before=grade(registration,true);var now=clock.instant();Grade next;
             var value=new GradeValue(request.value());
+            // Another initial create won after our authorized absence observation.
+            // This remains a create conflict even if the request supplied version0.
+            if(createIntent && before!=null)throw failure(ApiFailure.Kind.CONFLICT);
             if(before==null) {
                 if(request.version()!=null)throw failure(ApiFailure.Kind.CONFLICT);
                 if(request.reason()!=null)throw invalid();
@@ -81,14 +79,14 @@ public class GradeService {
                 jdbc.sql("insert into public.grade(registration_id,draft_value,status,version,created_at,updated_at) values (:id,:value,'DRAFT',0,:now,:now)")
                     .param("id",registration).param("value",value.value()).param("now",now.atOffset(ZoneOffset.UTC)).update();
             } else {
-                if(request.version()==null)throw failure(contended?ApiFailure.Kind.CONFLICT:ApiFailure.Kind.PRECONDITION_REQUIRED);
+                if(request.version()==null)throw failure(ApiFailure.Kind.PRECONDITION_REQUIRED);
                 checkVersion(before,request.version());
                 if(before.publishedValue()==null && request.reason()!=null)throw invalid();
                 try {next=restore(before).revise(value,request.version(),request.reason(),current.accountId(),now);}
                 catch(IllegalArgumentException error){throw invalid();}
                 update(before,next,now);
             }
-            var after=grade(registration,false);audit(current.accountId(),before,after,before==null?"CREATE":"UPDATE",request.reason(),now);
+            var after=grade(registration,false);audit(current.accountId(),before,after,before==null?"CREATE":"UPDATE",next.history().getLast().reason(),now);
             return new Mutation(after,before==null);
         });
     }
