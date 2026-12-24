@@ -170,7 +170,9 @@ Yerel koşu, `CI result` veya eski bir SHA'nın sonucu bu kanıtın yerine geçm
 | Başka eğitmen ve başka öğrenci | İstek reddedilir, not görünmez |
 | ADMIN | Menü, doğrudan adres, okuma ve yazma reddedilir |
 
-**Eksik:** PO her senaryo için test kimliği ve FR-06/FR-07 eşlemesi [istiyor](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). Kodda kimlik yok; kimlikleri Ahmet ve Mert belirlemeli. INACTIVE ders kuralı için de senaryo yok. Yeni senaryo eklenirse #105'teki sabit liste değişir ve koşu yeni SHA ile tekrarlanır.
+**Eksik:** PO her senaryo için test kimliği ve FR-06/FR-07 eşlemesi [istiyor](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). Kodda kimlik yok; kimlikleri Ahmet ve Mert belirlemeli.
+
+**Yeni zorunlu senaryo:** Arda, INACTIVE derste dört not işleminin 403 almasını, kayıtların değişmemesini ve yayımlanmış notun görünür kalmasını gösteren bir senaryonun kalıcı listeye eklenmesini [istedi](https://github.com/mert494/student-information-system/pull/105#issuecomment-8048395251). Backend kuralı ve senaryo Mert tarafında. Eklenince #105'teki sabit liste, workflow adımındaki "5 cases" yazısı ve bu tablo güncellenir; kabul koşusu yeni SHA ile yapılır.
 
 ### Sonucun raporlanması
 
