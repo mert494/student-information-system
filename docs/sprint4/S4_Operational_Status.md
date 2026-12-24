@@ -1,15 +1,15 @@
-# Sprint 4: Operasyon durumu, 24 Aralık 2026
+# Sprint 4: Operasyon durumu, 25 Aralık 2026
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
 
 | Teslim | Durum | Belge veya kanıt | Bekleyen |
 | --- | --- | --- | --- |
 | S4-04 kaynak envanteri | Arda E1–E6'yı [değerlendirdi](https://github.com/mert494/student-information-system/pull/92#pullrequestreview-6485436019), onaylı hedef yok | [Envanter](S4-04_Resource_Inventory.md) | E3 ve E5: kaynakların oluşturulması için izin ve gerçek değerler |
-| S4-04 E6 migration kilidi | Windows düzeltmesi hazır (F103-1) | [#103](https://github.com/mert494/student-information-system/pull/103) | Arda: Windows davranışı. Ahmet: yeni SHA için tekrar |
+| S4-04 E6 migration kilidi | Windows düzeltmesi (F103-1) #108'e alındı. Mert, Windows PostgreSQL 18.7'de 11/11 lease ve 78/78 güvenlik testi bildirdi | [#103](https://github.com/mert494/student-information-system/pull/103), [#108](https://github.com/mert494/student-information-system/pull/108) | Arda: Windows davranışı. Ahmet: #108 için tekrar |
 | #83 runtime QA paketi | Tamam; Ahmet ve Arda `56fd54a` için onayladı | [Yorum](https://github.com/mert494/student-information-system/pull/83#issuecomment-7963646045), [ZIP](https://github.com/mert494/student-information-system/pull/83#issuecomment-7963940316) | Merge kararı (#78'e bağlı) |
-| Backup/restore | Prova: belgelenmiş bir istisnayla 29/29 (ilk sonuç 28/29). Araç: 16/16 iki koşu, QA düzeltmelerinden sonra 14/14 | [Plan](S4-14_Backup_Restore_Plan.md), bölüm 8 ve 9 | Ahmet araçları ve kanıtı [onayladı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6481227810), Arda kısıt istisnasını [kabul etti](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800). Kalan: B-K2–B-K5. V7 uyumu ayrı Draft PR'da; 10 yeni kısıt farkı onay bekliyor |
+| Backup/restore | Prova: belgelenmiş bir istisnayla 29/29 (ilk sonuç 28/29). Araç: 16/16 iki koşu, QA düzeltmelerinden sonra 14/14 | [Plan](S4-14_Backup_Restore_Plan.md), bölüm 8 ve 9 | Ahmet araçları ve kanıtı [onayladı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6481227810), Arda kısıt istisnasını [kabul etti](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800). Kalan: B-K2–B-K5. V7 aracı [#106](https://github.com/mert494/student-information-system/pull/106)'da, kısıtların anlam denetimi [#110](https://github.com/mert494/student-information-system/pull/110)'da; ikisi de Arda ve Ahmet'i bekliyor |
 | SonarQube | İlk yerel analiz 23 Aralık'ta yapıldı, raporu henüz yayımlanmadı. Final SHA **NOT RUN** | [Plan](S4_SonarQube_Community_Build_Plan.md) | S3 ve S5 [karara bağlandı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800). Sırada: Barış, raporun yayımlanması |
-| Playwright hosted runner | Değerlendirme hazır, hosted koşu **NOT RUN** | [Değerlendirme](S4-06_Hosted_Runner_Evaluation.md) | Barış: #95 üzerinde pilot PR. Arda: yapılandırma |
+| Hosted Playwright | Workflow hazır, yerel prova geçti; hosted koşu **NOT RUN** | [Hazırlık](S4-06_Hosted_Runner_Evaluation.md) | Mert: nihai birleşik kaynağın SHA'sı. Arda: yapılandırma |
 | Docker runbook | Taslak hazır | [Runbook](S4_Docker_Runbook.md) | #78 kabulü |
 
 ## CI ve Maven cache

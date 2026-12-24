@@ -1,16 +1,16 @@
-# Sprint 4: Playwright için hosted runner değerlendirmesi (PR #81)
+# Sprint 4: Hosted Playwright hazırlığı
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
-**Tarih:** 22 Aralık 2026, 24 Aralık'ta güncellendi
-**Durum:** Değerlendirme ve tasarım. **Hosted Playwright koşusu: NOT RUN.** `ci.yml` değiştirilmedi, workflow eklenmedi.
-**İncelenen kod:** PR #81, `4c996468c5be4cb6f2d9eb6bdbd5b0c49d8cb09a`. Yerine geçen [#95](https://github.com/mert494/student-information-system/pull/95) (`24b0de3`) aynı yedi dosyayı birebir içerir; bu yüzden bölüm 2–6 #95 için de geçerlidir. Ürün testleri (#98, #105) bölüm 9'dadır
+**Tarih:** 22 Aralık 2026, 25 Aralık'ta güncellendi
+**Durum:** Workflow hazır ve adımları yerelde prova edildi. **Hosted koşu: NOT RUN.** `ci.yml` değiştirilmedi. Eksik olan: nihai birleşik kaynağın SHA'sı
+**Kaynak:** [#95](https://github.com/mert494/student-information-system/pull/95) (#81'in yerine geçti), [#98](https://github.com/mert494/student-information-system/pull/98), [#105](https://github.com/mert494/student-information-system/pull/105) ve [#109](https://github.com/mert494/student-information-system/pull/109)
 **İlgili Issue:** [#64](https://github.com/mert494/student-information-system/issues/64)
 
-Arda 21 Aralık'ta yalnızca sentetik harness'ı onayladı; CI entegrasyonunu ve gerçek ürün E2E testlerini onaylamadı. Bu belge, istediği ayrı ortam değerlendirmesidir.
+Arda #95'i (yalnızca sentetik araç) ve #98'i (iki anonim senaryo) kendi SHA'larında onayladı. Hosted CI entegrasyonunu ve nihai ürün koşusunu henüz onaylamadı.
 
 ## 1. Sonuç
 
-GitHub'ın `ubuntu-24.04` runner'ı uygun görünüyor; bilinen bir engel bulmadım. Öneri: tarayıcıyı her koşuda kurmak, cache kullanmamak ve önce `ci.yml`'den **ayrı** bir workflow ile pilot yapmak. Uygunluk ancak pilot koşuyla kanıtlanır.
+GitHub'ın `ubuntu-24.04` runner'ı uygun görünüyor; bilinen bir engel bulmadım. Tarayıcı her koşuda kurulur, cache kullanılmaz ve koşu `ci.yml`'den **ayrı** bir workflow'dadır. Uygunluk ancak hosted koşuyla kanıtlanır.
 
 ## 2. Runner uyumluluğu
 
@@ -34,7 +34,7 @@ npx --no-install playwright install --with-deps --only-shell chromium
 
 **Tarayıcı cache'i önermiyorum.** Playwright'ın kendi belgesi de önermiyor: cache'i geri yüklemek yaklaşık indirme kadar sürüyor ve Linux sistem paketleri cache'lenemiyor. npm cache'i mevcut yöntemle kalır. Pilotta kurulum beklenenden uzun sürerse karar yeniden ele alınır; o durumda anahtar işletim sistemi ve Playwright sürümünü içermelidir.
 
-**Dikkat:** #81 belgesindeki Windows komutları tarayıcıyı `_local/s4-06/browsers` altına kuruyor. CI'da `PLAYWRIGHT_BROWSERS_PATH` ayarlanmamalı; yoksa tarayıcı dosyaları da artifact'e girer.
+**Dikkat:** #95 belgesindeki Windows komutları tarayıcıyı `_local/s4-06/browsers` altına kuruyor. CI'da `PLAYWRIGHT_BROWSERS_PATH` ayarlanmamalı; yoksa tarayıcı dosyaları da artifact'e girer.
 
 ## 4. Tekrarlanabilirlik
 
@@ -45,148 +45,85 @@ npx --no-install playwright install --with-deps --only-shell chromium
 | Action'lar (tam commit SHA) | Node 24'ün yama sürümü |
 | 1 worker, 0 retry, `forbidOnly` | |
 
-Bu düzey sentetik harness için yeterli. Sabit olmayan değerler loga yazılır. Daha sıkısı gerekirse resmî `mcr.microsoft.com/playwright:v1.66.0-noble` imajı digest ile kullanılabilir; içindeki Node sürümü #81'in aralığına uyuyor mu doğrulanmadı.
+Bu düzey pilot için yeterli. Sabit olmayan değerler loga yazılır. Daha sıkısı gerekirse resmî `mcr.microsoft.com/playwright:v1.66.0-noble` imajı digest ile kullanılabilir; içindeki Node sürümü #95'in aralığına uyuyor mu doğrulanmadı.
 
-**Run ID:** #81 var olan kanıt klasörünü reddediyor. `github.run_id` ile `github.run_attempt` birlikte kullanılırsa "Re-run" da yeni bir klasör alır.
+**Run ID:** Test araçları var olan kanıt klasörünü reddeder. `github.run_id` ile `github.run_attempt` birlikte kullanılırsa "Re-run" da yeni bir klasör alır.
 
-## 5. Artifact'ler
+## 5. Artifact
 
-| Konu | Öneri |
+| Konu | Uygulanan |
 | --- | --- |
-| İçerik | JUnit, JSON, HTML raporu; hata olursa trace ve ekran görüntüsü |
-| Ad | `browser-harness-<run_id>-<run_attempt>` |
-| Saklama | 30 gün, diğer job'larla aynı |
-| Dosya yoksa | Job hata verir |
-| Gizli veri | Harness yalnızca sentetik HTML kullanıyor. **Gerçek ürün testlerinde bu geçerli değil:** trace dosyaları parola ve token içerebilir. O aşamada ayrı karar gerekir |
+| İçerik | JUnit ve JSON raporları, koşu kaydı, kaynak dosya hash'leri, backend ve frontend logları, `SHA256SUMS` |
+| İçermediği | Ekran görüntüsü, video, trace ve hata sayfası içeriği |
+| Ad ve süre | `product-e2e-<run_id>-<run_attempt>`, 30 gün |
+| Gizli veri | Depo herkese açık. Seçilen dosyalarda JWT, Argon2 hash'i, Bearer başlığı veya parola benzeri bir değer bulunursa **hiçbir dosya yüklenmez** ve job başarısız olur |
 
-## 6. Önerilen job (taslak)
+Parolalar ve JWT anahtarı her koşuda rastgele üretilir ve yalnızca o koşunun geçici veritabanında geçerlidir. Tarama ek bir önlemdir; her tür gizli bilgiyi bulacağı garanti değildir.
 
-Ayrı dosya: `.github/workflows/browser-harness.yml`. Mevcut `CI result` kapısına bağlanmaz ve zorunlu kontrol olmaz.
+## 6. Workflow
 
-```yaml
-name: Browser harness (synthetic)
+Branch: `ci/64-hosted-product-e2e`, taban `develop`. PR: [TODO].
 
-on:
-  pull_request:
-    paths:
-      - frontend/e2e/**
-      - frontend/playwright.config.ts
-      - frontend/tsconfig.e2e.json
-      - frontend/package.json
-      - frontend/package-lock.json
-      - .github/workflows/browser-harness.yml
+| Dosya | Görevi |
+| --- | --- |
+| `.github/workflows/product-e2e.yml` | Sabit bir commit'i derler ve üç test grubunu çalıştırır |
+| `scripts/hosted_e2e_evidence.py` | Kanıtı o SHA'ya bağlar, dosyaları tarar ve seçer |
+| `scripts/tests/test_hosted_e2e_evidence.py` | Bu betiğin 5 testi; mevcut `CI result` job'ında çalışır |
 
-permissions:
-  contents: read
+- **Tek ayar:** `SOURCE_SHA`. Şu an sıfırlarla dolu; bu hâliyle job hemen başarısız olur.
+- **Ürün kodu kopyalanmaz.** Workflow, birleşik kaynağı kendi SHA'sından alır; kanıt da o SHA'yı taşır.
+- **Yeni doğrulayıcı yazılmadı.** Ürün sonuçlarını #98 ve #105'teki `verify_playwright_evidence.py` değerlendirir.
+- **Sıra:** backend derlemesi ve testleri, tip kontrolleri, sentetik test ve olumsuz kontrolü, 2 anonim senaryo, 5 Grade senaryosu. Bir grup başarısız olsa da diğerleri çalışır.
+- **Yetki:** `contents: read`. Secret kullanmaz, deployment yapmaz, `CI result` kapısına bağlı değildir.
 
-concurrency:
-  group: browser-harness-${{ github.ref }}
-  cancel-in-progress: true
+## 7. Yerel prova, 25 Aralık 2026
 
-jobs:
-  harness:
-    name: Synthetic Chromium harness (not product E2E)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
-        working-directory: frontend
-    env:
-      RUN_KEY: gha-${{ github.run_id }}-${{ github.run_attempt }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install locked dependencies
-        run: npm ci --no-fund --no-audit
-      - name: Install the pinned headless Chromium and its system packages
-        run: npx --no-install playwright install --with-deps --only-shell chromium
-      - name: Record versions
-        run: node --version && npx --no-install playwright --version && echo "image $ImageOS $ImageVersion"
-      - name: Type check
-        run: npm run test:e2e:typecheck
-      - name: Positive run
-        run: SIS_E2E_RUN_ID="$RUN_KEY-pass" npm run test:e2e
-      - name: Negative control must fail with exit code 1
-        run: |
-          code=0
-          SIS_E2E_RUN_ID="$RUN_KEY-fail" SIS_E2E_NEGATIVE_CONTROL=ASSERTION_FAILURE npm run test:e2e || code=$?
-          test "$code" -eq 1
-      - name: Reject missing or inconsistent reports
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib, xml.etree.ElementTree as ET
-          base = pathlib.Path("../_local/s4-06")
-          for suffix, passed, failed in (("pass", 1, 0), ("fail", 0, 1)):
-              run = base / f"{os.environ['RUN_KEY']}-{suffix}"
-              stats = json.loads((run / "results.json").read_text())["stats"]
-              seen = [stats[k] for k in ("expected", "unexpected", "flaky", "skipped")]
-              assert seen == [passed, failed, 0, 0], (suffix, seen)
-              root = ET.parse(run / "junit.xml").getroot()
-              assert len(root.findall(".//testcase")) == 1, suffix
-              assert len(root.findall(".//testcase/failure")) == failed, suffix
-              assert (run / "html" / "index.html").stat().st_size > 0, suffix
-          PY
-      - name: Retain reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: browser-harness-${{ github.run_id }}-${{ github.run_attempt }}
-          path: _local/s4-06/
-          retention-days: 30
-          if-no-files-found: error
-```
+Workflow dosyasındaki komutlar dosyadan okunup WSL'de sırayla çalıştırıldı (Ubuntu 24.04, JDK 21, Node 24.24.0, Playwright 1.66.0, PostgreSQL 18.7). Workflow commit'i: `ec60fe42839d7dd28424fff9fa5bfea134f49986`.
 
-Taslağın YAML yapısı ve rapor kontrolü yerelde, elle hazırlanmış örnek raporlarla denendi. Gerçek Playwright çıktısıyla ve GitHub üzerinde çalıştırılmadı.
+| Deneme | Sonuç |
+| --- | --- |
+| Birleşik kaynak (bölüm 8) | Geçti: sentetik 1/1, olumsuz kontrol beklendiği gibi başarısız, anonim 2/2, Grade 5/5. Toplam yaklaşık 85 sn |
+| Aynı kaynak, #104 olmadan | Job başarısız: Grade 1/5, anonim 2/2. Ahmet'in eksik arayüzle yaptığı [olumsuz kontrolde](https://github.com/mert494/student-information-system/pull/105#pullrequestreview-6499312359) de 4 senaryo başarısızdı |
+| `SOURCE_SHA` seçilmemiş | Job ilk adımda durdu |
+| Aynı kaynağın backend testleri | 655 unit, 5 HTTP, 7 sözleşme, 1 koruma testi geçti |
 
-**Neden ayrı dosya?** Mevcut `ci.yml` ve `CI result` kontrolü değişmez. Tarayıcı kurulumundaki bir ağ hatası backend ve PostgreSQL sonuçlarını etkilemez.
+**Provanın göstermediği:** GitHub'ın checkout, setup, cache ve artifact adımları; `--with-deps` ile sistem paketlerinin kurulması; indirme hızı. Bunlar yerel karşılıklarla değiştirildi. Yerel sonuç, hosted koşunun yerine geçmez.
 
-## 7. Pilot ve kabul
+## 8. Nihai kaynak hazır olunca
 
-Pilot için #95'in (`24b0de3`) üstünde ayrı, merge edilmeyecek bir Draft PR yeterli (#77'deki yöntem). #81 ve #95'in kodu değişmez.
+GitHub'da henüz birleşik bir branch yok. Provada şu sürümler yalnızca yerelde birleştirildi ve yayımlanmadı:
 
-Kabul ölçütleri:
+| PR | SHA | Getirdiği |
+| --- | --- | --- |
+| [#109](https://github.com/mert494/student-information-system/pull/109) | `23b269035dbb7c16035c158caae47d591ae8d642` | Test araçları; #95, #98 ve #105'i içerir |
+| [#108](https://github.com/mert494/student-information-system/pull/108) | `e2bca3534982fe9ae0ca8f3dafed7499d612bca1` | Backend; #94 ile #101 ve #103'ün içeriği |
+| [#107](https://github.com/mert494/student-information-system/pull/107) | `4a87556b62a099851c550702af894275c91cdef6` | F94-8 düzeltmesi |
+| [#104](https://github.com/mert494/student-information-system/pull/104) | `5d33f53a1d1247fdfec4a19ec3dff709dfdcefe5` | Arayüz |
+| [#110](https://github.com/mert494/student-information-system/pull/110) | `9d8658bde41cb20f6c8ba2a5bae5835c028d3777` | Geri yükleme kontrolü (yalnızca test) |
 
-1. Olumlu koşu geçer, olumsuz kontrol 1 koduyla biter.
-2. JUnit, JSON ve HTML raporları artifact'te var ve birbiriyle tutarlı; retry 0.
-3. "Re-run" yeni klasör ve yeni artifact üretir.
-4. Mevcut CI'daki 12 job'ın sonucu değişmez.
-5. Kurulum ve toplam süre kaydedilir.
+**Tek çakışma:** `frontend/src/api/gradeContract.ts` hem #94'te hem #104'te ekleniyor. #104'ün sürümü aynı alanları içeriyor ve `GradeStatus` tipini ekliyor; provada o kullanıldı.
 
-## 8. Bekleyen kararlar
+Sıradaki adımlar:
+
+1. Mert birleşik kaynağı bir branch olarak yayımlar ve tam SHA'yı verir.
+2. Barış `SOURCE_SHA` satırını değiştirir ve workflow için ayrı bir Draft PR açar.
+3. Koşu biter; job özeti ve artifact Ahmet'e verilir.
+4. Kaynak değişirse SHA güncellenir ve koşu tekrarlanır. Eski sonuç yeni SHA'ya taşınmaz.
+
+**Kabul ölçütleri:** dört grup beklenen sonucu verir, retry 0; kanıttaki SHA nihai SHA ile aynıdır; "Re-run" yeni bir artifact üretir; mevcut CI job'larının sonucu değişmez; süre kaydedilir.
+
+**Bilinen riskler:** İlk koşuda Maven cache'i boştur; Maven Central veya Docker Hub sınır koyarsa kurulum adımı başarısız olabilir. Bu bir test sonucu değildir, job yeniden çalıştırılır. Anonim test aracı container'ını durdurur ama silmez (F98-1); hosted makine koşudan sonra silindiği için etkisi yoktur.
+
+## 9. Bekleyen kararlar
 
 | No | Karar | Kim |
 | --- | --- | --- |
-| P1 | Pilot için ayrı Draft PR ve workflow dosyası | Mert 23 Aralık'ta izin verdi (mesaj; GitHub kaydı [TODO]). Arda: yapılandırma |
-| P2 | Tarayıcı cache'i kullanılmaması | Arda |
-| P3 | Pilot sonrası job'ın kalıcı olması; zorunlu kontrol olup olmaması | Mert, Arda |
+| P1 | Nihai birleşik kaynağın SHA'sı | Mert |
+| P2 | Workflow yapılandırması ve tarayıcı cache'i kullanılmaması | Arda |
+| P3 | Pilot sonrası job'ın kalıcı veya zorunlu olması | Mert, Arda |
 | P4 | Raporların bağımsız doğrulanması | Ahmet |
 
-## 9. Ürün testleri için hazırlık (#98, #105)
-
-Bu bölüm kod okunarak yazıldı. **Hosted koşu: NOT RUN.** Arda CI entegrasyonunu henüz onaylamadı.
-
-| PR | Senaryo | Ek ihtiyaç |
-| --- | --- | --- |
-| [#98](https://github.com/mert494/student-information-system/pull/98) `22c36ed` | 2 anonim giriş senaryosu | JDK 21, backend build'i, Docker, Python 3 |
-| [#105](https://github.com/mert494/student-information-system/pull/105) `e4f88b3` | 5 Grade senaryosu | Yukarıdakiler ve #101, #104 ile Mert'in arayüz düzeltmesi |
-
-Hosted job yazılırken dikkat edilecekler:
-
-1. **SHA:** `actions/checkout` PR'larda varsayılan olarak geçici merge commit'ini alır. Test aracı kanıta bulduğu SHA'yı yazar. Kanıtın PR'ın kendi SHA'sına ait olması için `ref: ${{ github.event.pull_request.head.sha }}` verilmelidir.
-2. **Temiz çalışma klasörü:** Araç, commit edilmemiş dosya görürse durur. Build çıktıları `.gitignore` içinde; job başka dosya oluşturmamalı.
-3. **PostgreSQL:** Araç kendi container'ını açıp durdurur. Workflow'a ayrıca `services: postgres` eklenmemeli.
-4. **Kanıt klasörü:** `_local/product-e2e/<run id>`. En çok 40 küçük harf, rakam veya tire; `gha-<run_id>-<run_attempt>` uygun.
-5. **Gizli veri:** Parola ve JWT anahtarı koşuda rastgele üretilir. Trace, video ve ekran görüntüsü kapalı. Klasör artifact yapılmadan önce loglar da gizli bilgi için taranmalı.
-6. **Cache:** #98 ve #105 başka bir özellik branch'ine açıktır ve `develop`'un Maven cache'ini göremez. İlk koşu her şeyi indirir.
-
-**#105 şu an hosted'da çalışamaz:** ihtiyaç duyduğu #101 ve #104 kodu kendi branch'inde yok. Önce bu PR'lar tek bir tabanda birleşmeli. Sıra önerisi: önce #95 pilotu, sonra #98, en son #105.
+Pilot için ayrı Draft PR'a Mert 23 Aralık'ta izin verdi (mesaj; GitHub kaydı [TODO]).
 
 ## Kaynaklar
 
