@@ -15,7 +15,7 @@
 | E3 | Dörtlü kontrol zorunlu: veritabanı adı, `system_identifier`, sürüm `180007`, recovery kapalı | Yeni sunucunun gerçek değeri ve bağımsız kanıtı |
 | E4 | V1–V6 checksum'ları kabul. [V7 kararı](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995): V1–V7 ve v2 güvenlik fingerprint'i | Fingerprint'in son kabulü. Hesap superuser olamaz |
 | E5 | Yeni proje, volume ve ağ şartı kabul; PostgreSQL portu dışarı açılmaz | Kaynakların oluşturulması ve kaydı (bölüm 7) |
-| E6 | Host kilidi, backend'i durdurma ve oturum sayma **tek başına reddedildi** | [Kesin karar](https://github.com/mert494/student-information-system/pull/103#issuecomment-8009809362): Flyway ve provisioning aynı exclusive kilidi alır. Kod #103'te, kabul bekliyor |
+| E6 | Host kilidi, backend'i durdurma ve oturum sayma **tek başına reddedildi** | [Kesin karar](https://github.com/mert494/student-information-system/pull/103#issuecomment-8009809362): Flyway ve provisioning aynı exclusive kilidi alır. Kod #103'te ve #108'de; Arda [#108'i onayladı](https://github.com/mert494/student-information-system/pull/108#issuecomment-8047420727) (CLI ve merge izni değildir) |
 
 İlk öneri kayıt olarak aşağıda duruyor:
 

@@ -103,6 +103,11 @@ GitHub'da henüz birleşik bir branch yok. Provada şu sürümler yalnızca yere
 
 **Tek çakışma:** `frontend/src/api/gradeContract.ts` hem #94'te hem #104'te ekleniyor. #104'ün sürümü aynı alanları içeriyor ve `GradeStatus` tipini ekliyor; provada o kullanıldı.
 
+**Birleştirmeden önce kapanması gerekenler:**
+
+- **#110:** Arda [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275). SHA'sı değişecek; yalnızca test kodu olduğu için Playwright sonucunu etkilemez.
+- **INACTIVE ders:** PO, INACTIVE CourseOffering'de not işlemlerinin 403 ile reddedilmesine [karar verdi](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). #108'in not kodunda bu kontrol yok ve beş Grade senaryosu bunu denemiyor. Arda bu kanıtı [istiyor](https://github.com/mert494/student-information-system/pull/104#issuecomment-8047423498).
+
 Sıradaki adımlar:
 
 1. Mert birleşik kaynağı bir branch olarak yayımlar ve tam SHA'yı verir.
