@@ -33,6 +33,7 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
   const [requiresReload, setRequiresReload] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [publishing, setPublishing] = useState<boolean>(false);
 
   const client = useMemo(
     () => createGradeClient({ getToken: () => authToken }),
@@ -41,7 +42,12 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
 
   const isPublishedBefore =
     existingGrade?.status === 'PUBLISHED' || existingGrade?.status === 'CORRECTION_PENDING';
+  const isCorrectionPending = existingGrade?.status === 'CORRECTION_PENDING';
   const isExistingGrade = existingGrade !== null && existingGrade !== undefined;
+  const canPublish =
+    isExistingGrade &&
+    Boolean(authToken && authToken.trim().length > 0) &&
+    existingGrade.status !== 'PUBLISHED';
 
   useEffect(() => {
     const initialValue =
@@ -69,6 +75,19 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
   }
 
   const studentFullName = `${student.firstName} ${student.lastName}`.trim();
+
+  const applyApiError = (err: unknown, fallbackMessage: string) => {
+    if (err instanceof GradeApiError) {
+      setRequiresReload(err.requiresReload);
+      setErrorMessage(
+        err.requiresReload
+          ? `${err.message} (${err.status}) — Lütfen güncel not kaydını yeniden yükleyip yeni bir işlem başlatın.`
+          : `${err.message} (${err.status})`,
+      );
+    } else {
+      setErrorMessage(fallbackMessage);
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -114,20 +133,39 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
         setErrorMessage('Geçerli bir oturum belirteci bulunamadı.');
       }
     } catch (err: unknown) {
-      if (err instanceof GradeApiError) {
-        setRequiresReload(err.requiresReload);
-        setErrorMessage(
-          err.requiresReload
-            ? `${err.message} (${err.status}) — Lütfen güncel not kaydını yeniden yükleyip yeni bir işlem başlatın.`
-            : `${err.message} (${err.status})`,
-        );
-      } else {
-        setErrorMessage('Not kaydedilirken beklenmeyen bir hata oluştu.');
-      }
+      applyApiError(err, 'Not kaydedilirken beklenmeyen bir hata oluştu.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const handlePublish = async () => {
+    if (!existingGrade || !authToken || !authToken.trim()) {
+      return;
+    }
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setRequiresReload(false);
+    setPublishing(true);
+
+    try {
+      const published = await client.publishGrade(
+        offering.offeringId,
+        student.registrationId,
+        { version: existingGrade.version },
+      );
+      onGradeUpdated?.(published);
+      setStatusMessage(
+        `${studentFullName} için not yayımlandı (sürüm v${published.version}, durum: ${published.status}).`,
+      );
+    } catch (err: unknown) {
+      applyApiError(err, 'Not yayımlanırken beklenmeyen bir hata oluştu.');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const busy = submitting || publishing;
 
   return (
     <section aria-label="Not girişi paneli" className="grade-entry-panel">
@@ -154,6 +192,13 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
         </p>
       )}
 
+      {isCorrectionPending && existingGrade.publishedValue !== null && (
+        <div role="note" className="grade-entry-panel__notice">
+          Düzeltme beklemede: önceki yayımlanan değer (<strong>{existingGrade.publishedValue}</strong>)
+          onaylanana kadar korunur.
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} noValidate>
         <label htmlFor="grade-value-input">Not (0–100, en fazla 2 ondalık)</label>
         <input
@@ -165,7 +210,7 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
           max="100"
           value={gradeInput}
           onChange={(e) => setGradeInput(e.target.value)}
-          disabled={submitting || requiresReload}
+          disabled={busy || requiresReload}
         />
 
         {isPublishedBefore && (
@@ -177,7 +222,7 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
               type="text"
               value={reasonInput}
               onChange={(e) => setReasonInput(e.target.value)}
-              disabled={submitting || requiresReload}
+              disabled={busy || requiresReload}
             />
           </>
         )}
@@ -195,9 +240,19 @@ export const GradeEntryPanel: React.FC<GradeEntryPanelProps> = ({
         )}
 
         <div className="grade-entry-panel__actions">
-          <button type="submit" disabled={submitting || requiresReload}>
+          <button type="submit" disabled={busy || requiresReload}>
             {submitting ? 'Kaydediliyor...' : isExistingGrade ? 'Notu Güncelle' : 'Taslak Kaydet'}
           </button>
+
+          {canPublish && (
+            <button
+              type="button"
+              onClick={handlePublish}
+              disabled={busy || requiresReload}
+            >
+              {publishing ? 'Yayımlanıyor...' : 'Notu Yayımla'}
+            </button>
+          )}
         </div>
       </form>
     </section>
