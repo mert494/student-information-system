@@ -9,3 +9,40 @@ The runner creates a new named/labelled tmpfs PostgreSQL container on a random l
 Evidence goes to ignored `_local/product-e2e/<runId>`; an existing ID refuses before DB access. JUnit, JSON and execution marker are bound to source HEAD and a fresh invocation UUID. The runner prints success only after the Python verifier accepts the exact two-case version-controlled inventory, zero retry/repeat/skip/failure, execution (not discovery), matching XML/JSON/marker identities, freshness and empty-fixture checks. XML/JSON absence or invalidity fails closed. Readiness polling is bounded infrastructure startup, not a UI sleep or a test retry. Trace/video/screenshots are disabled to avoid credential capture.
 
 Verifier regressions: `python3 -m unittest discover -s scripts/tests -p test_verify_playwright_evidence.py`. Those synthetic evidence fixtures are verifier tests, not product execution evidence. The original one-case synthetic runner and its configuration remain unchanged and must not be presented as product acceptance. The verifier protects accidental stale/misclassified evidence; it is not a signed origin attestation.
+
+## Grade suite — #60 / #64
+
+`npm --prefix frontend run test:e2e:grade` uses the same environment sanitizer,
+execution reporter and strict XML/JSON/marker verifier (`--suite grade`). It retains
+five sequential real-backend cases: lifecycle/publication/correction/previous-value/
+republication; 409 reload; actual backend 428 after removing the outgoing version;
+cross-user denial; ADMIN navigation/deep-link/API denial. No mocked response or retry.
+The anonymous two-case fixture/inventory and default verifier remain unchanged.
+
+Review base: #98 `22c36ed841d0afd1878fa9d42b6c6fd3d6765d12` on #95
+`24b0de322ba71ba9db6114a01d5d5da456636131`. Runtime dependencies are #101
+`815928867bb6cd2d6785f48f4fe1a7d440fee207` (already includes #94 `865133d`,
+#92/#103/#90 and inventories), Azra #104 `e0a7151b904834af2d47733e5d412b903d23ff9e`,
+and Mert's four-file UI fix `2415157cba853081a90d369fa73d4b4543f60aba` based on #104.
+The test PR contains none of those product changes. Base #98 alone cannot run Grade.
+If Azra incorporates that fix, use her updated exact HEAD and omit the fix overlay;
+reverse-apply-check the patch before applying it anywhere. Never apply #101's included
+dependencies twice. Re-review/retest after any runtime dependency changes.
+
+Build the combined backend with `backend/mvnw clean verify` (`mvnw.cmd` on Windows)
+and install locked frontend dependencies/Chromium. Set `JAVA_HOME`, optionally
+`PLAYWRIGHT_BROWSERS_PATH` and `SIS_E2E_PYTHON`, then set
+`SIS_GRADE_E2E_DISPOSABLE=CREATE_NEW_ONLY` and a fresh `SIS_GRADE_E2E_RUN_ID`.
+The runner creates only its own tmpfs PostgreSQL18.7 and Java/Vite processes; it
+accepts no existing JDBC target. Runtime connections SET ROLE sis_grade_runtime.
+A test-only Argon2id helper hashes a random stdin password; fixture SQL creates
+five synthetic accounts/two students, not operator provisioning. The fixture starts
+with zero sessions/grades/audits; the final exact inventory is nine sessions, one
+Grade and six audit entries. Errors, skips, retries, source drift or unmatched
+XML/JSON/marker identities reject success. Source-file/JAR/helper digests bind the
+actual combined tree, including any uncommitted runtime overlays.
+
+CLI stays closed; fixtures are not provisioning acceptance. No restore fingerprint
+exception, schema manifest or migration change is part of this test-only delta.
+F103-1 is still pending at #103 `0742d279195f489ab3fd97b659c3ddb53a512d71`;
+Linux Docker PostgreSQL evidence does not establish native Windows compatibility.
