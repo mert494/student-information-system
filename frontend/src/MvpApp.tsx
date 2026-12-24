@@ -6,6 +6,8 @@ import { RoleNavBar } from './navigation/RoleNavBar';
 import { canAccessRoute, type NavItem } from './navigation/navConfig';
 import { ApiProblem, SisApi, errorText, type Login } from './api/sis';
 import { Courses, Enrollments, Offerings, Students } from './mvp/Management';
+import { InstructorGradesWorkspace } from './instructor/InstructorGradesWorkspace';
+import { StudentGradesView } from './student/StudentGradesView';
 import './auth/auth.css';
 import './mvp/mvp.css';
 
@@ -14,9 +16,11 @@ const ITEMS: readonly NavItem[] = [
   { id: 'students', label: 'Öğrenciler', path: '/students', allowedRoles: ['admin'] },
   { id: 'courses', label: 'Dersler', path: '/courses', allowedRoles: ['admin'] },
   { id: 'offerings', label: 'Ders açılışları', path: '/offerings', allowedRoles: ['admin'] },
+  { id: 'instructor-grades', label: 'Not yönetimi', path: '/instructor/grades', allowedRoles: ['instructor'] },
+  { id: 'student-grades', label: 'Notlarım', path: '/me/grades', allowedRoles: ['student'] },
   { id: 'enrollments', label: 'Kayıt işlemleri', path: '/enrollments', allowedRoles: ['admin', 'student'] },
 ];
-type Live = { login: Login; api: SisApi; abort: AbortController; expires: number };
+type Live = { login: Login; api: SisApi; abort: AbortController; expires: number; gradeFetch: typeof fetch };
 const pathFromHash = () => window.location.hash.slice(1) || '/';
 export default function MvpApp() {
   const [live, setLive] = useState<Live | null>(null); const [path, setPath] = useState(pathFromHash);
@@ -46,7 +50,12 @@ export default function MvpApp() {
       const result = await new SisApi({ signal: abort.signal }).login(credentials.identifier, credentials.password);
       if (current !== generation.current || abort.signal.aborted) return;
       const sessionAbort = new AbortController();
-      const next: Live = { login: result, abort: sessionAbort, expires: started + result.lifetime * 1000,
+      const gradeFetch: typeof fetch = async (input, init) => {
+        const response = await fetch(input, { ...init, signal: sessionAbort.signal });
+        if (response.status === 401 && current === generation.current) expire();
+        return response;
+      };
+      const next: Live = { gradeFetch, login: result, abort: sessionAbort, expires: started + result.lifetime * 1000,
         api: new SisApi({ token: result.token, signal: sessionAbort.signal, onUnauthorized: () => { if (current === generation.current) expire(); } }) };
       active.current = next; setLive(next); setStatus('idle'); navigate('/');
     } catch (failure) {
@@ -84,11 +93,12 @@ export default function MvpApp() {
         <RoleNavBar role={user!.role} currentPath={path} items={ITEMS} onNavigate={navigate} />
         <div id="mvp-content" tabIndex={-1} key={live.login.account.id + ':' + live.expires}>
           {!canAccessRoute(user!.role, path, ITEMS) ? <p role="alert">Bu sayfaya erişiminiz yok.</p> :
+            path === '/instructor/grades' ? <InstructorGradesWorkspace authToken={live.login.token} fetchImpl={live.gradeFetch} /> :
+            path === '/me/grades' ? <StudentGradesView authToken={live.login.token} fetchImpl={live.gradeFetch} /> :
             path === '/students' ? <Students api={live.api} /> : path === '/courses' ? <Courses api={live.api} /> :
             path === '/offerings' ? <Offerings api={live.api} /> : path === '/enrollments' ? <Enrollments api={live.api} admin={live.login.account.role === 'ADMIN'} /> :
             <section><h1>Ana sayfa</h1><p>Yetkili işlemlerinizi menüden seçin. Tüm işlemler sunucu tarafından doğrulanır.</p>
-              {live.login.account.role === 'INSTRUCTOR' && <p>Öğretim görevlisi ders açılışı erişimi için listeleme sözleşmesi bekleniyor.</p>}
-              <p>Not işlemleri, ön koşul ve danışman onayı bu teslim kapsamı dışındadır.</p></section>}
+              <p>Ön koşul ve danışman onayı bu teslim kapsamı dışındadır.</p></section>}
         </div>
       </>}
     </>}

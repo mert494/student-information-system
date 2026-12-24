@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { GradeApiError, createGradeClient } from '../api/gradeClient';
 import { GradeEntryPanel } from './GradeEntryPanel';
 import type {
@@ -9,10 +9,12 @@ import type {
 
 interface InstructorGradesWorkspaceProps {
   authToken?: string | null;
+  fetchImpl?: typeof fetch;
 }
 
 export const InstructorGradesWorkspace: React.FC<InstructorGradesWorkspaceProps> = ({
   authToken = null,
+  fetchImpl,
 }) => {
   const [offerings, setOfferings] = useState<AssignedOffering[]>([]);
   const [selectedOfferingId, setSelectedOfferingId] = useState<number | null>(null);
@@ -24,16 +26,23 @@ export const InstructorGradesWorkspace: React.FC<InstructorGradesWorkspaceProps>
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const client = useMemo(
-    () => createGradeClient({ getToken: () => authToken }),
-    [authToken],
+    () => createGradeClient({ getToken: () => authToken, fetchImpl }),
+    [authToken, fetchImpl],
   );
 
+  const [revision, setRevision] = useState(0);
+  const [gradeLoading, setGradeLoading] = useState(false);
+  const requestId = React.useRef(0);
   const loadGrade = useCallback(
     async (offeringId: number, registrationId: number) => {
+      const current = ++requestId.current;
+      setGradeLoading(true); setSelectedGrade(null);
       try {
         const grade = await client.getGrade(offeringId, registrationId);
+        if (current !== requestId.current) return;
         setSelectedGrade(grade);
       } catch (err: unknown) {
+        if (current !== requestId.current) return;
         if (err instanceof GradeApiError && err.status === 404) {
           setSelectedGrade(null);
           return;
@@ -43,7 +52,7 @@ export const InstructorGradesWorkspace: React.FC<InstructorGradesWorkspaceProps>
         } else {
           setErrorMessage('Not kaydı alınırken beklenmeyen bir hata oluştu.');
         }
-      }
+      } finally { if (current === requestId.current) setGradeLoading(false); }
     },
     [client],
   );
@@ -132,6 +141,7 @@ export const InstructorGradesWorkspace: React.FC<InstructorGradesWorkspaceProps>
     students.find((s) => s.registrationId === selectedRegistrationId) ?? null;
 
   const handleSelectStudent = async (registrationId: number) => {
+    setErrorMessage(null); setSelectedGrade(null); setRevision(v => v + 1);
     setSelectedRegistrationId(registrationId);
     if (selectedOfferingId !== null) {
       await loadGrade(selectedOfferingId, registrationId);
@@ -160,7 +170,7 @@ export const InstructorGradesWorkspace: React.FC<InstructorGradesWorkspaceProps>
               <button
                 type="button"
                 aria-pressed={offering.offeringId === selectedOfferingId}
-                onClick={() => setSelectedOfferingId(offering.offeringId)}
+                onClick={() => { requestId.current++; setSelectedRegistrationId(null); setSelectedGrade(null); setStudents([]); setSelectedOfferingId(offering.offeringId); }}
               >
                 {offering.courseCode} — {offering.courseName} (Dönem #{offering.termId})
               </button>
@@ -190,17 +200,20 @@ export const InstructorGradesWorkspace: React.FC<InstructorGradesWorkspaceProps>
         </ul>
       </div>
 
-      <GradeEntryPanel
+      {selectedStudent && <button onClick={() => { setRevision(v => v + 1); void loadGrade(selectedOfferingId!, selectedRegistrationId!); }}>Not kaydını yeniden yükle</button>}
+      {gradeLoading && <p role="status">Not yükleniyor...</p>}
+      {!gradeLoading && !errorMessage && <GradeEntryPanel key={`${selectedOfferingId}:${selectedRegistrationId}:${revision}`}
         offering={selectedOffering}
         student={selectedStudent}
         existingGrade={selectedGrade}
         authToken={authToken}
+        fetchImpl={fetchImpl}
         onGradeUpdated={(updated) => setSelectedGrade(updated)}
         onClose={() => {
           setSelectedRegistrationId(null);
           setSelectedGrade(null);
         }}
-      />
+      />}
     </section>
   );
 };
