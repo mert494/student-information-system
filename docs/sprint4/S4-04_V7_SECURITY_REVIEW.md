@@ -1,4 +1,5 @@
 # S4-04 V7 security and lock candidate â€” #65
+**Current combined status (F101-1):** E6 from #103 is installed in this source, including the same-session `MigrationLease` startup strategy. #102's shared-lease design is not installed. Implementation evidence, independent review and activation are separate: CLI remains closed, F103-1 remains unresolved, and this is not merge/deployment approval. See [independent review6497361032](https://github.com/mert494/student-information-system/pull/101#pullrequestreview-6497361032) and [the E6 runbook](S4-04_E6_Migration_Lease.md).
 
 Implements the findings in [Arda's review6485436019](https://github.com/mert494/student-information-system/pull/92#pullrequestreview-6485436019) and [BarÄ±ÅŸ's evaluation8007336904](https://github.com/mert494/student-information-system/pull/92#issuecomment-8007336904).
 Depends on #94's V7 source; carries forward #92's closed implementation. This is an isolated review successor, not an activation or merge decision. Do not apply #92 twice.
@@ -40,13 +41,13 @@ BarÄ±ÅŸ's unnamed-UID finding is addressed by `backend/Dockerfile.s404-revie
 
 The source template is [s404_coordinator_authority.sql](../../scripts/s404_coordinator_authority.sql); runtime/startup never installs it. The coordinator has no inherited role memberships; the login membership explicitly disables inheritance.
 
-The source keeps `(0x534953,1)`, one provisioning transaction,5s lock/30s statement timeout and read-only REPEATABLE_READ verification. Tests include session/xact lease contention, explicit rollback/connection close after lease loss, and two counterexamples: a separate migration connection survives lease loss; a privileged nonparticipant can perform DDL despite the advisory lock. These passing counterexample tests prove why E6 remains blocked. No partial Flyway strategy or startup bean is installed; BarÄ±ÅŸ's #102 HEAD `242a07e6cb7af30e34410aa01d05c926fc5e90d6` was inspected. It uses shared leases, contradicting the final exclusive same-connection decision, and is therefore NOT integrated. Same-connection termination/process-kill probes here validate the primitive protocol, not Flyway acceptance.
+The combined candidate includes #103 `0742d279195f489ab3fd97b659c3ddb53a512d71`: `MigrationLease` is a postgres-profile startup bean and runs actual Flyway and its schema-history lock on one exclusive, unpooled physical connection. Provisioning keeps the same `(0x534953,1)` key, one transaction, 5s lock/30s statement timeout and read-only REPEATABLE_READ verification. The shared-lease #102 candidate was not integrated; it must not be confused with the integrated exclusive #103 implementation. The DDL fence/coordinator templates still require explicit controlled installation; startup does not install them. Primitive counterexample probes demonstrate why separate connections and advisory locking alone are insufficient; actual Flyway fencing/nonparticipant-denial tests cover the integrated E6 implementation. E6 is implemented and has Linux test evidence, not accepted for activation. Native Windows startup remains blocked by F103-1; the unpublished fix belongs to #103's owner.
 
 Local review inventory: [exact classes/counts](../../scripts/s404_v7_review_inventory.json). Run the two classes with the existing Failsafe plugin override on a new explicitly owned PostgreSQL18.7 server, then validate XML with `verify_s404_v7_reports.py --started-at <actual start epoch>`. Signature/observer unit fixtures are separate from PostgreSQL evidence. The Docker witness tool requires `--confirm-disposable CREATE_NEW_ONLY`, creates only unique labelled empty resources and exposes no host PostgreSQL port.
 
-#100 remains the owner of hosted provisioning integration. POM and automatic provisioning CI inventory remain unchanged; inherited #94 HTTP-schema validation is carried forward once. The V7 persistence class has26 cases (including Grade/Audit freshness) and changes account/session cases to non-ADMIN rows with exact `DatabaseNotFresh` expectations; BarÄ±ÅŸ must reconcile #100's24-case count on integration. No local proof is labelled hosted acceptance. #90's127 and historical126 remain bound to their own source SHAs.
+The combined POM and CI inventory already reconcile #100's existing provisioning profile with #103 and narrow #90: runtime9, Grade24, provisioning26 and lease10 form part of the 11-profile/187-case snapshot. No second hosted provisioning profile is added. The local opt-in review inventory remains 26+52 and is not hosted acceptance. Historical 126/127 and standalone #100/#103 evidence retains its own source SHA; it is never relabelled as this candidate's execution.
 
-CLI remains unconditionally closed before Spring/DataSource/Flyway. Outstanding: final coordinator authority/attestation/fingerprint acceptance; independently enrolled E3/E5 values; BarÄ±ÅŸ's complete E6 abort/fencing/nonparticipant exclusion; Ahmet's independent reproduction. No existing SIS DB/volume is used, no production migration, deployment, merge or force push.
+CLI remains unconditionally closed before Spring/DataSource/Flyway. Outstanding: final coordinator authority/attestation/fingerprint acceptance; independently enrolled E3/E5 values; F103-1 native Windows portability; and exact-head independent re-review after fixes. The integrated E6 implementation is not pending development, but its independent/platform acceptance is incomplete. No existing SIS DB/volume is used, no production migration, deployment, merge or force push.
 
 ## Restore result and retained rejection
 
@@ -54,7 +55,7 @@ The standalone `DemoAdminV7RestoreProbe` uses only its own new empty source/rest
 
 ## Combined exact-source inventory
 
-Sources: #94 `c878e3aafa1f3256d5fb5203a53189cc008822c7`, prior #101 `a776d96b48b0e5fac9a34464dd82b91f02f192b2`, #103 `0742d279195f489ab3fd97b659c3ddb53a512d71`, #100 `64001b40a6fb2a759b21b84402d03b4948e7462d` and narrow #90 `628d8145d58261aa639e9c3249b0777267c4f97a`. Original inventory bytes are retained under scripts/inventory-history with source SHA and file digest. Historical126/127 are never relabelled as this candidate's evidence.
+Historical content integration used #94 `c878e3aafa1f3256d5fb5203a53189cc008822c7`, prior #101 `a776d96b48b0e5fac9a34464dd82b91f02f192b2`, #103 `0742d279195f489ab3fd97b659c3ddb53a512d71`, #100 `64001b40a6fb2a759b21b84402d03b4948e7462d` and narrow #90 `628d8145d58261aa639e9c3249b0777267c4f97a`. F101-2 preparation is now based directly on current #94 `865133d3bd641ef63ba5d90797a9b67a368df3b0`: local reconciliation commit `7a51fda` reproduces #101 `8159288`'s exact Git tree before follow-up edits. Grade/OpenAPI/V1-V7 were already present and were not replayed. Original inventory bytes stay under scripts/inventory-history with source SHA/file digest. This local successor does not rewrite #101 or any team branch; no force push is authorized.
 
 The current11-profile snapshot has explicit runtime9, Grade24, provisioning26 and migration-lease10 class inventories, preserving historical global definitions through count/identity-only snapshot overrides. Actual report testcase names are pinned for this source; same-count substitution, missing/extra, stale, retry/flaky and skipped XML remain rejected. The52 security/fingerprint/attestation/coordinator cases remain local opt-in and do not masquerade as hosted provisioning tests. No duplicate #100 job or competing suite name is added.
 
@@ -65,3 +66,58 @@ E6 guard SQL is explicitly LF-pinned in .gitattributes: an actual Windows CRLF c
 Published binding references are now in Arda_Final_F94_S404_Decision.md. Coordinator privileges follow the explicit SELECT/MAINTAIN12 + Account-only INSERT/sequence USAGE list; audit mutation remains denied. This supersedes the earlier tighter MAINTAIN-only capability proposal without changing runtime audit permissions.
 
 Failure semantics: V1–V7 and the injected probe migrations are transactional, but separate successful migrations may already have committed before a later failure. Neither session loss nor process kill rolls back earlier committed migrations or non-transactional SQL. Such attempts fail startup and never emit ready/success; exact history/fingerprint checks reject unaccepted partial/drifted schemas. No automatic repair, baseline or clean is performed.
+
+## Isolated manifest reproduction prerequisites (F101-3)
+
+The committed v2 manifest is a source-derived review candidate for a dedicated,
+fresh PostgreSQL18.7 cluster. It is not a portable per-database schema signature:
+`DemoAdminSecurityMetadata` records all cluster roles, memberships and relevant
+settings as well as object/schema/database ACL grantors and owners. Passwords and
+volatile OIDs are excluded, but superuser/role names and authority are intentional inputs.
+
+- Use an explicitly owned disposable cluster whose bootstrap superuser is `postgres`.
+  The committed ACL/ownership/membership rows contain that name. A `pgadmin`-bootstrapped
+  cluster differs even if its application tables are identical; reject the mismatch.
+- Do not use a shared developer/QA cluster containing unrelated roles, role settings
+  or extra memberships (including grants involving `sis_grade_runtime`). Fresh databases
+  alone do not remove cluster-wide state. Never clean up or rename another team's roles
+  to force a match.
+- Match the test-only roles and grants in `DemoAdminV7Fixture`: owner/operator/login/
+  migrator/coordinator and Grade runtime roles, exact SET/INHERIT/ADMIN membership options,
+  owners, ACLs and the installed E6 fence. The fixture bootstrap pre-creates the Grade
+  runtime role; its migrator remains NOCREATEROLE. A bare V7 path without that role
+  needs separately controlled role-creation authority. Fixture bootstrap authority and
+  deployment authority are different.
+- `SIS_DEMO_TEST_DISPOSABLE=yes` is mandatory. SIS_DEMO_TEST_SERVER must name only the
+  newly owned loopback server; credentials are process-only inputs. Each fixture creates
+  a new database. Fixed test roles belong only to that isolated server.
+- `DemoAdminV7Fixture.main` writes a reproduction under target/s404-security-source only.
+  Comparing that diagnostic is allowed; replacing the trusted resource, enrolling a
+  failed target, relaxing canonicalization or adding an exception is not. Real target
+  authority/attestation and any different manifest template need separate architecture review.
+
+## PUBLIC database TEMP discrepancy (F101-5)
+
+`scripts/s404_coordinator_authority.sql` does not revoke database TEMPORARY from PUBLIC.
+Its absence of a direct coordinator TEMP grant does not remove PostgreSQL's default
+PUBLIC TEMP privilege; the coordinator/login can therefore have effective TEMP authority.
+The security fixture instead executes `REVOKE ALL ON DATABASE ... FROM PUBLIC` before
+its explicit grants. That removes PUBLIC CONNECT/TEMP and is part of the reviewed
+fixture's database-authority fingerprint. The standalone SQL template is not equivalent
+to the complete fixture/deployment policy. The guard still rejects effective TEMP or
+an exact fingerprint mismatch; the coordinator must not be treated as accepted merely
+because the template executed. No REVOKE, role policy or expected fingerprint is changed
+by this finding. The architecture owner must separately decide the deployment PUBLIC
+TEMP policy before real target acceptance.
+
+## Terminated lease test cleanup (F101-4)
+
+Only the deliberately terminated lease resource tolerates a close-time SQLSTATE08006
+with a causal SocketException containing connection-reset text, and only after the
+server confirms termination and absence of that backend PID. The unrelated migration
+connection and all body assertions/errors remain ordinary failing resources. Nine unit
+cases cover expected reset cleanup and propagation of unconfirmed resets, unrelated
+SQL/socket errors and primary assertion/connection failures. The 52 security testcase
+identities remain unchanged. This test-only accommodation does not modify MigrationLease,
+remove its Windows-incompatible GUC or claim F103-1 is fixed. Native Windows re-execution
+of the complete application suite still awaits the independently published #103 fix.

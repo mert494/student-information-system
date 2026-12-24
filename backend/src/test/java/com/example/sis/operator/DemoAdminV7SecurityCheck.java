@@ -119,11 +119,14 @@ class DemoAdminV7SecurityCheck {
         }
     }
     @Test void separateLeaseCannotAuthorizeAnUnleasedMigrationConnection() throws Exception {
-        try(var lease=f.admin.getConnection();var migration=f.admin.getConnection();var pool=Executors.newSingleThreadExecutor()) {
+        try(var terminatedLease=new TerminatedLease(f.admin.getConnection());var migration=f.admin.getConnection();var pool=Executors.newSingleThreadExecutor()) {
+            var lease=terminatedLease.connection();
             int leasePid;try(var s=lease.createStatement();var r=s.executeQuery("select pg_backend_pid()")){r.next();leasePid=r.getInt(1);}
             try(var s=lease.createStatement()){s.execute("select pg_advisory_lock(5458259,1)");}
             migration.setAutoCommit(false);try(var s=migration.createStatement()){assertEquals("42501",assertThrows(SQLException.class,()->s.execute("create table lease_loss_probe(id int)")).getSQLState());}migration.rollback();
-            f.jdbc.sql("select pg_terminate_backend(:pid)").param("pid",leasePid).query(Boolean.class).single();
+            assertTrue(f.jdbc.sql("select pg_terminate_backend(:pid,5000)").param("pid",leasePid).query(Boolean.class).single());
+            assertFalse(f.jdbc.sql("select exists(select 1 from pg_stat_activity where pid=:pid)").param("pid",leasePid).query(Boolean.class).single());
+            terminatedLease.confirmTermination();
             try(var s=f.admin.getConnection();var q=s.createStatement();var r=q.executeQuery("select pg_try_advisory_xact_lock(5458259,1)")){assertTrue(r.next());assertTrue(r.getBoolean(1));}
             assertTrue(migration.isValid(2),"An unrelated migration connection survives lease loss; protocol alone is insufficient");
             migration.rollback();migration.close();assertTrue(migration.isClosed());
