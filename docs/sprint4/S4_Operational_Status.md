@@ -1,14 +1,15 @@
-# Sprint 4: Operasyon durumu, 23 Aralık 2026
+# Sprint 4: Operasyon durumu, 24 Aralık 2026
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
 
 | Teslim | Durum | Belge veya kanıt | Bekleyen |
 | --- | --- | --- | --- |
-| S4-04 kaynak envanteri | Öneri hazır, onaylı hedef yok | [Envanter](S4-04_Resource_Inventory.md) | Arda: E1–E6 |
+| S4-04 kaynak envanteri | Arda E1–E6'yı [değerlendirdi](https://github.com/mert494/student-information-system/pull/92#pullrequestreview-6485436019), onaylı hedef yok | [Envanter](S4-04_Resource_Inventory.md) | E3 ve E5: kaynakların oluşturulması için izin ve gerçek değerler |
+| S4-04 E6 migration kilidi | Windows düzeltmesi hazır (F103-1) | [#103](https://github.com/mert494/student-information-system/pull/103) | Arda: Windows davranışı. Ahmet: yeni SHA için tekrar |
 | #83 runtime QA paketi | Tamam; Ahmet ve Arda `56fd54a` için onayladı | [Yorum](https://github.com/mert494/student-information-system/pull/83#issuecomment-7963646045), [ZIP](https://github.com/mert494/student-information-system/pull/83#issuecomment-7963940316) | Merge kararı (#78'e bağlı) |
-| Backup/restore | Prova: belgelenmiş bir istisnayla 29/29 (ilk sonuç 28/29). Araç: 16/16 iki koşu, QA düzeltmelerinden sonra 14/14 | [Plan](S4-14_Backup_Restore_Plan.md), bölüm 8 ve 9 | Ahmet araçları ve kanıtı [onayladı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6481227810), Arda kısıt istisnasını [kabul etti](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800). Kalan: B-K2–B-K5 |
-| SonarQube | **NOT RUN** | [Plan](S4_SonarQube_Community_Build_Plan.md), bölüm 10 | S3 ve S5 [karara bağlandı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800). Sırada: Barış, yerel kurulum ve ilk analiz |
-| Playwright hosted runner | Değerlendirme hazır, hosted koşu **NOT RUN** | [Değerlendirme](S4-06_Hosted_Runner_Evaluation.md) | Mert ve Arda: pilot |
+| Backup/restore | Prova: belgelenmiş bir istisnayla 29/29 (ilk sonuç 28/29). Araç: 16/16 iki koşu, QA düzeltmelerinden sonra 14/14 | [Plan](S4-14_Backup_Restore_Plan.md), bölüm 8 ve 9 | Ahmet araçları ve kanıtı [onayladı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6481227810), Arda kısıt istisnasını [kabul etti](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800). Kalan: B-K2–B-K5. V7 uyumu ayrı Draft PR'da; 10 yeni kısıt farkı onay bekliyor |
+| SonarQube | İlk yerel analiz 23 Aralık'ta yapıldı, raporu henüz yayımlanmadı. Final SHA **NOT RUN** | [Plan](S4_SonarQube_Community_Build_Plan.md) | S3 ve S5 [karara bağlandı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800). Sırada: Barış, raporun yayımlanması |
+| Playwright hosted runner | Değerlendirme hazır, hosted koşu **NOT RUN** | [Değerlendirme](S4-06_Hosted_Runner_Evaluation.md) | Barış: #95 üzerinde pilot PR. Arda: yapılandırma |
 | Docker runbook | Taslak hazır | [Runbook](S4_Docker_Runbook.md) | #78 kabulü |
 
 ## CI ve Maven cache
@@ -26,7 +27,7 @@ Böylece #82'deki cache düzeltmesi, merge sonrası ikinci `develop` koşusunda 
 | --- | --- | --- | --- |
 | #78 | `05090da` | 12/12 | Draft. Bu SHA için Ahmet'in incelemesi ve Arda'nın onayı yok; Ahmet'in tek incelemesi eski `e692c23` için. Gerçek hesapla giriş S4-04'ü bekliyor |
 | #83 | `56fd54a` | 12/12 | Draft, #78'in branch'ine açık. [Ahmet](https://github.com/mert494/student-information-system/pull/83#pullrequestreview-6468152491) ve [Arda](https://github.com/mert494/student-information-system/pull/83#pullrequestreview-6485565407) onayladı |
-| #81 | `4c99646` | 12/12 | Draft, Arda ve Ahmet onayladı (yalnızca sentetik harness) |
+| #81 | `4c99646` | 12/12 | Draft, Arda ve Ahmet onayladı (yalnızca sentetik harness). Yerine #95 (`24b0de3`) geçti |
 | #80 | `4c4bbcd` | **10/12** | `application-persistence-it` ve ona bağlı `CI result` başarısız. Neden: Failsafe 3.6.1 indirilirken Maven Central 429 verdi (18 Aralık, eski cache anahtarı `5691e919…`). #82 bu sorunu `develop`'ta çözdü; #80 güncel `develop` ile yeniden koşmalı |
 
 #78, #80, #81 ve #83 `develop`'un 8 commit gerisinde ve #82'deki cache düzeltmesini içermiyor. Güncellenirlerse SHA değişir; SHA'ya bağlı onayların ve runtime kanıtlarının yeniden değerlendirilmesi gerekir. CI, Docker imajlarını build etmiyor.

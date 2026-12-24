@@ -1,9 +1,9 @@
 # Sprint 4: Playwright için hosted runner değerlendirmesi (PR #81)
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
-**Tarih:** 22 Aralık 2026
+**Tarih:** 22 Aralık 2026, 24 Aralık'ta güncellendi
 **Durum:** Değerlendirme ve tasarım. **Hosted Playwright koşusu: NOT RUN.** `ci.yml` değiştirilmedi, workflow eklenmedi.
-**İncelenen kod:** PR #81, `4c996468c5be4cb6f2d9eb6bdbd5b0c49d8cb09a`
+**İncelenen kod:** PR #81, `4c996468c5be4cb6f2d9eb6bdbd5b0c49d8cb09a`. Yerine geçen [#95](https://github.com/mert494/student-information-system/pull/95) (`24b0de3`) aynı yedi dosyayı birebir içerir; bu yüzden bölüm 2–6 #95 için de geçerlidir. Ürün testleri (#98, #105) bölüm 9'dadır
 **İlgili Issue:** [#64](https://github.com/mert494/student-information-system/issues/64)
 
 Arda 21 Aralık'ta yalnızca sentetik harness'ı onayladı; CI entegrasyonunu ve gerçek ürün E2E testlerini onaylamadı. Bu belge, istediği ayrı ortam değerlendirmesidir.
@@ -149,7 +149,7 @@ Taslağın YAML yapısı ve rapor kontrolü yerelde, elle hazırlanmış örnek 
 
 ## 7. Pilot ve kabul
 
-Pilot için #81'in üstünde ayrı, merge edilmeyecek bir Draft PR yeterli (#77'deki yöntem). Arda'nın onayladığı `4c99646` değişmez.
+Pilot için #95'in (`24b0de3`) üstünde ayrı, merge edilmeyecek bir Draft PR yeterli (#77'deki yöntem). #81 ve #95'in kodu değişmez.
 
 Kabul ölçütleri:
 
@@ -163,12 +163,30 @@ Kabul ölçütleri:
 
 | No | Karar | Kim |
 | --- | --- | --- |
-| P1 | Pilot için ayrı Draft PR ve workflow dosyası | Mert (izin), Arda (yapılandırma) |
+| P1 | Pilot için ayrı Draft PR ve workflow dosyası | Mert 23 Aralık'ta izin verdi (mesaj; GitHub kaydı [TODO]). Arda: yapılandırma |
 | P2 | Tarayıcı cache'i kullanılmaması | Arda |
 | P3 | Pilot sonrası job'ın kalıcı olması; zorunlu kontrol olup olmaması | Mert, Arda |
 | P4 | Raporların bağımsız doğrulanması | Ahmet |
 
-#81 `develop`'un 8 commit gerisinde. Merge öncesi güncellenirse SHA değişir ve onayın yeni SHA için tekrarlanması gerekir.
+## 9. Ürün testleri için hazırlık (#98, #105)
+
+Bu bölüm kod okunarak yazıldı. **Hosted koşu: NOT RUN.** Arda CI entegrasyonunu henüz onaylamadı.
+
+| PR | Senaryo | Ek ihtiyaç |
+| --- | --- | --- |
+| [#98](https://github.com/mert494/student-information-system/pull/98) `22c36ed` | 2 anonim giriş senaryosu | JDK 21, backend build'i, Docker, Python 3 |
+| [#105](https://github.com/mert494/student-information-system/pull/105) `e4f88b3` | 5 Grade senaryosu | Yukarıdakiler ve #101, #104 ile Mert'in arayüz düzeltmesi |
+
+Hosted job yazılırken dikkat edilecekler:
+
+1. **SHA:** `actions/checkout` PR'larda varsayılan olarak geçici merge commit'ini alır. Test aracı kanıta bulduğu SHA'yı yazar. Kanıtın PR'ın kendi SHA'sına ait olması için `ref: ${{ github.event.pull_request.head.sha }}` verilmelidir.
+2. **Temiz çalışma klasörü:** Araç, commit edilmemiş dosya görürse durur. Build çıktıları `.gitignore` içinde; job başka dosya oluşturmamalı.
+3. **PostgreSQL:** Araç kendi container'ını açıp durdurur. Workflow'a ayrıca `services: postgres` eklenmemeli.
+4. **Kanıt klasörü:** `_local/product-e2e/<run id>`. En çok 40 küçük harf, rakam veya tire; `gha-<run_id>-<run_attempt>` uygun.
+5. **Gizli veri:** Parola ve JWT anahtarı koşuda rastgele üretilir. Trace, video ve ekran görüntüsü kapalı. Klasör artifact yapılmadan önce loglar da gizli bilgi için taranmalı.
+6. **Cache:** #98 ve #105 başka bir özellik branch'ine açıktır ve `develop`'un Maven cache'ini göremez. İlk koşu her şeyi indirir.
+
+**#105 şu an hosted'da çalışamaz:** ihtiyaç duyduğu #101 ve #104 kodu kendi branch'inde yok. Önce bu PR'lar tek bir tabanda birleşmeli. Sıra önerisi: önce #95 pilotu, sonra #98, en son #105.
 
 ## Kaynaklar
 

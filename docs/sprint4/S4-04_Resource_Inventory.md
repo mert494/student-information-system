@@ -1,13 +1,23 @@
 # Sprint 4: S4-04 için izole demo/test kaynak envanteri
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
-**Tarih:** 22 Aralık 2026
-**Durum:** Öneri, Arda'nın onayını bekliyor. Onaylanmış bir hedef henüz **yok**.
+**Tarih:** 22 Aralık 2026, 24 Aralık'ta güncellendi
+**Durum:** Arda E1–E6'yı [değerlendirdi](https://github.com/mert494/student-information-system/pull/92#pullrequestreview-6485436019). Onaylanmış bir hedef henüz **yok**; E3 ve E5'in gerçek değerleri bekleniyor.
 **İlgili Issue:** [TODO]
 
-A2 preflight'ın karar metnini ve S4-04 kısmi implementasyonunu GitHub'da bulamadım. A2 tanımı için Mert'in `OPERATIONAL_QA.zip` paketindeki `MERGE_AND_IMPLEMENTATION.md` dosyasını kullandım. Kod incelemesi `develop` `2df1fa1` üzerinde yapıldı.
+İlk sürüm 22 Aralık'ta `develop` `2df1fa1` incelenerek yazıldı. S4-04 kodu bugün [#101](https://github.com/mert494/student-information-system/pull/101) (`8159288`) ve [#103](https://github.com/mert494/student-information-system/pull/103) içinde. Provisioning CLI kapalıdır; bu belge onu açmaz.
 
-## 1. Arda'nın onaylaması istenen altı değer
+## 1. Altı değer ve kararlar
+
+| No | Arda'nın kararı | Kalan |
+| --- | --- | --- |
+| E1, E2 | Yalnızca hedef etiketi olarak kabul; E3 ve E5 olmadan geçerli değil | Yok |
+| E3 | Dörtlü kontrol zorunlu: veritabanı adı, `system_identifier`, sürüm `180007`, recovery kapalı | Yeni sunucunun gerçek değeri ve bağımsız kanıtı |
+| E4 | V1–V6 checksum'ları kabul. [V7 kararı](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995): V1–V7 ve v2 güvenlik fingerprint'i | Fingerprint'in son kabulü. Hesap superuser olamaz |
+| E5 | Yeni proje, volume ve ağ şartı kabul; PostgreSQL portu dışarı açılmaz | Kaynakların oluşturulması ve kaydı (bölüm 7) |
+| E6 | Host kilidi, backend'i durdurma ve oturum sayma **tek başına reddedildi** | [Kesin karar](https://github.com/mert494/student-information-system/pull/103#issuecomment-8009809362): Flyway ve provisioning aynı exclusive kilidi alır. Kod #103'te, kabul bekliyor |
+
+İlk öneri kayıt olarak aşağıda duruyor:
 
 | No | Konu | Önerilen değer | Dayanak |
 | --- | --- | --- | --- |
@@ -41,8 +51,9 @@ Değer, sunucu ilk oluşturulduğunda belirlenir. Bu yüzden **önceden yazılam
 | V4 | `577016984` |
 | V5 | `768145596` |
 | V6 | `991656864` |
+| V7 (#94, henüz `develop`'ta değil) | `-1841633285` |
 
-Değerler `56fd54a` backend'inin kurduğu veritabanından okundu. Migration dosyaları `develop` `2df1fa1` ile aynı. Yeni bir migration eklenirse liste yeniden onaylanmalıdır.
+V1–V6 değerleri `56fd54a` backend'inin kurduğu veritabanından okundu. Migration dosyaları `develop` `2df1fa1` ile aynı. V7 dahil yedi değer 24 Aralık'ta #103'ün Grade testinin kurduğu veritabanından yeniden okundu ve #101'deki sabit listeyle aynı. Yeni bir migration eklenirse liste yeniden onaylanmalıdır.
 
 ## 4. İzolasyon sınırları
 
@@ -60,6 +71,8 @@ Değerler `56fd54a` backend'inin kurduğu veritabanından okundu. Migration dosy
 **Hedef olarak kullanılmayacaklar:** S4-03-B, #83 ve S4-14 için açılan `sis-s4-03b-*`, `sis-s4-83-*` ve `sis-s4-14-*` projeleri ile makinedeki diğer bütün veritabanları.
 
 ## 5. Eşzamanlı deployment ve migration'ın dışlanması
+
+**Güncel durum:** Arda bu bölümdeki sırayı tek başına yeterli bulmadı. Dışlamayı artık #103'teki exclusive kilit sağlar. Aşağıdaki betik yalnızca ek bir operasyonel kontroldür.
 
 Backend her açılışta Flyway çalıştırıyor. Yani backend'i başlatmak da bir migration işlemidir. Önerilen sıra:
 
@@ -90,14 +103,30 @@ Bu sıra [sis_target_check.sh](tools/sis_target_check.sh) içinde. İki ayrı ko
 
 ## 6. A2 için kod bulguları
 
+22 Aralık'taki bulgular. Bugünkü karşılıkları: (1) #101'de `demo-admin` komutu Spring açılmadan kapanır. (2) Arda superuser hesabı kabul etmedi; #101 ayrı coordinator, runtime ve migration rolleri kullanır. (3) Aynı anahtar #103'te Flyway için de kullanılır. (4) Hâlâ denenmedi.
+
 1. **Preflight, Spring başlamadan önce çalışmalı.** `OperatorCli` `postgres` profiliyle context açıyor ve bu profilde `spring.flyway.enabled=true`. Eski şemalı bir hedefte, operator komutu daha hiçbir kontrol yapılmadan bekleyen migration'ları uygular. "Pending migration reddedilir" kuralı context açıldıktan sonraki bir kontrolle sağlanamaz.
 2. **Uygulama kullanıcısı Compose kurulumunda superuser.** `POSTGRES_USER` ile oluşturulan rol bu yetkiyi alıyor. Demo için engel değil; yanlış hedefte zararı büyütür. Ayrı bir karar konusu.
 3. **Var olan kilit:** `InitialAdminBootstrap`, `pg_advisory_xact_lock(0x534953, 1)` kullanıyor. A3'te yeni kilit seçilirse bununla sırası belirlenmeli.
 4. **Etkileşimsiz çalışma yok:** `OperatorCli` gerçek bir konsol istiyor. Container içinde TTY ile çalışması henüz denenmedi.
 
-## 7. Onaydan sonra yapılacaklar
+## 7. E3 ve E5 kaydı için hazırlık
 
-1. Arda E1–E6'yı onaylar; Mert kaynakların oluşturulmasına izin verir.
-2. Proje onaylı SHA'dan açılır, V1–V6 kurulur, backend durdurulur.
-3. `sis_target_check.sh describe <proje>` çıktısı onaya sunulur. Çıktıda parola, anahtar veya kullanıcı adı yoktur.
-4. Onaylanan çıktı, A2'nin allowlist'i ve betiğin beklenen dosyası olarak sabitlenir.
+Kaynaklar henüz **oluşturulmadı**. Sıra:
+
+1. #94, #101 ve #103'ün son SHA'sı kabul edilir; Mert kaynakların oluşturulmasına izin verir.
+2. Bölüm 4'teki sınırlarla yeni proje açılır, V1–V7 ve DDL koruması kurulur, backend durdurulur.
+3. Aşağıdaki değerler okunur ve Arda'ya sunulur. Komut kendi beklenen değerini kendisi yazamaz.
+4. Onaylanan değerler #101'deki kimlik doğrulamasına ve `sis_target_check.sh` betiğine sabitlenir.
+
+#101'deki `s404_resource_witness.py` 12 alan ister:
+
+| Alan | Kaynak | `sis_target_check.sh describe` gösteriyor mu? |
+| --- | --- | --- |
+| `jdbcTarget`, `project`, `volumeName`, `imageId` | Compose ve Docker | Evet |
+| `database`, `systemIdentifier`, `serverVersion`, `recovery` | PostgreSQL | Evet |
+| `containerId`, `networkId`, `volumeCreatedAt`, `imageDigest` | `docker inspect` | Hayır, ayrıca okunmalı |
+
+Volume'un oluşturulma zamanı önemlidir: kopyalanan bir volume'da `system_identifier` aynı kalır, oluşturulma zamanı değişir.
+
+**Geri yüklenen veritabanı hedef olamaz.** 15 `CHECK` metni değiştiği için #101'in fingerprint kontrolü onu reddeder. Ayrıntı [backup/restore planında](S4-14_Backup_Restore_Plan.md) ve ayrı V7 PR'ındadır.
