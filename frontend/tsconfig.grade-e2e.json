@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "playwright.grade.config.ts",
+    "e2e/grade/**/*.ts"
+  ]
+}
