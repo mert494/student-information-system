@@ -294,7 +294,7 @@ Yalnızca iki tür dönüşüm var. Tam metinler [known_check_rewrites.tsv](tool
 | Geri yüklemeden sonra bir sınır 101 yapıldı | Bu aşamada çalışmaz | Reddetti |
 | Yedekten **önce** kaynakta bir `CHECK` gevşetildi | **Geçti**, çünkü yedek de aynı kaydı taşıyor | Reddetti: kaynak, sabit manifestle aynı değil |
 
-Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan nokta:** #110 gerçek bir geri yüklemeyi okumuyor, bu araç da sabit manifeste bakmıyor. Yani Arda'nın istediği denetim henüz gerçek geri yükleme adımına bağlı değil. Bağlantı, Arda karar vermeden yazılmadı.
+Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan nokta:** #110 gerçek bir geri yüklemeyi okumuyor, bu araç da sabit manifeste bakmıyor. Yani Arda'nın istediği denetim henüz gerçek geri yükleme adımına bağlı değil.
 
 **İnceleme durumu, 25 Aralık 2026:**
 
@@ -302,10 +302,16 @@ Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan n
 - **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Bu düzelene kadar 15 kısıtın eşdeğerliği **kabul edilmiş sayılmaz**.
 - Ahmet'in bu araç için iki küçük önerisi açık: `bc` yoksa süre boş kalıyor (F106-1); kimlik sayacı hatası, sorunun kaynakta da olduğunu söylemeli.
 
-**Arda'dan beklenen kararlar:**
+**Arda'nın #106 için kabul şartları** ([25 Aralık](https://github.com/mert494/student-information-system/pull/106#issuecomment-8048393871)). Görev ayrımını doğru buldu; araç tek başına uçtan uca kabul sayılmıyor.
 
-1. #110 düzeltilince 6–15 numaralı 10 dönüşüm o kanıtla kabul edilsin mi?
-2. #110'un denetimi gerçek geri yüklemeye bağlansın mı? Önerim: evet, ama ayrı ve yalnızca okuyan bir adım olarak. #110 kabul edilince Barış ekler; kontrol kodu kopyalanmaz.
+| No | Şart | Durum | Kim |
+| --- | --- | --- | --- |
+| 1 | #110'daki F110-1 düzelir: beklenen özet manifestten bağımsız sabitlenir, ikisi birlikte değiştirilince reddedilir | Açık | Mert |
+| 2 | #110'un denetimi, geri yüklemeden sonra **gerçek hedefte** çalışır. Yalnızca okur; başarısızsa geri yükleme başarısız sayılır | Elle denendi (bölüm 10); araca bağlanmadı, 1. şartı bekliyor | Barış |
+| 3 | 15 `CHECK` onaylı manifestle eşdeğer, diğer bütün metadata birebir aynı | Metadata tamam; 15 `CHECK` için 1. şart gerekli | Mert, Barış |
+| 4 | Nihai birleşik kaynakta Windows PostgreSQL 18.7 ile QA tekrarı | Yapılmadı | Ahmet |
+
+Bağlantı, #110'un kodu kopyalanmadan ayrı bir doğrulama adımı olarak eklenecek. Araç değişeceği için Ahmet'in onayı yenilenmelidir; F106-1 aynı değişiklikte kapatılabilir.
 
 **Sınırlar:**
 
@@ -351,7 +357,7 @@ Karşılaştırma, araçtan bağımsız ayrı bir sorguyla yapıldı. Sekiz turd
 
 ¹ Tek fark, kontrol için yapılan girişin eklediği oturum kaydıdır.
 
-100 MB'lık turun veritabanı #110'un değiştirilmemiş koduyla (`9d8658b`) da denetlendi: 25 `CHECK`'in 25'i eşdeğer, 15'inin metni farklı. Arda'nın #110'daki [değişiklik isteği](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275) kapanana kadar bu sonuç kabul sayılmaz. Doğrulama kodu bu aracın içine kopyalanmadı.
+100 MB'lık turun veritabanı #110'un değiştirilmemiş koduyla (`9d8658b`) da denetlendi: 25 `CHECK`'in 25'i eşdeğer, 15'inin metni farklı. Bu, Arda'nın 2. şartındaki adımın gerçek bir geri yüklemede çalıştığını gösterir. F110-1 kapanana kadar kabul sayılmaz. Doğrulama kodu bu aracın içine kopyalanmadı.
 
 **Bulunan sınır:** Araç bir tablonun içerik hash'ini tek parça metin üzerinden hesaplıyor. Bir tablonun metni 1 GiB'ı geçerse yedek hata koduyla durur ve geçerli bir yedek oluşmaz. En büyük denememizde en büyük tablo yaklaşık 150 MB'tı (1,5 milyon audit kaydı). Bugün için engel değil; veri çok büyürse araç değiştirilmelidir.
 
