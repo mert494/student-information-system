@@ -1,6 +1,6 @@
 # Restore CHECK equivalence review candidate — #65
 
-Decision provenance: the user relayed Arda’s latest technical direction in this conversation on 2026-12-24. No published repository decision URL is available. This is implementation/evidence for review, not formal technical or independent QA acceptance. The same provenance applies to the F94-8 preparation; approved #94 remains unchanged.
+Decision provenance update: the original preparation used the user-relayed team message. The architecture direction is now formally recorded in [Arda’s #101 decision8041443197](https://github.com/mert494/student-information-system/pull/101#issuecomment-8041443197). It mandates separate trusted restore semantics and preserves the initial exact fingerprint; it does not approve this implementation or a #101 HEAD. [The #94 decision8041440724](https://github.com/mert494/student-information-system/pull/94#issuecomment-8041440724) approves only865133d and explicitly tracks F94-8. Local4a87556, e10a454 and756a031 remain review candidates. The original source heads and timestamped evidence are preserved; their former pending-record provenance is superseded only within these published scopes. See [the reconciliation and follow-up register](S4_OFFICIAL_DECISION_FOLLOWUP.md).
 
 This tool is completely separate from provisioning. It never supplies a fingerprint, target identity, registry entry or acceptance flag to production. The exact source manifest and V1–V7 migrations remain fixed. The first provisioning exact-fingerprint check is unchanged; the restored database still fails it and does not inherit source target identity. The Java capture asserts both rejections, owners/ACL/event-trigger/audit protections and migration checksums.
 
@@ -40,4 +40,4 @@ Primary semantics references:
 - [SQL three-valued logical operators](https://www.postgresql.org/docs/18/functions-logical.html)
 - [CHECK semantics and NULL acceptance](https://www.postgresql.org/docs/18/ddl-constraints.html#DDL-CONSTRAINTS-CHECK-CONSTRAINTS)
 
-Formal repository decision publication, Arda’s review of this proof fragment/implementation, and Ahmet’s independent exact-head reproduction remain pending. CLI remains closed. No fingerprint exception, push, merge or deployment is authorized.
+The architecture decision is published. Arda’s exact-head review of this proof fragment/implementation and Ahmet’s independent reproduction remain pending; publication of the architecture record is not implementation acceptance. CLI remains closed. No fingerprint exception, push, merge or deployment is authorized.
