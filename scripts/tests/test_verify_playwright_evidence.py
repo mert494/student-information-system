@@ -31,7 +31,7 @@ class PlaywrightEvidenceTest(unittest.TestCase):
             'results.json': dict(config=dict(argv=['test'], metadata={key:identity[key] for key in ['runId','invocationId','headSha']}, workers=1, projects=[dict(name='product-chromium', retries=0, repeatEach=1)]), stats=dict(startTime=start, expected=2, skipped=0, unexpected=0, flaky=0), suites=[dict(file='auth-anonymous.spec.ts', specs=specs)]),
             'junit.xml': f'<testsuites id="{self.nonce}" tests="2" failures="0" errors="0" skipped="0"><testsuite name="auth-anonymous.spec.ts" hostname="product-chromium" timestamp="{start}" tests="2"><testcase name="E2E-02-b" classname="auth-anonymous.spec.ts"/><testcase name="E2E-02-d" classname="auth-anonymous.spec.ts"/></testsuite></testsuites>'}
     def write(self, data):
-        for name in self.valid:
+        for name in [*self.valid, 'inactive-proof.json']:
             (self.directory/name).unlink(missing_ok=True)
         for name,value in data.items():
             (self.directory/name).write_text(value if isinstance(value,str) else json.dumps(value),encoding='utf-8')
@@ -104,19 +104,22 @@ class GradeEvidenceTest(unittest.TestCase):
         report = data['results.json']
         report['config']['metadata']['sourceDigest'] = digest
         report['config']['projects'][0]['name'] = project
-        report['stats']['expected'] = 5
+        report['stats']['expected'] = len(names)
         report['suites'] = [dict(file=file, specs=[dict(title=name, file=file, ok=True, tests=[dict(projectName=project, expectedStatus='passed', status='expected', results=[dict(retry=0, status='passed', errors=[])])]) for name in names])]
         data['execution.json']['cases'] = [dict(title=name, project=project, retry=0, status='passed') for name in names]
         start = data['run.json']['startedAt']
-        root = ET.Element('testsuites', id=self.nonce, tests='5', failures='0', errors='0', skipped='0')
-        suite = ET.SubElement(root, 'testsuite', name=file, hostname=project, timestamp=start, tests='5')
+        root = ET.Element('testsuites', id=self.nonce, tests=str(len(names)), failures='0', errors='0', skipped='0')
+        suite = ET.SubElement(root, 'testsuite', name=file, hostname=project, timestamp=start, tests=str(len(names)))
         for name in names: ET.SubElement(suite, 'testcase', name=name, classname=file)
         data['junit.xml'] = ET.tostring(root, encoding='unicode')
+        data['inactive-proof.json'] = dict(schemaVersion=1,runId='unit-positive',invocationId=self.nonce,headSha=self.head,sourceDigest=digest,testId=names[-1],
+            offeringInactive=True,activeDraftSetupCreated=True,ui403Observed=True,studentPublishedSnapshotPreserved=True,otherStudentItemsEmpty=True,
+            snapshotSha256=digest,uiWrites=2,previousFiveCounts=inventory['fixture']['originalFivePostflight'],operations=[dict(operation=name,status=403,code='FORBIDDEN',beforeSha256=digest,afterSha256=digest) for name in ['create','update','publish','republish']])
         return data
 
-    def test_grade_exact_five_case_execution_passes(self):
+    def test_grade_exact_inventory_execution_passes(self):
         self.write(self.grade_fixture())
-        self.assertEqual(5, verify(self.directory, 'unit-positive', self.nonce, self.head, 'grade'))
+        self.assertEqual(6, verify(self.directory, 'unit-positive', self.nonce, self.head, 'grade'))
         with self.assertRaises(ValueError): self.check()  # anonymous default must stay strict
 
     def test_grade_fixture_and_source_negatives(self):
@@ -124,7 +127,7 @@ class GradeEvidenceTest(unittest.TestCase):
             lambda d:d['run.json'].update(provisioningAccepted=True),
             lambda d:d['run.json'].update(cliActivated=True),
             lambda d:d['run.json']['preflight'].update(accountCount=0),
-            lambda d:d['run.json']['postflight'].update(auditCount=7),
+            lambda d:d['run.json']['postflight'].update(auditCount=8),
             lambda d:d['run.json']['postflight'].update(sessionCount=10),
             lambda d:d['run.json'].update(sourceDigest=''),
             lambda d:d['execution.json'].update(sourceDigest='d'*64),
@@ -143,3 +146,30 @@ class GradeEvidenceTest(unittest.TestCase):
             with self.subTest(index=index):
                 data=self.grade_fixture();mutate(data);self.write(data)
                 with self.assertRaises(Exception): verify(self.directory,'unit-positive',self.nonce,self.head,'grade')
+
+    def test_inactive_proof_negatives_fail_closed(self):
+        mutations = [
+            lambda d:d.pop('inactive-proof.json'),
+            lambda d:d['inactive-proof.json'].update(headSha='b'*40),
+            lambda d:d['inactive-proof.json'].update(studentPublishedSnapshotPreserved=False),
+            lambda d:d['inactive-proof.json'].update(ui403Observed=False),
+            lambda d:d['inactive-proof.json'].update(uiWrites=3),
+            lambda d:d['inactive-proof.json']['previousFiveCounts'].update(auditCount=7),
+            lambda d:d['inactive-proof.json']['operations'].pop(),
+            lambda d:d['inactive-proof.json']['operations'][0].update(status=201),
+            lambda d:d['inactive-proof.json']['operations'][0].update(code='CONFLICT'),
+            lambda d:d['inactive-proof.json']['operations'][0].update(afterSha256='d'*64),
+        ]
+        for index,mutate in enumerate(mutations):
+            with self.subTest(index=index):
+                data=self.grade_fixture();mutate(data);self.write(data)
+                with self.assertRaises(Exception):verify(self.directory,'unit-positive',self.nonce,self.head,'grade')
+        self.write(self.grade_fixture());os.utime(self.directory/'inactive-proof.json',(0,0))
+        with self.assertRaisesRegex(ValueError,'stale INACTIVE proof'):verify(self.directory,'unit-positive',self.nonce,self.head,'grade')
+
+    def test_previous_five_cases_alone_are_not_six_case_evidence(self):
+        data=self.grade_fixture();data['results.json']['suites'][0]['specs'].pop()
+        data['results.json']['stats']['expected']=5;data['execution.json']['cases'].pop()
+        tree=ET.fromstring(data['junit.xml']);tree.set('tests','5');suite=tree.find('testsuite');suite.set('tests','5');suite.remove(suite.findall('testcase')[-1])
+        data['junit.xml']=ET.tostring(tree,encoding='unicode');self.write(data)
+        with self.assertRaises(ValueError):verify(self.directory,'unit-positive',self.nonce,self.head,'grade')
