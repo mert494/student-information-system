@@ -10,8 +10,7 @@ RUN chmod +x mvnw
 COPY src/ src/
 # The existing conformance checks read these sibling files; never skip the checks.
 COPY --from=contracts openapi.yaml /workspace/api/openapi.yaml
-COPY --from=frontend_contract sis.ts /workspace/frontend/src/api/sis.ts
-COPY --from=frontend_contract gradeContract.ts /workspace/frontend/src/api/gradeContract.ts
+COPY --from=frontend_contract *.ts /workspace/frontend/src/api/
 # Cache Maven downloads only; clean verify regenerates reports when this layer runs.
 RUN --mount=type=cache,id=sis-s4-03-maven,target=/root/.m2 \
     ./mvnw -B -ntp -Dstyle.color=never clean verify
