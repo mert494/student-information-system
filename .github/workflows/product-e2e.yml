@@ -81,21 +81,23 @@ jobs:
           echo "image ${ImageOS:-?} ${ImageVersion:-?}, node $(node --version), docker $(docker version -f '{{.Server.Version}}')"
           java -version
           (cd frontend && npx --no-install playwright --version)
+      # Traces hold session tokens and typed passwords. The product suites have them off; this suite would keep one on failure.
       - name: Synthetic harness, then its negative control
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         working-directory: source/frontend
         run: |
-          SIS_E2E_RUN_ID="$RUN_KEY-pass" npm run test:e2e
+          SIS_E2E_RUN_ID="$RUN_KEY-pass" npm run test:e2e -- --trace off
           code=0
-          SIS_E2E_RUN_ID="$RUN_KEY-fail" SIS_E2E_NEGATIVE_CONTROL=ASSERTION_FAILURE npm run test:e2e || code=$?
+          SIS_E2E_RUN_ID="$RUN_KEY-fail" SIS_E2E_NEGATIVE_CONTROL=ASSERTION_FAILURE npm run test:e2e -- --trace off || code=$?
           test "$code" -eq 1
-      - name: Anonymous product suite (2 cases)
+      - name: Anonymous product suite
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         working-directory: source/frontend
         env:
           SIS_PRODUCT_E2E_DISPOSABLE: CREATE_NEW_ONLY
         run: SIS_PRODUCT_E2E_RUN_ID="$RUN_KEY-anon" npm run test:e2e:product
-      - name: Grade product suite (5 cases)
+      # The pinned source fixes the case list. The evidence step rejects a list without the INACTIVE CourseOffering case.
+      - name: Grade product suite
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         working-directory: source/frontend
         env:

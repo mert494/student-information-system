@@ -2,7 +2,7 @@
 
 Product evidence is judged by the reviewed verifier of the tested source, called here with the pinned SHA;
 this file adds no second verifier. It also checks the synthetic reports and copies only known report files.
-The repository is public, so one file that looks like it holds a credential blocks the whole upload.
+The repository is public, so one file that looks like it holds a credential, or any browser recording, blocks the whole upload.
 """
 import argparse
 import hashlib
@@ -19,7 +19,10 @@ KNOWN_FILES = ('run.json', 'execution.json', 'results.json', 'junit.xml', 'sourc
                'backend.log', 'frontend.log', 'command-error.log')
 CREDENTIAL = re.compile(
     rb'eyJ[\w-]{8,}\.[\w-]{8,}|\$argon2|-----BEGIN [A-Z ]*PRIVATE KEY'
-    rb'|(?i:bearer\s+|(?:password|passwd|secret|token)["\']?\s*[:=]\s*["\']?)[\w+/.=-]{16,}')
+    rb'|(?i:bearer\s+|(?:password|passwd|secret|token)["\']?\s*[:=]\s*["\']?)[\w+/.=-]{16,}'
+    rb'|fill\(\\*["\'](?!e2e-)[\w-]{24,}')  # a failed Playwright step prints the typed value; fixture user names start with e2e-
+RECORDINGS = ('.zip', '.webm', '.png', '.jpg', '.jpeg')  # trace, video, screenshot
+REQUIRED_CASE = 'INACTIVE'  # PO decision in #60: Grade changes in an INACTIVE CourseOffering are rejected with 403
 
 
 def synthetic(directory, passed):
@@ -40,6 +43,10 @@ def product(source, directory, sha, suite):
          '--run-id', directory.name, '--invocation-id', invocation, '--expected-head', sha], capture_output=True, text=True)
     if result.returncode:
         raise ValueError(result.stdout.strip() or 'the verifier failed')
+    if suite == 'grade':  # the verifier has just proven that every case of this list ran and passed
+        cases = json.loads((source / 'scripts/grade_product_inventory.json').read_text(encoding='utf-8'))['cases']
+        if not any(REQUIRED_CASE in case for case in cases):
+            raise ValueError(f'{len(cases)} cases passed, but the source has no {REQUIRED_CASE} CourseOffering case')
     return result.stdout.strip()
 
 
@@ -57,6 +64,8 @@ def collect(source, sha, key, output):
             rows.append((name, True, check(directory)))
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError) as error:
             rows.append((name, False, f'{type(error).__name__}: {error}'))
+        if directory.parent == product_root:  # these pages hold tokens and passwords; the synthetic page does not
+            blocked += [f'{name}/{path.name} (recording)' for path in sorted(directory.rglob('*')) if path.suffix.lower() in RECORDINGS]
         for file in (directory / item for item in KNOWN_FILES):
             if file.is_file() and not file.is_symlink():
                 if CREDENTIAL.search(file.read_bytes()):
@@ -65,9 +74,9 @@ def collect(source, sha, key, output):
                 shutil.copyfile(file, output / name / file.name)
     if blocked:
         shutil.rmtree(output)  # only the copies made above; the names are reported, never the match
-        rows.append(('credential scan', False, 'upload blocked by ' + ', '.join(blocked)))
+        rows.append(('credential and recording scan', False, 'upload blocked by ' + ', '.join(blocked)))
         return rows, False
-    rows.append(('credential scan', True, 'no match in the selected files'))
+    rows.append(('credential and recording scan', True, 'no credential in the selected files, no recording'))
     files = sorted(path for path in output.rglob('*') if path.is_file())
     (output / 'SHA256SUMS').write_text(''.join(
         f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(output).as_posix()}\n' for path in files), encoding='utf-8')

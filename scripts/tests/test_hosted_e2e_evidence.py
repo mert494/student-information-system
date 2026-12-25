@@ -27,6 +27,7 @@ class HostedEvidenceTests(unittest.TestCase):
         self.source, self.output = self.root / 'source', self.root / 'evidence'
         (self.source / 'scripts').mkdir(parents=True)
         (self.source / 'scripts/verify_playwright_evidence.py').write_text(VERIFIER, encoding='utf-8')
+        self.cases(['Grade lifecycle', 'INACTIVE CourseOffering rejects Grade changes'])
         for suffix, failed in (('pass', 0), ('fail', 1)):
             self.report(suffix, failed)
         for suffix in ('anon', 'grade'):
@@ -34,6 +35,9 @@ class HostedEvidenceTests(unittest.TestCase):
             directory.mkdir(parents=True)
             (directory / 'run.json').write_text(json.dumps({'invocationId': 'x-' + suffix, 'headSha': SHA}), encoding='utf-8')
             (directory / 'backend.log').write_text('Started\n', encoding='utf-8')
+
+    def cases(self, titles):
+        (self.source / 'scripts/grade_product_inventory.json').write_text(json.dumps({'cases': titles}), encoding='utf-8')
 
     def report(self, suffix, failed):
         directory = self.source / '_local/s4-06' / f'{KEY}-{suffix}'
@@ -67,6 +71,33 @@ class HostedEvidenceTests(unittest.TestCase):
         result, safe, _ = self.run_collect()
         self.assertEqual((False, True, True), (result['grade'], result['anonymous'], safe))
 
+    def test_grade_run_without_the_inactive_offering_case_is_rejected(self):
+        self.cases(['Grade lifecycle', 'ADMIN Grade denial'])
+        result, safe, rows = self.run_collect()
+        self.assertEqual((False, True, True), (result['grade'], result['anonymous'], safe))
+        self.assertIn('no INACTIVE CourseOffering case', str(rows))
+
+    def test_recording_of_a_product_page_blocks_the_whole_upload(self):
+        folder = self.source / '_local/product-e2e' / f'{KEY}-grade/test-results/case'
+        folder.mkdir(parents=True)
+        for name in ('trace.zip', 'video.webm', 'test-failed-1.png'):
+            with self.subTest(name=name):
+                (folder / name).write_bytes(b'synthetic')
+                result, safe, rows = self.run_collect()
+                self.assertFalse(safe or result['credential and recording scan'] or self.output.exists())
+                self.assertIn(f'grade/{name} (recording)', str(rows))
+                (folder / name).unlink()
+
+    def test_screenshot_of_the_synthetic_failure_is_not_uploaded_and_does_not_block(self):
+        (self.source / '_local/s4-06' / f'{KEY}-fail/test-failed-1.png').write_bytes(b'synthetic')
+        self.assertTrue(self.run_collect()[1])
+        self.assertEqual({'results.json', 'junit.xml'}, set(os.listdir(self.output / 'negative-control')))
+
+    def test_typed_user_name_of_the_fixture_is_not_a_credential(self):
+        log = self.source / '_local/product-e2e' / f'{KEY}-anon/backend.log'
+        log.write_text('fill("e2e-unknown-gha-51603065106-1-anon")\n', encoding='utf-8')
+        self.assertTrue(self.run_collect()[1])
+
     def test_negative_control_that_passes_is_rejected(self):
         self.report('fail', 0)
         self.assertFalse(self.run_collect()[0]['negative-control'])
@@ -74,11 +105,12 @@ class HostedEvidenceTests(unittest.TestCase):
     def test_credentials_block_the_whole_upload_without_being_printed(self):
         log = self.source / '_local/product-e2e' / f'{KEY}-grade/backend.log'
         for value in ('eyJhbGciOiJIUzI1NiJ9.c3ludGhldGljLW9ubHk.c2ln', '$argon2id$v=19$synthetic', 'Bearer synthetic-value-0123456789',
-                      'password=synthetic-value-0123456789', '"accessToken": "synthetic-value-0123456789"'):
+                      'password=synthetic-value-0123456789', '"accessToken": "synthetic-value-0123456789"',
+                      'fill("synthetic_value-0123456789-abcd")', r'fill(\"synthetic_value-0123456789-abcd\")'):
             with self.subTest(value=value[:8]):
                 log.write_text(f'line {value}\n', encoding='utf-8')
                 result, safe, rows = self.run_collect()
-                self.assertFalse(safe or result['credential scan'] or self.output.exists())
+                self.assertFalse(safe or result['credential and recording scan'] or self.output.exists())
                 self.assertIn('grade/backend.log', str(rows))
                 self.assertNotIn(value, str(rows))
 
