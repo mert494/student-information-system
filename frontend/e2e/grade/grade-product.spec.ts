@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { ownedGradeFixture } from './owned-fixture';
 
 // #60/#64: production MvpApp, real HTTP/security, Argon2id and PostgreSQL. No fulfilled/mock responses.
 const grade = '/api/v1/instructor/course-offerings/1/registrations/1/grade';
@@ -159,4 +160,59 @@ test('ADMIN Grade denial covers role navigation, deep links, reads and mutations
     expect((await page.request.get(path, { headers })).status()).toBe(403);
   expect((await page.request.put(grade, { headers, data: { value: 99, version: 0, reason: 'Denied' } })).status()).toBe(403);
   expect((await page.request.post(grade + '/publication', { headers, data: { version: 0 } })).status()).toBe(403);
+});
+
+test('INACTIVE CourseOffering: four mutations return 403 without writes and published snapshot stays visible', async ({ page, context }) => {
+  test.setTimeout(60000);
+  const fixture = ownedGradeFixture();
+  const previousFiveCounts = JSON.parse(fixture.sql("select json_build_object('accountCount',(select count(*) from account),'sessionCount',(select count(*) from session),'studentCount',(select count(*) from student),'gradeCount',(select count(*) from grade),'auditCount',(select count(*) from grade_audit));"));
+  expect(previousFiveCounts).toEqual({ accountCount: 5, sessionCount: 9, studentCount: 2, gradeCount: 1, auditCount: 6 });
+  const token = await editor(page); const headers = { Authorization: `Bearer ${token}` };
+  const before = await (await page.request.get(grade, { headers })).json();
+  expect(before).toMatchObject({ draftValue: 91, publishedValue: 90, status: 'CORRECTION_PENDING', version: 5 });
+  const student = await context.newPage(); const studentToken = await login(student, 'e2e-student');
+  await student.getByRole('button', { name: 'Notlarım', exact: true }).click(); await expectStudentValue(student, '90');
+  const other = await context.newPage(); const otherToken = await login(other, 'e2e-other-student');
+
+  // Only owned synthetic fixture setup. Default IDs advance the already aligned sequences.
+  const emptyStudent = Number(fixture.sql("insert into student(student_number,first_name,last_name,email,email_normalized,status) values('E2E-003','Inactive','Empty','inactive-empty@example.test','inactive-empty@example.test','ACTIVE') returning id;"));
+  const emptyRegistration = Number(fixture.sql(`insert into enrollment(student_id,course_offering_id) values(${emptyStudent},1) returning id;`));
+  const extraStudent = Number(fixture.sql("insert into student(student_number,first_name,last_name,email,email_normalized,status) values('E2E-004','Inactive','Draft','inactive-draft@example.test','inactive-draft@example.test','ACTIVE') returning id;"));
+  const draftRegistration = Number(fixture.sql(`insert into enrollment(student_id,course_offering_id) values(${extraStudent},1) returning id;`));
+  const draft = `/api/v1/instructor/course-offerings/1/registrations/${draftRegistration}/grade`;
+  const created = await page.request.put(draft, { headers, data: { value: 65 } });
+  expect(created.status()).toBe(201); expect(await created.json()).toMatchObject({ status: 'DRAFT', version: 0 });
+  expect(fixture.sql("update course_offering set status='INACTIVE' where id=1 returning status;")).toBe('INACTIVE');
+  const digest = fixture.snapshot();
+  const operations: Record<string, unknown>[] = [];
+  async function denied(operation: string, response: { status(): number; json(): Promise<{ code: string }> }) {
+    expect(response.status()).toBe(403); expect((await response.json()).code).toBe('FORBIDDEN');
+    const after = fixture.snapshot(); expect(after).toBe(digest);
+    operations.push({ operation, status: 403, code: 'FORBIDDEN', beforeSha256: digest, afterSha256: after });
+  }
+  const empty = `/api/v1/instructor/course-offerings/1/registrations/${emptyRegistration}/grade`;
+  await denied('create', await page.request.put(empty, { headers, data: { value: 60 } }));
+  let uiWrites = 0;
+  page.on('request', request => { if (new URL(request.url()).pathname.startsWith(grade) && ['PUT', 'POST'].includes(request.method())) uiWrites++; });
+  await page.getByLabel('Not (0–100, en fazla 2 ondalık)').fill('92');
+  await page.getByLabel('Düzeltme gerekçesi').fill('Synthetic inactive correction');
+  const update = page.waitForResponse(r => new URL(r.url()).pathname === grade && r.request().method() === 'PUT');
+  await page.getByRole('button', { name: 'Notu Güncelle', exact: true }).click(); await denied('update', await update);
+  await expect(page.getByRole('alert')).toContainText('403');
+  await expect(page.getByText(/için not kaydedildi/)).toHaveCount(0);
+  const republish = page.waitForResponse(r => new URL(r.url()).pathname === grade + '/publication' && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Notu Yayımla', exact: true }).click(); await denied('republish', await republish);
+  await expect(page.getByRole('alert')).toContainText('403'); await expect(page.getByRole('note')).toContainText('90');
+  await denied('publish', await page.request.post(draft + '/publication', { headers, data: { version: 0 } }));
+  expect(uiWrites).toBe(2); // one deliberate update and one republication; no automatic replay
+  expect(await (await page.request.get(grade, { headers })).json()).toEqual(before);
+  const visible = await student.request.get('/api/v1/me/grades', { headers: { Authorization: `Bearer ${studentToken}` } });
+  expect(visible.status()).toBe(200); expect((await visible.json()).items).toHaveLength(1);
+  expect((await visible.json()).items[0].value).toBe(90); await expectStudentValue(student, '90');
+  const hidden = await other.request.get('/api/v1/me/grades', { headers: { Authorization: `Bearer ${otherToken}` } });
+  expect(hidden.status()).toBe(200); expect(await hidden.json()).toEqual({ items: [] });
+  fixture.writeProof({ testId: test.info().title, offeringInactive: true, activeDraftSetupCreated: true,
+    ui403Observed: true, studentPublishedSnapshotPreserved: true, otherStudentItemsEmpty: true,
+    snapshotSha256: digest, operations, uiWrites, previousFiveCounts });
+  await student.close(); await other.close();
 });
