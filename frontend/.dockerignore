@@ -1,0 +1,16 @@
+# Exclude credentials, caches, generated reports and all unrelated files.
+**
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!vite.config.ts
+!vitest.config.ts
+!nginx.conf
+!src/
+!src/**
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+

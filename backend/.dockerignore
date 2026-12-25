@@ -1,0 +1,14 @@
+# Only the wrapper, POM and handwritten source enter the build.
+**
+!pom.xml
+!mvnw
+!.mvn/
+!.mvn/wrapper/
+!.mvn/wrapper/maven-wrapper.properties
+!src/
+!src/**
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+
