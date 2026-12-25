@@ -87,7 +87,7 @@ bash "$TOOLS/sis_backup.sh" backup "$P" "$B"
 bash "$TOOLS/sis_backup.sh" age "$B"
 ```
 
-- Her yedek kendi klasörüne yazılır: `sis.dump`, `manifest.txt`, `constraints.txt`, `meta.txt`, `SHA256SUMS`.
+- Her yedek kendi klasörüne yazılır: `sis.dump`, `manifest.txt`, `constraints.txt`, `access.txt`, `meta.txt`, `SHA256SUMS`. `access.txt`; sahipleri, yetkileri, rolleri, fonksiyonları, trigger ve event trigger'ları kaydeder.
 - `age`, son **geçerli** yedeğin yaşını gösterir. 12 saatten eskiyse uyarır, 24 saatten eskiyse hata verir.
 - Araç yedek silmez. Yedek parola hash'leri ve kişisel veri içerir; depoya, PR'a veya CI artifact'ine konmaz.
 - **Sıklık:** [PO kararı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330) günlük yedek ve RPO ≤ 24 saat. Yalnızca 24 saatte bir yedek, kesinti bir sonraki yedekten hemen önce olursa hedefi yedek süresi kadar aşar. Bu yüzden plan **12 saatte birdir**; PO bunu [uygun buldu](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822). Saatler, sorumlu ve kayıt şablonu [backup/restore planının](S4-14_Backup_Restore_Plan.md) #106'daki sürümünde, bölüm 12.
@@ -102,11 +102,18 @@ bash "$TOOLS/sis_backup.sh" age "$B"
    NEWDB=sis_restore_$(date -u +%Y%m%d_%H%M)
    ```
 
-2. Yeni bir veritabanına yükle. Araç önce yedeği doğrular; sonra satır sayılarını, içerik hash'lerini, kısıtları ve kimlik sayaçlarını karşılaştırır. Var olan veritabanının üzerine yazmaz.
+2. Yeni bir veritabanına yükle. Araç önce yedeği doğrular; sonra satır sayılarını, içerik hash'lerini, kısıtları, sahipleri, yetkileri, trigger ve event trigger'ları ve kimlik sayaçlarını karşılaştırır. Var olan veritabanının üzerine yazmaz.
 
    ```bash
+   export SIS_RESTORE_CHECK_ROOT=$HOME/sis-check   # #113'ün checkout'u; yalnızca bu dosyalar aynı branch'te değilse
    bash "$TOOLS/sis_backup.sh" restore "$P" "$K" "$NEWDB"
    ```
+
+   **Son adım, güvenilir manifest denetimi:** `python3` ve [#113](https://github.com/mert494/student-information-system/pull/113)'ün onaylanmış dosyaları gerekir. Klasör `5d9f7ddf31df9dcf8ec38a42395f84493986cc91` commit'inden, tercihen WSL içinde alınır. Windows'ta `core.autocrlf=false` ve `core.eol=lf` gerekir, yoksa CRLF'e dönen dosyalar reddedilir. Git Bash'teki `python3` Microsoft Store yönlendirmesi olmamalıdır; aksi hâlde araç yüklemeden durur. Denetim çalışamayacaksa araç hiçbir şey yüklemeden durur. Şema, roller veya yetkiler manifestten farklıysa araç farkları yazar ve hata verir; o veritabanı **kullanılmaz**. Bugün V6 veritabanları ve `sis_local` kullanıcısıyla kurulan Compose projeleri bu yüzden kabul edilmez ([S4-14 planı](S4-14_Backup_Restore_Plan.md), bölüm 9).
+
+   **Grade şeması (V7) varsa:** PostgreSQL rolleri sunucuya aittir ve yedekte gelmez. Yeni bir sunucuda gereken bir rol (örneğin `sis_grade_runtime`) yoksa araç yüklemeden durur ve beklenen özellikleri yazar. Rolleri ve üyelikleri araç oluşturmaz; bunu yetkili kişi yapar. Beklenen değerler `access.txt` içindeki `role|`, `member|` ve `setting|` satırlarındadır.
+
+   **DDL koruması (E6) varsa:** Yedekle birlikte geri gelir, script yeniden çalıştırılmaz. Yükleme superuser ister.
 
 3. Env dosyasındaki `SIS_AUTH_JWT_SECRET_BASE64` değerini **yeni bir anahtarla** değiştir (`openssl rand -base64 48`). Değişmezse yedekten sonra çıkış yapmış oturumlar, token süreleri dolana kadar yeniden geçerli olur.
 
@@ -117,7 +124,7 @@ bash "$TOOLS/sis_backup.sh" age "$B"
    docker compose -p "$P" --env-file "$ENVF" -f compose.yaml -f "$HOME/sis-private/$P.restore.yaml" up --wait --wait-timeout 180 -d
    ```
 
-5. Doğrula: bölüm 3'teki 200, 200, 401 ve backend logunda `Successfully validated 6 migrations` ile `No migration necessary`.
+5. Doğrula: bölüm 3'teki 200, 200, 401 ve backend logunda `Successfully validated 6 migrations` (Grade migration'ı `develop`'a girince 7) ile `No migration necessary`.
 
 Eski veritabanı silinmez. Bundan sonraki bütün Compose komutlarında aynı iki `-f` dosyası kullanılmalıdır; yoksa backend eski veritabanına döner. Yedeklemede de veritabanı adı verilir: `sis_backup.sh backup "$P" "$B" "$NEWDB"`.
 

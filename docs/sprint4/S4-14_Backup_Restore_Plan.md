@@ -1,8 +1,8 @@
 # Sprint 4: Backup/restore planı ve izole prova (S4-14)
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
-**Tarih:** 21 Aralık 2026, prova sonucu 22 Aralık'ta eklendi
-**Durum:** Mert'in onayıyla izole prova yapıldı (bölüm 8), tekrar kullanılabilir araç denendi (bölüm 9). Operasyonel kabul değildir; gerçek hesapla giriş S4-04'ü bekliyor.
+**Tarih:** 21 Aralık 2026, son güncelleme 26 Aralık (bölüm 10 ve 13)
+**Durum:** Mert'in onayıyla izole prova yapıldı (bölüm 8), tekrar kullanılabilir araç denendi (bölüm 9), güvenilir manifest denetimi geri yüklemeye bağlandı (bölüm 9, son kısım), süreler ölçüldü (bölüm 10 ve 11). Operasyonel kabul değildir; gerçek hesapla giriş S4-04'ü bekliyor.
 **İlgili Issue:** [TODO] (backup/restore için açık bir Issue bulamadım)
 
 ## 1. Hedefler
@@ -14,7 +14,7 @@
 
 Nurefşan bu hedefleri ve **günlük** yedek sıklığını 22 Aralık'ta [#65'te onayladı](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330). Karar yalnızca hedefleri kaydeder; uygulama veya test kabulü değildir. `docs/sprint2/NFR_Quality_Measures.md` içinde NFR-AVAIL-01 (OQ-10) hâlâ **Open** görünüyor.
 
-**Tam 24 saatte bir yedek, RPO'yu tek başına garanti etmez.** Kesinti bir sonraki yedek bitmeden hemen önce olursa kayıp, 24 saat artı yedek süresi ve gecikme olur. Bu yüzden **12 saatte bir** öneriyorum. Normal durumda kayıp en fazla yaklaşık 12 saat olur. Bir yedek başarısız olursa, sıradaki yedek saati gelmeden elle tekrarlanmalıdır; yoksa hedef yine aşılabilir.
+**Tam 24 saatte bir yedek, RPO'yu tek başına garanti etmez.** Kesinti bir sonraki yedek bitmeden hemen önce olursa kayıp, 24 saat artı yedek süresi ve gecikme olur. Bu yüzden plan **12 saatte birdir**. Nurefşan bunu 24 Aralık'ta [hedefle uyumlu ve kabul edilebilir buldu](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822); bu, yedeklemenin çalıştığının kabulü değildir. Normal durumda kayıp en fazla yaklaşık 12 saat olur. Bir yedek başarısız olursa, sıradaki yedek saati gelmeden elle tekrarlanmalıdır; yoksa hedef yine aşılabilir.
 
 ## 2. 21 Aralık ön provasının değerlendirmesi
 
@@ -37,7 +37,7 @@ Mert'in ilettiği `OPERATIONAL_QA.zip` (SHA-256 `5d7bce4e…8cc061fa`) içindeki
 
 ## 3. Yedekleme
 
-1. `pg_dump` sunucuyla aynı imajdan, container içinde çalışır: `pg_dump -Fc --no-owner --no-privileges`. Şema filtresi (`-n`) kullanılmaz.
+1. `pg_dump` sunucuyla aynı imajdan, container içinde çalışır: `pg_dump -Fc`. Sahiplik ve yetkiler dump'a dahildir (bölüm 9, V7 ve E6 uyumu). Şema filtresi (`-n`) kullanılmaz.
 2. Çıktı önce `.partial` adıyla yazılır. `pg_dump` sıfır kodla biter **ve** `pg_restore --file=/dev/null` dosyanın tamamını okuyabilirse kalıcı adını alır, SHA-256 dosyası yazılır. `pg_restore --list` yetmez: provada %90'ında kesilmiş yedeği de hatasız listeledi, çünkü yalnızca baştaki içindekiler bölümünü okuyor.
 3. Dosya PowerShell yönlendirmesiyle (`>`) yazılmaz; PowerShell 5.1 ikili dosyayı bozar.
 4. Yedeğin yanına bir kayıt yazılır: başlangıç ve bitiş (UTC), boyut, SHA-256, PostgreSQL sürümü, son Flyway sürümü, kaynak commit.
@@ -92,7 +92,7 @@ Mert'in ilettiği `OPERATIONAL_QA.zip` (SHA-256 `5d7bce4e…8cc061fa`) içindeki
 - **Gerçek hesapla giriş, rol kontrolü ve API'den kayıt okuma:** S4-04 onayını bekliyor. Bu yapılmadan operasyonel kabul istenmez.
 - **RPO'nun sürekli sağlandığı:** Zamanlanmış yedeklerin bir süre izlenmesi gerekir.
 - **Makine kaybı:** Yedek başka bir yere kopyalanıp oradan yüklenmeden gösterilmiş olmaz.
-- **Gerçekçi veri boyutu:** Süre, küçük sentetik veriyle ölçülür.
+- **Gerçekçi veri boyutu:** Süre, küçük sentetik veriyle ölçülür. 25 Aralık'ta daha büyük veriyle tekrarlandı (bölüm 10).
 
 ## 6. Bekleyen kararlar
 
@@ -100,7 +100,7 @@ Mert'in ilettiği `OPERATIONAL_QA.zip` (SHA-256 `5d7bce4e…8cc061fa`) içindeki
 | --- | --- | --- | --- |
 | B-K1 | İzole prova bölüm 5'teki sınırlarla başlayabilir mi? | Mert | **Onaylandı ve yapıldı** (22 Aralık) |
 | B-K2 | Yedeğin ikinci kopyası nerede duracak? | Mert, Arda | Makine dışında, erişimi kısıtlı ve şifreli bir yer |
-| B-K3 | Yedek aralığı ve saklama süresi. Günlük sıklık onaylandı; kalan soru, RPO'yu garanti etmek için aralığın kısaltılması (bölüm 1) | Nurefşan, Arda | 12 saatte bir (günlük hedefi de karşılar); 7 gün |
+| B-K3 | Yedek aralığı ve saklama süresi | Nurefşan, Arda | Aralık: 12 saat, PO'ya [uygun](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822). Saklama süresi açık; önerim 7 gün |
 | B-K4 | Zamanlayıcı ders kapsamında gerekli mi, yoksa belgelenmiş elle yedek yeter mi? | Nurefşan, Mert | Elle çalışan tek komut ve belge. Zamanlayıcı istenirse WSL içinde kurulmamalı (bölüm 8) |
 | B-K5 | Geri yüklemeden sonra JWT anahtarının değişmesi kabul mü? | Arda | Evet |
 | B-K6 | RPO/RTO onayının GitHub'a kaydı | Nurefşan | **Yapıldı** ([#65](https://github.com/mert494/student-information-system/issues/65#issuecomment-7964012330), 22 Aralık) |
@@ -173,11 +173,316 @@ Linux'ta temiz bir clone'dan yapılan yeni koşuda **14/14** kontrol geçti. Ek 
 
 **Kanıt:** Barış'ın makinesinde `sis-s414-evidence/s4-ops-tools-20261222.zip` (depoda değil). QA için dump içermeyen birleşik paket: `s4-14-qa-evidence-20261223.zip`.
 
-## 10. PO'nun istediği kanıtlar
+### Grade şeması (V7) uyumu, 23 Aralık 2026
 
-| İstenen | Karşılığı |
+**Durum:** Aday. PR #94 (o gün `0103785`) henüz `develop`'ta değil; teknik onay ve QA bekliyor.
+
+Önceki araç V7 yedeğini yüklemiyordu: 5 yerine 15 `CHECK` metni değişiyor. Ayrıca yetkileri yedeklemediği için `sis_grade_runtime` geri yüklenen veritabanında `grade` tablosunu okuyamıyordu.
+
+- Yetkiler artık dump'a dahil. Yedekteki `access.txt`; yetkileri, rol özelliklerini, trigger'ları ve satır güvenliği ayarlarını saklar. Geri yüklemede her fark hatadır.
+- 10 yeni `CHECK` dönüşümü [listeye](tools/known_check_rewrites.tsv) eklendi. Bunları Arda ve Ahmet onaylamalı. Ayrıntılı inceleme aşağıda, "15 `CHECK` farkının incelemesi" bölümündedir.
+- Araç rol oluşturmaz. Rol yoksa veritabanını açmadan durur.
+- `access.txt` içermeyen eski yedekler yüklenmez.
+
+| Kontrol | Sonuç |
 | --- | --- |
-| Yedek zamanı | Her yedeğin `meta.txt` dosyasında başlangıç ve bitiş (UTC). Son araç denemesi: `2026-12-22T19:11:38Z` |
-| Geri yükleme süresi | Provada veritabanı yüklemesi 0,3 sn; kesintiden doğrulanmış servise 18,5 sn (küçük sentetik veri) |
-| Okunabilirlik ve tutarlılık | Tam dosya okuması, satır sayıları, içerik hash'leri, ilişkiler ve kimlik sayaçları (bölüm 8 ve 9). Gerçek hesapla API'den okuma **NOT RUN** |
-| Ortam ve commit | WSL2 Ubuntu 24.04, Docker 29.1.3, PostgreSQL 18.7; backend imajı `56fd54a` |
+| V7 yedeği ve geri yükleme (19 not, 35 audit kaydı, sentetik) | Geçti |
+| V6 yedeği ve geri yükleme | Geçti |
+| Geri yüklenen veritabanının ikinci kez yedeklenmesi ve yüklenmesi | Geçti; metin yeniden değişmedi |
+| `sis_grade_runtime`: `grade` okuma, `grade_audit` ekleme | Çalıştı |
+| `sis_grade_runtime`: `grade_audit` üzerinde `UPDATE`, `DELETE`, `TRUNCATE`, trigger kapatma | Reddedildi |
+| Tablo sahibi: `grade_audit` üzerinde `UPDATE`, `DELETE`, `TRUNCATE` | Trigger reddetti |
+| Yetki, trigger, `CHECK` sınırı veya rol özelliği farklı | Araç durdu |
+| Rolün olmadığı ayrı sunucu | Araç durdu, veritabanı oluşmadı; rol oluşturulunca yükleme geçti |
+
+**Yapılmadı:** Bağımsız QA tekrarı yok. Backend'in açılması bir sonraki bölümde denendi.
+
+**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/v7-20261223` (depoda değil, dump içermez).
+
+### E6 ve güvenlik metadata'sı uyumu, 24 Aralık 2026
+
+**Durum:** Aday. [Arda'nın kararındaki](https://github.com/mert494/student-information-system/pull/101#issuecomment-8009235995) 5. bölüme göre hazırlandı. Güncel inceleme durumu aşağıda, "Arda'nın kararı ve #110 ile iş bölümü" bölümündedir. İlk deneme PR #103 (`0742d27`) ve PR #101 (`a776d96`) ile yapıldı. Aşağıdaki tablo, 24 Aralık'ta güncel sürümlerle tekrarlanan provadır.
+
+| Kullanılan sürüm | Commit |
+| --- | --- |
+| Araç, temiz clone | `2f9845d37f866805ceb4614ad224f5fafc8b1d8e` |
+| Roller, yetkiler ve fingerprint kodu (#101) | `815928867bb6cd2d6785f48f4fe1a7d440fee207` |
+| Uygulama, Grade verisi ve DDL koruması (#103) | `49f4f494b01ca8ee79e896ea2f78b87e4628ddb7` |
+
+Araç artık şunları da yedekler ve geri yüklemede karşılaştırır. Her fark veya eksik kayıt geri yüklemeyi başarısız sayar:
+
+- veritabanı, şema, tablo, sequence, fonksiyon, tip, extension ve event trigger sahipleri
+- event trigger'ın olayı, fonksiyonu ve açık olup olmadığı; fonksiyonların içeriği
+- veritabanı yetkileri, varsayılan yetkiler, sistem fonksiyonlarına verilen ek yetkiler
+- rol üyeliklerindeki `ADMIN`, `INHERIT`, `SET` seçenekleri ve rol ayarları
+- rollerin ve veritabanının bağlantı sınırı, rolün son geçerlilik tarihi (24 Aralık'ta eklendi)
+
+**Sonuç: 67 kontrolün 67'si geçti.** Veri sentetiktir: 20 not, 36 audit kaydı, 48 öğrenci.
+
+| Konu | Denenen | Sonuç |
+| --- | --- | --- |
+| Yedek ve geri yükleme | Tek sahipli şema; ayrı sahip, runtime ve coordinator rolleri; ikinci tur; V6 şeması | Geçti |
+| Sahip, yetki, rol, üyelik, trigger | 137 satırlık `access.txt` kaynakta ve iki turda | Birebir aynı |
+| DDL koruması | Kilitsiz DDL (sahip ve superuser), yalnızca shared kilit, sahibin korumayı kapatması | Hepsi reddedildi; exclusive kilitle DDL çalıştı |
+| Audit | `UPDATE`, `DELETE`, `TRUNCATE`: runtime, coordinator ve superuser | 9 denemenin 9'u reddedildi (superuser'ı trigger durdurdu) |
+| Runtime | `grade` okuma, `grade_audit` ekleme | Çalıştı |
+| Coordinator | 12 tabloda sıralı `SHARE ROW EXCLUSIVE` kilidi; audit'e ekleme | Kilit alındı; ekleme reddedildi |
+| Bağlantı hesabı | `SET ROLE` olmadan okuma; sahip rolüne geçme | Reddedildi |
+| Yedek kaydında 10 fark | Event trigger yok veya kapalı; koruma fonksiyonunun sahibi, içeriği, yetkisi; tablo sahibi; audit yetkisi; audit trigger'ı kapalı; üyelik seçeneği; sahipsiz eski kayıt | Araç 10'unda da durdu |
+| Sunucudaki rol farkı | Login izni, bağlantı sınırı, `ADMIN` seçeneği, rol ayarı | Araç 4'ünde de durdu; düzeltilince geçti |
+| `CHECK` listesi | 15 satırın her biri tek tek çıkarıldı; bir satırın sınırı 101 yapıldı | Araç 16 denemede de durdu |
+| Rollerin olmadığı ayrı sunucu | Roller yokken, sonra oluşturulunca | Önce durdu, veritabanı oluşmadı; sonra geçti |
+| Yedek kullanıcısının adı farklı sunucu | Ayrı sahipli yedek | Geri alındı, tablo kalmadı |
+| Veritabanının bağlantı sınırı farklı | Sınırı 7 olan kaynak | Araç durdu |
+| Uygulama, geri yüklenen veritabanıyla | Açılış ve yeni migration | `/health` 200, anonim istek 401, 7 migration doğrulandı; ikinci kopyada yeni migration uygulandı |
+
+### 15 `CHECK` farkının incelemesi, 24 Aralık 2026
+
+Mert, #101'in v2 fingerprint'inin geri yüklemeden sonra değiştiğini bildirdi. Bunu kendi ortamımda, #101'in değiştirilmemiş koduyla ve bu aracın kendi yedeğiyle yeniden ürettim.
+
+| | v2 fingerprint (SHA-256) |
+| --- | --- |
+| Kaynak (#101'deki sabit değerle aynı) | `239b176df3be595babc02042f6df137515c524c6ae08b309b61843a2af9b8e5b` |
+| Birinci geri yükleme | `64de63a6d2cd6340f295d4c5b4ce009fff69ddb6edea8cfa0bf56d618c82b992` |
+| İkinci geri yükleme | Birinciyle aynı |
+
+İki metin arasında tam 15 satır farklı ve hepsi `CHECK` kısıtı. Diğer 107 kısıt ve `access.txt` satırlarının tamamı aynı.
+
+| No | Kısıt | Tür | Durum |
+| --- | --- | --- | --- |
+| 1 | `account.ck_account_role` | Liste | Kabul edildi (23 Aralık) |
+| 2 | `account.ck_account_status` | Liste | Kabul edildi |
+| 3 | `course.ck_course_status` | Liste | Kabul edildi |
+| 4 | `course_offering.ck_offering_status` | Liste | Kabul edildi |
+| 5 | `student.ck_student_status` | Liste | Kabul edildi |
+| 6 | `grade.grade_status_check` | Liste | **Onay bekliyor** |
+| 7 | `grade.grade_draft_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 8 | `grade.grade_published_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 9 | `grade_audit.grade_audit_action_check` | Liste | **Onay bekliyor** |
+| 10 | `grade_audit.grade_audit_old_status_check` | Liste | **Onay bekliyor** |
+| 11 | `grade_audit.grade_audit_new_status_check` | Liste | **Onay bekliyor** |
+| 12 | `grade_audit.grade_audit_old_draft_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 13 | `grade_audit.grade_audit_new_draft_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 14 | `grade_audit.grade_audit_old_published_value_check` | Sayı aralığı | **Onay bekliyor** |
+| 15 | `grade_audit.grade_audit_new_published_value_check` | Sayı aralığı | **Onay bekliyor** |
+
+Yalnızca iki tür dönüşüm var. Tam metinler [known_check_rewrites.tsv](tools/known_check_rewrites.tsv) dosyasında.
+
+- **Liste (9 kısıt):** Tür dönüşümü dizinin tamamı yerine her elemana yazılıyor. Örnek: `(ARRAY['ACTIVE'::character varying, …])::text[]` yerine `ARRAY[('ACTIVE'::character varying)::text, …]`. Değerler aynı.
+- **Sayı aralığı (6 kısıt):** İç içe `AND` parantezi düzleşiyor: `((a AND b) AND c)` yerine `(a AND b AND c)`. Sınırlar aynı.
+
+**Davranış:** Her kısıtın eski ve yeni metni aynı değerlerle denendi: izin verilen değerler, `NULL`, `NaN`, sonsuz, sınırın hemen altı ve üstü, fazla ondalık, büyük-küçük harf, boşluk ve Türkçe `İ`. **390 denemenin 390'ı aynı sonucu verdi** (286 ret, 104 kabul). İşlevsel fark bulunmadı.
+
+### Arda'nın kararı ve #110 ile iş bölümü, 25 Aralık 2026
+
+[Arda 24 Aralık'ta karar verdi](https://github.com/mert494/student-information-system/pull/101#issuecomment-8041443197): provisioning fingerprint'i değişmeyecek ve geri yüklenen veritabanını reddetmeye devam edecek. Geri yükleme için ayrı bir denetim gerekiyor: her `CHECK`, güvenilir kaynakla ve metin yerine anlam olarak karşılaştırılmalı. Bu denetimi [#110](https://github.com/mert494/student-information-system/pull/110) hazırladı; burada ikinci kez yazılmadı.
+
+| Konu | Bu araç (#106) | #110 |
+| --- | --- | --- |
+| Görev | Gerçek yedek ve geri yükleme | 15 `CHECK` dönüşümünün aynı anlama geldiğini gösterme |
+| Neyle karşılaştırır | Yedeğin kendi kaydıyla | Depodaki sabit v2 manifestiyle |
+| `CHECK` yöntemi | 15 satırlık listeyle birebir metin | PostgreSQL'in ifade ağacı |
+| Veri, sayaçlar, roller, üyelikler, bağlantı sınırları | Denetler | Kapsamı dışında veya yalnızca test verisinde |
+| Nerede çalışır | Compose projesindeki veritabanında | Yalnızca kendi oluşturduğu test veritabanında |
+
+İki PR'da ortak dosya yok. #110'un değiştirilmemiş kontrol kodu (`9d8658b`), bu aracın (`597b641`) yedekleyip geri yüklediği veritabanlarında denendi:
+
+| Deneme | Bu araç | #110 |
+| --- | --- | --- |
+| Normal yedek ve geri yükleme | Geçti | 25 `CHECK`'in 25'i eşdeğer; 15'inin metni farklı |
+| Listedeki 15 önceki ve sonraki metin | — | 15/15 birebir aynı; önceki metinlerin hepsi sabit manifestte de var |
+| Geri yüklemeden sonra bir sınır 101 yapıldı | Bu aşamada çalışmaz | Reddetti |
+| Yedekten **önce** kaynakta bir `CHECK` gevşetildi | **Geçti**, çünkü yedek de aynı kaydı taşıyor | Reddetti: kaynak, sabit manifestle aynı değil |
+
+Son satır iki aracın neden birlikte gerektiğini gösteriyor. Bu açık, denetim geri yüklemeye bağlanınca kapandı; aşağıda "Güvenilir manifest denetiminin bağlanması" bölümünde.
+
+**İnceleme durumu, 25 Aralık 2026:**
+
+- **Ahmet** bu aracı `597b641` için [onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6501463634). Windows PostgreSQL 18.7'de yedekleyip geri yükledi; 15 metin çifti kendi ölçümüyle aynı çıktı. 25 Aralık'ta `2b4022b` için [yeniden onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6510253691) ve F106-1'i kapattı. Zamanlanmış yedek, makine dışı kopya, RPO/RTO ve sonradan bağlanan manifest denetimi onayın dışında.
+- **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Düzeltmeyi [#113](https://github.com/mert494/student-information-system/pull/113)'te (`5d9f7dd`) aynı gün [onayladı](https://github.com/mert494/student-information-system/pull/113#issuecomment-8073589307); Ahmet de gerçek bir Windows PostgreSQL 18.7 geri yüklemesiyle [onayladı](https://github.com/mert494/student-information-system/pull/113#pullrequestreview-6510253020).
+- Ahmet'in bu araç için iki küçük önerisi vardı. **F106-1** (`bc` yoksa süre boş kalıyor) düzeltildi ve kapandı, aşağıda. Kimlik sayacı hatasının, sorunun kaynakta da olduğunu söylemesi önerisi açık.
+
+**Arda'nın #106 için kabul şartları** ([25 Aralık](https://github.com/mert494/student-information-system/pull/106#issuecomment-8048393871)). Görev ayrımını doğru buldu; araç tek başına uçtan uca kabul sayılmıyor.
+
+| No | Şart | Durum | Kim |
+| --- | --- | --- | --- |
+| 1 | #110'daki F110-1 düzelir: beklenen özet manifestten bağımsız sabitlenir, ikisi birlikte değiştirilince reddedilir | Tamam: [#113](https://github.com/mert494/student-information-system/pull/113) (`5d9f7dd`), Arda ve Ahmet onayladı | — |
+| 2 | #110'un denetimi, geri yüklemeden sonra **gerçek hedefte** çalışır. Yalnızca okur; başarısızsa geri yükleme başarısız sayılır | **Bağlandı** ve denendi (aşağıda). Yeni HEAD'in incelemesi bekleniyor | Arda, Ahmet |
+| 3 | 15 `CHECK` onaylı manifestle eşdeğer, diğer bütün metadata birebir aynı | Her geri yüklemede denetleniyor; 2. şarttaki incelemeye bağlı | Arda, Ahmet |
+| 4 | Nihai birleşik kaynakta Windows PostgreSQL 18.7 ile QA tekrarı | Ahmet #113'ü ve [#117](https://github.com/mert494/student-information-system/pull/117)'yi Windows'ta ayrı ayrı denedi. Denetim bağlı araçla yapılmadı | Ahmet |
+
+Ahmet'in `2b4022b` onayı denetimin bağlanmasını kapsamaz; yeni HEAD ayrıca incelenmelidir.
+
+### F106-1 düzeltmesi, 25 Aralık 2026
+
+**Sorun:** Araç süreyi `bc` ile hesaplıyordu. `bc` yoksa `seconds=` boş kalıyor, komut yine başarılı bitiyordu. **Düzeltme:** Süre artık milisaniye olarak ve yalnızca kabuk aritmetiğiyle hesaplanıyor. Yedek süresi artık container'ı bulma adımını da içeriyor; başka bir davranış değişmedi.
+
+| Deneme (V1–V7 şeması, 50.000 sentetik öğrenci) | Önceki araç | Düzeltilmiş araç |
+| --- | --- | --- |
+| `bc` olmadan yedek | `seconds=` boş | 0,715 sn (dış saat 0,728) |
+| `bc` olmadan geri yükleme, 3 tur | `seconds=` boş | 1,360 / 1,459 / 1,413 sn (dış saat 1,375 / 1,474 / 1,428) |
+| `date` nanosaniye vermiyor | — | İş başlamadan durur; klasör ve veritabanı oluşmaz |
+| Koşu sırasında saat geri alındı | — | Geri yükleme geçer, süre `invalid(clock moved back)` yazılır |
+| Var olan hedef, bozuk yedek | — | İkisi de reddedildi |
+
+Süre hesabı Git Bash'te (`bc` yok) ve Türkçe yerel ayarla da doğru çıktı. Bölüm 10'daki süreler aracın dışındaki bir saatle ölçüldüğü için bu hatadan etkilenmedi.
+
+### Güvenilir manifest denetiminin bağlanması, 25 Aralık 2026
+
+`restore` artık son adım olarak [sis_restore_check.py](tools/sis_restore_check.py) dosyasını çalıştırır. Aracın önceki kontrolleri değişmedi ve bu adımdan önce çalışır.
+
+- **Neyle karşılaştırır:** Depodaki sabit v2 manifestiyle. Yedekten yalnızca kaynak veritabanının yerel ayarı (locale) okunur.
+- **Kanıt kodu #113'ündür, kopyalanmadı.** Denetleyici ve sorguları bir checkout'tan okunur; dört dosyanın SHA-256 özeti sabittir. Manifestin özetini #113'ün kendisi sabitler.
+- **`CHECK` tanımları:** PostgreSQL, manifestteki metinleri `postgres` veritabanında geçici tablolara yazar ve işlem geri alınır. Oluşan ifade ağaçları, geri yüklenen veritabanındakilerle karşılaştırılır. Geri kalan bütün metadata manifestle birebir aynı olmalıdır.
+- **Salt okunur:** Geri yüklenen veritabanı yalnızca okunur.
+- **Fail-closed:** Denetim çalışamayacaksa veritabanı hiç oluşturulmaz. Denetim başarısızsa komut hata koduyla biter ve `OK restore` yazmaz. Atlama seçeneği yoktur.
+- **Provisioning:** Değişmedi. Geçen bir veritabanı da provisioning hedefi değildir.
+
+#113 bu dosyalarla aynı branch'te olmadığı sürece checkout'un yeri `SIS_RESTORE_CHECK_ROOT` ile verilir ([runbook](S4_Docker_Runbook.md), bölüm 6).
+
+**Prova:** Tek kullanımlık iki PostgreSQL 18.7 sunucusu, 20.000 sentetik öğrenci, [#117](https://github.com/mert494/student-information-system/pull/117) kaynağının (`84f42c6`) test şeması, #113 `5d9f7dd`. **30 kontrolün 30'u beklendiği gibi.** Önceki araç `2b4022b`.
+
+| Deneme | Önceki araç | Yeni araç |
+| --- | --- | --- |
+| Normal geri yükleme ve ikinci tur | Geçti | Geçti: 25 `CHECK` eşdeğer, 15 metin farklı |
+| Yedekten **önce** 4 `CHECK` bozuldu: iki sınır gevşetildi, biri silindi, biri `COALESCE` ile sarıldı | 4'ünü de **kabul etti** | 4'ünü de reddetti |
+| Yedekten önce audit trigger'ı veya DDL koruması kapatıldı, `PUBLIC`'e not okuma yetkisi verildi, sütun eklendi, yabancı anahtar silindi | 5'ini de **kabul etti** | 5'ini de reddetti |
+| Geri yüklemeden sonra bir sınır 101 yapıldı | — | Denetim reddetti |
+| Yerel ayarı farklı sunucu | **Kabul etti** | Reddetti |
+| Denetleyici değiştirilmiş veya yok; manifest ve checksum'ı birlikte değiştirilmiş; `python3` yok | — | 4'ünde de veritabanı oluşturulmadan durdu |
+| Var olan hedef, yanlış ad, bozuk yedek, geride kalmış kimlik sayacı | — | Önceki kontroller 4'ünde de durdurdu |
+
+- **Salt okunurluk:** Sunucu logunda bu veritabanına giden 45 komutun hepsi `begin`, `set`, `select` veya `rollback`; hiçbiri yazma işlemi başlatmadı. Kataloglar ve satırlar önce ve sonra aynı.
+- **Manifest metni ile migration'ların oluşturduğu kısıtlar:** 25'inin 25'i eşdeğer.
+- **Süre:** Denetim tek başına 0,70–0,74 sn sürdü.
+
+**Sonuçları:**
+
+- **Güvenilir manifestten farklı hiçbir şema artık `OK restore` vermez.** V6 veritabanı, Compose'un varsayılan `sis_local` kullanıcısıyla kurulan V7 veritabanı ve sunucudaki fazladan bir rol ayrıca denendi; üçü de reddedildi, önceki araç üçünü de kabul etmişti. Veri yüklenmiş ve yedekle aynı olabilir, ama kabul edilmez.
+- **Arda'nın onayladığı ayrı uygulama hesabı manifestte yok.** Bu hesap eklenince yeni araç yedeği reddetti; fark yalnızca üç satır: rol, `CONNECT` yetkisi ve üyelik. Gerçek hedef kurulmadan önce manifest güncellenmeli, sonra #113'teki ve bu araçtaki sabit özetler yeni bir incelemeyle yenilenmelidir.
+
+**Kanıt:** Barış'ın makinesinde `sis-closeout-evidence-20261225/restore-check-5d9f7dd` (depoda değil; dump, parola veya token içermez).
+
+**Sınırlar:**
+
+- Denetim şemayı ve yetkileri kapsar, verinin doğruluğunu değil. Satırlar yalnızca yedeğin kendi kaydıyla karşılaştırılır; dump ve kayıtlar birlikte, tutarlı biçimde değiştirilmişse veri farkı yakalanmaz. Bunun için makine dışı kopya veya imzalı özet gerekir. Kabul için E3/E5 kimlik kanıtı ayrıca gerekir.
+- Windows'ta (Git Bash) yalnızca kaynak dosyalarının denetimi denendi; geri yükleme denenmedi.
+- v2 fingerprint geri yüklenen veritabanını reddeder; Arda'nın kararına göre bu değişmeyecek.
+- Araç migration kilidini almaz. Event trigger dump'ın son maddesi olduğu için yükleme kilitsiz tamamlanır. Bu yüzden backend, yükleme bitmeden bu veritabanına bağlanmamalıdır (bölüm 4).
+- Nesnelerin birden çok sahibi varsa yeni sunucudaki yedek kullanıcısının adı aynı olmalıdır. Değilse yükleme geri alınır.
+- `ALTER DATABASE … SET` ayarları taşınmaz. Varsa araç farkı gösterir ve durur.
+
+**Yapılmadı:** Gerçek kaynak ve gerçek hesapla deneme.
+
+**Kanıt:** Barış'ın makinesinde `sis-s414-evidence/v7-20261224` (depoda değil, dump içermez).
+
+## 10. RTO kanıtı, 25 Aralık 2026
+
+**Hedef:** 4 saat. **Sonuç:** Teknik adımlar 13–33 saniye sürdü. Operasyonel RTO **henüz kanıtlanmadı**.
+
+**26 Aralık düzeltmesi:** Bu bölümdeki ve bölüm 9 ile 11'deki süreler WSL saatiyle ölçüldü. Bu makinede WSL saati Windows'a göre yaklaşık %8 yavaş ilerliyor ve ara sıra 2–3 saniye atlayarak düzeliyor; süreler birkaç saniye sapmış olabilir. Hedefe göre sonuç değişmez. Güncel araç ve [#117](https://github.com/mert494/student-information-system/pull/117) kaynağıyla, Windows saatiyle yapılan ölçüm ayrı belgede: [backup/restore kanıtı](S4-14_Restore_Evidence.md).
+
+Teknik ölçüm ile operasyonel kabul ayrı tutulur; biri diğerinin yerine geçmez:
+
+| Hedef | Teknik ölçüm (izole, sentetik veri) | Operasyonel kabul |
+| --- | --- | --- |
+| RTO ≤ 4 saat | Geri yükleme aracı 3,5–20,8 sn; boş sunucudan doğrulanmış servise 13,4–33,1 sn | **Yok.** Gerçek ortamda, fark etme ve karar süresini de içeren bir tatbikat gerekir |
+| RPO ≤ 24 saat (bölüm 11) | Kısaltılmış aralıkta kayıp 16,0 sn; bir yedek eksikken 28,3 sn | **Yok.** Zamanlanmış yedeğin en az 7 günlük kaydı gerekir |
+
+Aracın yazdığı `seconds=` yalnızca o komutun süresidir, RTO değildir.
+
+Ölçümler `597b641` sürümündeki araçla, yani manifest denetimi eklenmeden önce yapıldı; denetim küçük veriyle yaklaşık 0,7 sn ekliyor, büyük veriyle yeniden ölçülmedi. Uygulama, [hosted Playwright belgesinin](S4-06_Hosted_Runner_Evaluation.md) 8. bölümündeki birleşik kaynaktan derlendi. Veri sentetik, V1–V7 şeması. Her turda **yeni ve boş bir PostgreSQL sunucusu** açıldı, roller kuruldu, yedek yüklendi, uygulama yeni JWT anahtarıyla başlatıldı ve kontroller yapıldı.
+
+| Veri | Veritabanı | Yedek dosyası | Yedek alma | Geri yükleme aracı | Boş sunucudan doğrulanmış servise |
+| --- | --- | --- | --- | --- | --- |
+| 200 öğrenci, 1.000 not (3 tur) | 11 MB | 0,13 MB | 1,3–1,5 sn | 3,5–3,8 sn | 13,4–14,0 sn |
+| 10.000 öğrenci, 100.000 not (3 tur) | 103 MB | 6,6 MB | 3,9–6,8 sn | 7,1–8,0 sn | 17,3–21,0 sn |
+| 50.000 öğrenci, 500.000 not, 1,5 milyon audit kaydı (2 tur) | 477 MB | 35 MB | 14,8–15,0 sn | 20,7–20,8 sn | 31,0–33,1 sn |
+
+**Süreye dahil olmayanlar:** kesintinin fark edilmesi, karar, yedeğin makine dışından getirilmesi, yeni makine ve imajların hazırlanması. 4 saatin büyük bölümü bu adımlara kalıyor; süreleri ancak gerçek ortamdaki bir tatbikatla ölçülebilir.
+
+### Tutarlılık
+
+Karşılaştırma, araçtan bağımsız ayrı bir sorguyla yapıldı. Sekiz turda da aynı sonuç çıktı:
+
+| Konu | Kaynak | Geri yüklenen |
+| --- | --- | --- |
+| Tablo içeriği (satır sayısı ve hash) | 13 tablo | Aynı¹ |
+| Sahipsiz kayıt (yabancı anahtarlar) | 12 kontrol | Hepsi 0 |
+| Kısıtlar | 122 | 107'si aynı, 15'i bilinen `CHECK` metni (bölüm 9) |
+| Sütun ve indeks | 76 ve 25 | Aynı |
+| Trigger, event trigger, fonksiyon | 1, 1, 2 | Aynı |
+| Sahipler ve yetkiler (ACL) | 27 ve 264 | Aynı |
+| Roller ve üyelikler | 6 ve 3 | Aynı |
+| Kimlik sayaçları | 11 | Aynı¹ |
+| Servis | — | `/health` 200, kimliksiz istek 401, eski token 401, giriş 200, öğrencinin yayımlanmış notları öncekiyle aynı |
+
+¹ Tek fark, kontrol için yapılan girişin eklediği oturum kaydıdır.
+
+100 MB'lık turun veritabanı #110'un değiştirilmemiş koduyla (`9d8658b`) da denetlendi: 25 `CHECK`'in 25'i eşdeğer, 15'inin metni farklı. Bu deneme elle yapıldı; denetim o günden sonra araca bağlandı (bölüm 9).
+
+**Bulunan sınır:** Araç bir tablonun içerik hash'ini tek parça metin üzerinden hesaplıyor. Bir tablonun metni 1 GiB'ı geçerse yedek hata koduyla durur ve geçerli bir yedek oluşmaz. En büyük denememizde en büyük tablo yaklaşık 150 MB'tı (1,5 milyon audit kaydı). Bugün için engel değil; veri çok büyürse araç değiştirilmelidir.
+
+## 11. RPO kanıtı, 25 Aralık 2026
+
+**Hedef:** 24 saat. **Sonuç:** Yöntem doğru çalışıyor. Operasyonel RPO **kanıtlanmadı**, çünkü zamanlanmış yedek hiç çalıştırılmadı.
+
+Aralık kısaltılarak denendi: saniyede yaklaşık 17 kayıt eklenirken 15 saniyede bir yedek alındı, sonra veritabanı aniden öldürüldü.
+
+| Durum | Ölçülen kayıp | Üst sınır |
+| --- | --- | --- |
+| Son yedek kullanıldı | 16,0 sn | 16,4 sn (bir aralık ve yedek süresi) |
+| Son yedek yok, bir önceki kullanıldı | 28,3 sn | 31,9 sn (iki aralık ve yedek süresi) |
+
+**12 saatlik plana uygulanışı:**
+
+- Her yedek zamanında alınırsa kayıp en fazla 12 saat ve yedek süresidir. Hedef tutar.
+- **Bir yedek kaçarsa** kayıp 24 saati yedek süresi kadar aşabilir. Kaçan yedek bu yüzden sıradaki saat beklenmeden elle alınmalıdır.
+
+`age` komutu bu kuralı destekliyor:
+
+| Son yedek | Komutun sonucu |
+| --- | --- |
+| 11,9 saatlik | Geçti |
+| 12,1 ve 23,9 saatlik | Uyarı: hemen yedek al |
+| 24,1 saatlik | Hata: RPO aşıldı |
+| En yenisi bozuk, önceki 13 saatlik | Bozuk olanı atladı, uyarı verdi |
+| En yenisi bozuk, önceki 25 saatlik | Hata |
+
+## 12. 12 saatlik işletme planı
+
+**Durum: plan. Başlatılmadı.** Gerçek bir hedef ve B-K2, B-K4 kararları gerekiyor.
+
+| Konu | Öneri | Durum |
+| --- | --- | --- |
+| Aralık | 12 saat | PO'ya uygun |
+| Saatler | Her gün 02:00 ve 14:00 (Türkiye saati) | Öneri |
+| Sorumlu | Barış; yedek kişi [TODO] | Öneri |
+| Yöntem | `backup`, `verify`, ikinci kopya, `age` (runbook bölüm 5) | Komutlar denendi; ikinci kopya denenmedi |
+| Zamanlayıcı | WSL içinde kurulmaz; WSL boşta kapanınca saat kaçar | B-K4 açık |
+| Kaçan veya başarısız yedek | 2 saat içinde elle tekrar; olmazsa Mert'e haber | Öneri |
+| İkinci kopya | Makine dışında, şifreli | B-K2 açık |
+| Saklama | 7 gün, 14 yedek. Araç yedek silmez; silme elle ve onayla | Öneri |
+| Tatbikat | Ayda bir ve her yeni migration'dan önce geri yükleme | Öneri |
+
+**Planlanan ve kanıtlanan:**
+
+| Konu | Plan | Kanıt |
+| --- | --- | --- |
+| Yedek alma ve doğrulama | Var | Var (izole) |
+| Geri yükleme ve tutarlılık | Var | Var (izole) |
+| 12 saatte bir düzenli yedek | Var | **Yok** |
+| Makine dışı kopyadan geri dönüş | Var | **Yok** |
+| Gerçek kesintide RTO | Var | **Yok** |
+
+RPO'nun işletmede sağlandığını göstermek için en az 7 gün kesintisiz kayıt öneriyorum. Kayıt, her yedekten sonra doldurulur:
+
+| Planlanan saat | Başlangıç (UTC) | Bitiş (UTC) | Yedek klasörü | `verify` | İkinci kopya | `age` | Not |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | |
+
+## 13. PO'nun istediği kanıtlar
+
+Zaman damgaları, geri yükleme süresi, veri bütünlüğü, okunabilirlik, ortam ve commit tek belgede: [backup/restore kanıtı](S4-14_Restore_Evidence.md), 26 Aralık 2026. Düzenli yedek kaydı, makine dışı kopya ve gerçek kesinti tatbikatı **yok**.
+
+**Kanıt, bölüm 10 ve 11:** Barış'ın makinesinde `sis-ops-evidence-20261225` (depoda değil; dump, parola ve token içermez).
