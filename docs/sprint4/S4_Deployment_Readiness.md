@@ -11,10 +11,10 @@ Buradaki sonuçlar izole test projelerinden ve sentetik veriden geliyor. Kullan�
 
 | No | Koşul | Bugünkü durum | Kim |
 | --- | --- | --- | --- |
-| D1 | Birleşik kaynak tek bir SHA olarak yayımlanır, CI'ı geçer | Aday var: [#116](https://github.com/mert494/student-information-system/pull/116) (`56f9962`), CI 15/15. Nihai SHA onayı yok | Mert |
-| D2 | INACTIVE derste 403 kuralı bu kaynakta olur; #110 düzeltmesi kabul edilir | Kural adayda var ([#111](https://github.com/mert494/student-information-system/pull/111)); #110 düzeltmesi [#113](https://github.com/mert494/student-information-system/pull/113)'te. İkisi de inceleme bekliyor | Arda, Ahmet |
-| D3 | Aynı SHA ile hosted Playwright koşusu geçer | NOT RUN | Barış; çalıştırma onayı Mert |
-| D4 | Backend imajı bu kaynaktan derlenir | #116 adayında derleniyor. #78 ve #83 tek başına düzeltilmedi (U1) | Barış (#78), Mert |
+| D1 | Birleşik kaynak tek bir SHA olarak yayımlanır, CI'ı geçer | Nihai aday [#117](https://github.com/mert494/student-information-system/pull/117) (`84f42c6`), CI 15/15; Arda ve Ahmet kendi kapsamlarında onayladı. Draft, merge onayı yok | Mert |
+| D2 | INACTIVE derste 403 kuralı bu kaynakta olur; #110 düzeltmesi kabul edilir | Tamam: kural adayda ([#111](https://github.com/mert494/student-information-system/pull/111)), #110 düzeltmesi [#113](https://github.com/mert494/student-information-system/pull/113)'te; ikisini de Arda ve Ahmet onayladı | — |
+| D3 | Aynı SHA ile hosted Playwright koşusu geçer | NOT RUN. Workflow Draft [#118](https://github.com/mert494/student-information-system/pull/118)'de hazır | Barış; çalıştırma onayı Mert |
+| D4 | Backend imajı bu kaynaktan derlenir | #117'de `*.ts` düzeltmesi var. Aynı düzeltme #78'de yayımlandı (`033c404`), incelemesi bekleniyor (U1) | Arda, Ahmet |
 | D5 | Hedef kaynaklar oluşturulur ve değerleri onaylanır (E3, E5) | Onay bekliyor | Mert, Arda |
 | D6 | Uygulama superuser olmadan çalışır | Denendi, çalışıyor. İki hesaplı düzen [onaylandı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763); fingerprint kaynağı uygulama hesabını henüz tanımıyor (U4) | Arda, Mert |
 | D7 | İlk ADMIN hesabı açılır | Provisioning CLI kapalı. Boş bir veritabanında hesap yoktur, kimse giriş yapamaz | Mert, Arda |
@@ -28,12 +28,14 @@ Buradaki sonuçlar izole test projelerinden ve sentetik veriden geliyor. Kullan�
 
 | No | Sorun | Denenen çözüm | Karar |
 | --- | --- | --- | --- |
-| U1 | #78 ve #83'teki `backend/Dockerfile`, Grade içeren kaynaktan imaj üretemiyor. Sözleşme testi `frontend/src/api/gradeContract.ts` dosyasını arıyor, Dockerfile yalnızca `sis.ts` dosyasını kopyalıyor | Tek satır: `COPY --from=frontend_contract *.ts /workspace/frontend/src/api/`. Ayrıntı aşağıda | Mert bu biçimi seçti ve #78 için Barış'ı görevlendirdi (mesaj, 25 Aralık). Kabul: Arda |
+| U1 | #78 ve #83'teki `backend/Dockerfile`, Grade içeren kaynaktan imaj üretemiyor. Sözleşme testi `frontend/src/api/gradeContract.ts` dosyasını arıyor, Dockerfile yalnızca `sis.ts` dosyasını kopyalıyor | Tek satır: `COPY --from=frontend_contract *.ts /workspace/frontend/src/api/`. Ayrıntı aşağıda | Mert bu biçimi seçti; #78'de yayımlandı (`033c404`). Arda #117'deki aynı satırı [onayladı](https://github.com/mert494/student-information-system/pull/117#issuecomment-8073592077), #78'in yeni HEAD'i inceleme bekliyor |
 | U2 | `compose.yaml` PostgreSQL'i `127.0.0.1:5432` üzerinden açıyor. S4-04 hedef denetimi (`s404_resource_witness.py`) açık port görünce hedefi reddediyor | Ek Compose dosyasında `ports: !reset []`; port kapandı, sistem çalıştı | Arda kapalı portu [doğru buldu](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763) |
 | U3 | Compose'un varsayılan veritabanı kullanıcısı `sis_local`. #101'in sabit güvenlik kaydı `postgres` adlı bootstrap kullanıcısını bekliyor | S4-04 hedefinde `POSTGRES_USER=postgres` | Arda bu hesabı yalnızca kurulum ve yönetim için [kabul etti](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763) |
 | U4 | Uygulama ve Flyway aynı hesabı kullanıyor; Compose'da bu hesap superuser | `SPRING_FLYWAY_USER` ve `SPRING_FLYWAY_PASSWORD` ile iki ayrı, superuser olmayan hesap. Kod değişmeden çalıştı | [Onaylandı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763), şartları [envanterin](S4-04_Resource_Inventory.md) 10. bölümünde |
 
-**U1 ayrıntısı, 25 Aralık:** Düzeltme commit'i `033c4046969ac3d83c699634ac45fb3e5b857dc7`, #78'in ucuna (`05090da`) dayanır ve #83 ile çakışmadan birleşir. [#112](https://github.com/mert494/student-information-system/pull/112) aynı satırı `gradeContract.ts` adıyla çözüyor; iki değişiklik **aynı satırda çakışır**, yalnızca biri alınmalıdır.
+**U1 ayrıntısı, 25 Aralık:** Düzeltme commit'i `033c4046969ac3d83c699634ac45fb3e5b857dc7`, 25 Aralık'ta #78'e gönderildi (CI 12/12) ve #83 ile çakışmadan birleşir. [#112](https://github.com/mert494/student-information-system/pull/112) aynı satırı `gradeContract.ts` adıyla çözüyor; iki değişiklik **aynı satırda çakışır**, yalnızca biri alınmalıdır. #78 seçildiği için #112'ye gerek kalmadı.
+
+**#117 ile karşılaştırma:** #117 aynı satırı geçici olarak taşıyor. İki `backend/Dockerfile` byte düzeyinde aynıdır (SHA-256 `e739d9e7…`), bu yüzden bu dosyada çakışma çıkmaz ve satır ikinci kez eklenmemelidir. #78 ile #117 birleştirilirse yalnızca `S4-03_RUNTIME.md` ve `frontend/nginx.conf` dosyalarında, düzeltmeden bağımsız eski iki çakışma kalır.
 
 | Kaynak | Dockerfile | İmaj derlemesi |
 | --- | --- | --- |
