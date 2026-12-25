@@ -187,7 +187,7 @@ class InventoryTests(unittest.TestCase):
     def test_current_combination_preserves_historical_counts_and_explicit_overrides(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);fixture(root,'combined-s404-e6-v1-v7');value=ci.inventory(root)
-            self.assertEqual(11,len(value['profiles']));self.assertEqual(188,value['expected'])
+            self.assertEqual(11,len(value['profiles']));self.assertEqual(195,value['expected'])
             self.assertEqual(26,value['definitions'][DEMO]['expected']);self.assertEqual(9,value['definitions']['runtime-persistence-it']['expected'])
             self.assertEqual(126,CONTRACT['snapshots']['combined-runtime-v1-v6']['expected'])
             self.assertEqual(24,CONTRACT['profiles'][DEMO]['expected']);self.assertEqual(8,CONTRACT['profiles']['runtime-persistence-it']['expected'])

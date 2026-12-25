@@ -253,4 +253,75 @@ class GradeHttpPersistenceCheck {
         for(String method:List.of("POST","PATCH"))json(request(method,path(),"{\"value\":70}",instructor),403);
         json(request("POST",path()+"/publish","{\"version\":0}",instructor),403);var response=put("{\"value\":70}");json(response,201);assertEquals("no-store",response.headers().firstValue("Cache-Control").orElseThrow());
     }
+    void deactivate() {
+        assertEquals(1,jdbc().sql("update course_offering set status='INACTIVE' where id=:id").param("id",offering).update());
+    }
+    List<String> stored() {
+        return List.of(
+            jdbc().sql("select coalesce(jsonb_agg(to_jsonb(g) order by g.id),'[]'::jsonb)::text from grade g where registration_id=:r").param("r",registration).query(String.class).single(),
+            jdbc().sql("select coalesce(jsonb_agg(to_jsonb(a) order by a.id),'[]'::jsonb)::text from grade_audit a join grade g on g.id=a.grade_id where g.registration_id=:r").param("r",registration).query(String.class).single());
+    }
+    void unchangedDenial(List<String> before,HttpResponse<String> response) {
+        assertAll("INACTIVE mutation must return403 and preserve all Grade/version/audit fields",
+            ()->assertEquals(403,response.statusCode(),response.body()),
+            ()->assertEquals("FORBIDDEN",JSON.readTree(response.body()).get("code").stringValue()),
+            ()->assertEquals(before,stored()));
+    }
+    @Test void inactiveOfferingCreateMustReturn403WithoutWrites() throws Exception {
+        var before=stored();deactivate();unchangedDenial(before,put("{\"value\":70}"));
+    }
+    @Test void inactiveOfferingUpdateMustReturn403WithoutWrites() throws Exception {
+        create();var before=stored();deactivate();unchangedDenial(before,put("{\"value\":80,\"version\":0}"));
+    }
+    @Test void inactiveOfferingPublishMustReturn403WithoutWrites() throws Exception {
+        create();var before=stored();deactivate();unchangedDenial(before,publish(0));
+    }
+    @Test void inactiveOfferingRepublishMustReturn403WithoutWrites() throws Exception {
+        create();json(publish(0),200);json(put("{\"value\":80,\"version\":1,\"reason\":\"Synthetic PO correction\"}"),200);
+        var before=stored();deactivate();unchangedDenial(before,publish(2));
+    }
+    @Test void inactiveOfferingKeepsPublishedSnapshotAndAllGradeAuditHistory() throws Exception {
+        create();json(publish(0),200);json(put("{\"value\":80,\"version\":1,\"reason\":\"Synthetic PO correction\"}"),200);
+        var before=stored();var visible=own(student);assertEquals(70,visible.get(0).get("value").intValue());
+        deactivate();assertEquals(visible,own(student));assertEquals(0,own(otherStudent).size());assertEquals(before,stored());assertEquals(3,audits());
+    }
+    int waitingOn(int blocker,String query) {
+        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
+        while(true) {
+            var pid=jdbc().sql("select pid from pg_stat_activity where datname=current_database() and :blocker=any(pg_blocking_pids(pid)) and query like :query")
+                .param("blocker",blocker).param("query",query).query(Integer.class).optional();
+            if(pid.isPresent())return pid.get();
+            if(System.nanoTime()>deadline)throw new AssertionError("Expected real PostgreSQL lock wait: "+query);
+            Thread.onSpinWait();
+        }
+    }
+    @Test void committedDeactivationWhileGradeWaitsIsRecheckedBeforeMutation() throws Exception {
+        create();json(publish(0),200);var before=stored();
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor();var block=db.bean(DataSource.class).getConnection();var statement=block.createStatement()) {
+            block.setAutoCommit(false);
+            try {
+                var result=statement.executeQuery("select pg_backend_pid()");assertTrue(result.next());int pid=result.getInt(1);result.close();
+                statement.executeUpdate("update course_offering set status='INACTIVE' where id="+offering);
+                var write=pool.submit(()->put("{\"value\":80,\"version\":1,\"reason\":\"Synthetic concurrent correction\"}"));
+                waitingOn(pid,"select status from public.course_offering%");
+                block.commit();unchangedDenial(before,write.get(15,TimeUnit.SECONDS));assertEquals(70,own(student).get(0).get("value").intValue());
+            } finally {block.rollback();}
+        }
+    }
+    @Test void gradeOfferingLockSerializesConcurrentDeactivationUntilMutationCommits() throws Exception {
+        create();
+        try(var pool=Executors.newVirtualThreadPerTaskExecutor();var block=db.bean(DataSource.class).getConnection();var statement=block.createStatement()) {
+            block.setAutoCommit(false);
+            try {
+                var result=statement.executeQuery("select pg_backend_pid()");assertTrue(result.next());int pid=result.getInt(1);result.close();
+                statement.executeQuery("select id from enrollment where id="+registration+" for update").close();
+                var write=pool.submit(()->put("{\"value\":80,\"version\":0}"));
+                int gradePid=waitingOn(pid,"select course_offering_id from public.enrollment%");
+                var deactivate=pool.submit(()->jdbc().sql("update course_offering set status='INACTIVE' where id=:id").param("id",offering).update());
+                waitingOn(gradePid,"update course_offering set status=%");
+                block.commit();json(write.get(15,TimeUnit.SECONDS),200);assertEquals(1,deactivate.get(15,TimeUnit.SECONDS));
+                assertEquals(2,audits());var before=stored();unchangedDenial(before,publish(1));assertEquals(80,get().get("draftValue").intValue());
+            } finally {block.rollback();}
+        }
+    }
 }
