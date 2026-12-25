@@ -28,12 +28,15 @@ public class GradeService {
         tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         read=new TransactionTemplate(manager);read.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);read.setReadOnly(true);read.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     }
-    private AccountPrincipal scope(Authentication actor,Long offering) {
+    private AccountPrincipal scope(Authentication actor,Long offering,boolean mutation) {
         jdbc.sql("SET LOCAL ROLE sis_grade_runtime").update();
         var current=authorization.requireCurrent(actor);
         if(current.role()!=AccountRole.INSTRUCTOR || current.instructorId()==null)throw denied();
-        if(jdbc.sql("select id from public.course_offering where id=:offering and instructor_id=:instructor for share")
-                .param("offering",offering).param("instructor",current.instructorId()).query(Long.class).optional().isEmpty())throw denied();
+        String status=jdbc.sql("select status from public.course_offering where id=:offering and instructor_id=:instructor for share")
+                .param("offering",offering).param("instructor",current.instructorId()).query(String.class).optional().orElseThrow(GradeService::denied);
+        // #60/8046418822. The same row lock blocks concurrent status/assignment
+        // changes until this transaction ends; check before Registration/Grade writes.
+        if(mutation && !"ACTIVE".equals(status))throw denied();
         return current;
     }
     private void registration(Long offering,Long registration,boolean lock) {
@@ -54,12 +57,12 @@ public class GradeService {
                     rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("updated_at").toInstant(),rs.getTimestamp("published_at")==null?null:rs.getTimestamp("published_at").toInstant())).optional().orElse(null);
     }
     public InstructorGradeResponse get(Authentication actor,Long offering,Long registration) {
-        return tx.execute(s->{scope(actor,offering);registration(offering,registration,false);var result=grade(registration,false);
+        return tx.execute(s->{scope(actor,offering,false);registration(offering,registration,false);var result=grade(registration,false);
             if(result==null)throw failure(ApiFailure.Kind.NOT_FOUND);return result;});
     }
     public Mutation upsert(Authentication actor,Long offering,Long registration,GradeUpsertRequest request) {
         return tx.execute(s->{
-            var current=scope(actor,offering);
+            var current=scope(actor,offering,true);
             // Nonlocking intent observation only, AFTER authorized Offering scope.
             // Authoritative absence/version checks and all writes remain below the
             // Registration lock. Existing-Grade requests never become create intent
@@ -91,7 +94,7 @@ public class GradeService {
         });
     }
     public InstructorGradeResponse publish(Authentication actor,Long offering,Long registration,GradePublicationRequest request) {
-        return tx.execute(s->{var current=scope(actor,offering);registration(offering,registration,true);var before=grade(registration,true);
+        return tx.execute(s->{var current=scope(actor,offering,true);registration(offering,registration,true);var before=grade(registration,true);
             if(before==null)throw failure(ApiFailure.Kind.NOT_FOUND);checkVersion(before,request.version());
             if(before.status().equals("PUBLISHED"))throw failure(ApiFailure.Kind.INVALID_STATE);
             var now=clock.instant();var next=restore(before).publish(request.version(),current.accountId(),now);update(before,next,now);
