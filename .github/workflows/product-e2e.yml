@@ -82,6 +82,7 @@ jobs:
           java -version
           (cd frontend && npx --no-install playwright --version)
       # Traces hold session tokens and typed passwords. The product suites have them off; this suite would keep one on failure.
+      # A failed step also prints the typed value, so the product suites write to the job log through the --redact filter.
       - name: Synthetic harness, then its negative control
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         working-directory: source/frontend
@@ -95,14 +96,14 @@ jobs:
         working-directory: source/frontend
         env:
           SIS_PRODUCT_E2E_DISPOSABLE: CREATE_NEW_ONLY
-        run: SIS_PRODUCT_E2E_RUN_ID="$RUN_KEY-anon" npm run test:e2e:product
-      # The pinned source fixes the case list. The evidence step rejects a list without the INACTIVE CourseOffering case.
+        run: SIS_PRODUCT_E2E_RUN_ID="$RUN_KEY-anon" npm run test:e2e:product 2>&1 | python3 -uB "$GITHUB_WORKSPACE/pilot/scripts/hosted_e2e_evidence.py" --redact
+      # The pinned source fixes the case list. The evidence step fails unless the exact INACTIVE CourseOffering case is in it.
       - name: Grade product suite
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         working-directory: source/frontend
         env:
           SIS_GRADE_E2E_DISPOSABLE: CREATE_NEW_ONLY
-        run: SIS_GRADE_E2E_RUN_ID="$RUN_KEY-grade" npm run test:e2e:grade
+        run: SIS_GRADE_E2E_RUN_ID="$RUN_KEY-grade" npm run test:e2e:grade 2>&1 | python3 -uB "$GITHUB_WORKSPACE/pilot/scripts/hosted_e2e_evidence.py" --redact
       - name: Bind the evidence to the pinned commit and select files for upload
         id: evidence
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}

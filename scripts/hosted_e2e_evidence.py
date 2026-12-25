@@ -1,8 +1,10 @@
 """Issue #64. Last step of the hosted Playwright pilot.
 
 Product evidence is judged by the reviewed verifier of the tested source, called here with the pinned SHA;
-this file adds no second verifier. It also checks the synthetic reports and copies only known report files.
-The repository is public, so one file that looks like it holds a credential, or any browser recording, blocks the whole upload.
+this file adds no second verifier. It also checks the synthetic reports.
+The repository is public. Only the reviewed result files are copied, and of run.json only the fields in RUN_FACTS: server logs,
+addresses, container IDs and paths stay on the runner. One file that looks like it holds a credential, or any browser recording,
+blocks the whole upload. With --redact this file is a filter for the job log, which GitHub publishes as well.
 """
 import argparse
 import hashlib
@@ -15,14 +17,16 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-KNOWN_FILES = ('run.json', 'execution.json', 'results.json', 'junit.xml', 'source.json',
-               'backend.log', 'frontend.log', 'command-error.log')
+PUBLISHED = ('execution.json', 'junit.xml', 'source.json', 'inactive-proof.json')  # results, file hashes and counts only
+RUN_FACTS = ('schemaVersion', 'kind', 'headSha', 'sourceDigest', 'jarSha256', 'fixtureHelperSha256', 'image', 'postgresImage',
+             'postgresVersion', 'startedAt', 'finishedAt', 'status', 'provisioningAccepted', 'cliActivated', 'preflight', 'postflight')
 CREDENTIAL = re.compile(
-    rb'eyJ[\w-]{8,}\.[\w-]{8,}|\$argon2|-----BEGIN [A-Z ]*PRIVATE KEY'
+    rb'eyJ[\w-]{8,}\.[\w.-]{8,}|\$argon2[\w$=,+/.-]*|-----BEGIN [A-Z ]*PRIVATE KEY'
     rb'|(?i:bearer\s+|(?:password|passwd|secret|token)["\']?\s*[:=]\s*["\']?)[\w+/.=-]{16,}'
     rb'|fill\(\\*["\'](?!e2e-)[\w-]{24,}')  # a failed Playwright step prints the typed value; fixture user names start with e2e-
 RECORDINGS = ('.zip', '.webm', '.png', '.jpg', '.jpeg')  # trace, video, screenshot
-REQUIRED_CASE = 'INACTIVE'  # PO decision in #60: Grade changes in an INACTIVE CourseOffering are rejected with 403
+# PO decision in #60. The exact title in the source's inventory, so a renamed, weaker or missing sixth case fails.
+REQUIRED_CASE = 'INACTIVE CourseOffering: four mutations return 403 without writes and published snapshot stays visible'
 
 
 def synthetic(directory, passed):
@@ -45,8 +49,10 @@ def product(source, directory, sha, suite):
         raise ValueError(result.stdout.strip() or 'the verifier failed')
     if suite == 'grade':  # the verifier has just proven that every case of this list ran and passed
         cases = json.loads((source / 'scripts/grade_product_inventory.json').read_text(encoding='utf-8'))['cases']
-        if not any(REQUIRED_CASE in case for case in cases):
-            raise ValueError(f'{len(cases)} cases passed, but the source has no {REQUIRED_CASE} CourseOffering case')
+        if REQUIRED_CASE not in cases:
+            raise ValueError(f'{len(cases)} cases passed, but the required INACTIVE CourseOffering case is not one of them')
+        if not (directory / 'inactive-proof.json').is_file():
+            raise ValueError('the INACTIVE CourseOffering case left no proof file')
     return result.stdout.strip()
 
 
@@ -66,12 +72,17 @@ def collect(source, sha, key, output):
             rows.append((name, False, f'{type(error).__name__}: {error}'))
         if directory.parent == product_root:  # these pages hold tokens and passwords; the synthetic page does not
             blocked += [f'{name}/{path.name} (recording)' for path in sorted(directory.rglob('*')) if path.suffix.lower() in RECORDINGS]
-        for file in (directory / item for item in KNOWN_FILES):
-            if file.is_file() and not file.is_symlink():
-                if CREDENTIAL.search(file.read_bytes()):
-                    blocked.append(f'{name}/{file.name}')
-                (output / name).mkdir(exist_ok=True)
-                shutil.copyfile(file, output / name / file.name)
+        selected = {file.name: file.read_bytes() for file in (directory / item for item in PUBLISHED) if file.is_file() and not file.is_symlink()}
+        try:
+            run = json.loads((directory / 'run.json').read_text(encoding='utf-8'))
+            selected['run-facts.json'] = json.dumps({key: run[key] for key in RUN_FACTS if key in run}, indent=2).encode()
+        except (OSError, ValueError, TypeError):
+            pass  # the synthetic suites have no run.json; for a product suite the row above has already failed
+        for file, content in selected.items():
+            if CREDENTIAL.search(content):
+                blocked.append(f'{name}/{file}')
+            (output / name).mkdir(exist_ok=True)
+            (output / name / file).write_bytes(content)
     if blocked:
         shutil.rmtree(output)  # only the copies made above; the names are reported, never the match
         rows.append(('credential and recording scan', False, 'upload blocked by ' + ', '.join(blocked)))
@@ -83,7 +94,16 @@ def collect(source, sha, key, output):
     return rows, bool(files)
 
 
+def redact(source, target):
+    for line in source:
+        target.write(CREDENTIAL.sub(b'[hidden]', line))
+        target.flush()
+
+
 def main():
+    if sys.argv[1:] == ['--redact']:
+        redact(sys.stdin.buffer, sys.stdout.buffer)
+        return 0
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True)
     parser.add_argument('--sha', required=True)
