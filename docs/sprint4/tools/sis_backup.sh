@@ -62,12 +62,15 @@ SQL
 )
 REWRITES=$(dirname "$0")/known_check_rewrites.tsv
 full_read(){ in_pg "$1" pg_restore --file=/dev/null < "$2"; }   # reads all data; --list only reads the header
+# Durations use whole milliseconds and shell arithmetic only (F106-1). A system that cannot measure them stops before any work.
+now_ms(){ local n; n=$(date +%s%N); [[ $n =~ ^[0-9]{19}$ ]] || die "date +%s%N does not work here, so the duration cannot be measured"; echo "${n:0:13}"; }
+took(){ local d=$(( $(now_ms) - $1 )); if [ $d -ge 0 ]; then printf '%d.%03d' $((d/1000)) $((d%1000)); else echo "invalid(clock moved back)"; fi; }
 
 case "${1:-}" in
 backup)
   [ $# -ge 3 ] || die "usage: backup <project> <backup-root> [database]"
-  C=$(pg "$2"); ID=$(date -u +%Y%m%dT%H%M%SZ); OUT=$3/$ID; mkdir -p "$3"; [ ! -e "$OUT" ] && [ ! -e "$OUT.partial" ] || die "$OUT exists"
-  mkdir "$OUT.partial"; START=$(date -u +%FT%TZ); T0=$(date +%s.%N)
+  T0=$(now_ms); C=$(pg "$2"); ID=$(date -u +%Y%m%dT%H%M%SZ); OUT=$3/$ID; mkdir -p "$3"; [ ! -e "$OUT" ] && [ ! -e "$OUT.partial" ] || die "$OUT exists"
+  mkdir "$OUT.partial"; START=$(date -u +%FT%TZ)
   # The dump and the table hashes use one exported snapshot, so they match even while the backend writes.
   docker exec -i -e M="$MANIFEST" -e N="$CONSTRAINTS" -e A="$ACCESS" "$C" bash -s -- "${4:-}" > "$OUT.partial/payload.tar" <<'EOS'
 set -euo pipefail
@@ -89,7 +92,7 @@ EOS
   full_read "$C" "$OUT.partial/sis.dump" || die "backup is not readable; left as $OUT.partial"
   { echo "started_utc=$START"; echo "finished_utc=$(date -u +%FT%TZ)"; echo "project=$2"; echo "bytes=$(stat -c %s "$OUT.partial/sis.dump")"; cat "$OUT.partial/source.txt"; } > "$OUT.partial/meta.txt"; rm "$OUT.partial/source.txt"
   (cd "$OUT.partial"; sha256sum sis.dump manifest.txt constraints.txt access.txt meta.txt > SHA256SUMS); mv "$OUT.partial" "$OUT"
-  echo "OK backup $OUT seconds=$(echo "$(date +%s.%N)-$T0" | bc)";;
+  echo "OK backup $OUT seconds=$(took "$T0")";;
 verify)
   [ $# = 3 ] || die "usage: verify <project> <backup-dir>"
   (cd "$3" && sha256sum -c --quiet SHA256SUMS) || die "checksum mismatch in $3"
@@ -100,7 +103,7 @@ restore)
   [ -s "$REWRITES" ] || die "missing $REWRITES"; [ -s "$3/constraints.txt" ] || die "backup has no constraints.txt; it cannot be compared"
   [ -s "$3/access.txt" ] || die "backup has no access.txt; it was made without privileges by an older version of this tool"
   grep -q '^owner|database|' "$3/access.txt" || die "backup has no owners in access.txt; it was made by an older version of this tool"
-  T0=$(date +%s.%N); bash "$0" verify "$2" "$3"; C=$(pg "$2")
+  T0=$(now_ms); bash "$0" verify "$2" "$3"; C=$(pg "$2")
   # The tool never creates a role: a missing or different role is a decision for the operator.
   NEED=$(grep -E '^(role|member)\|' "$3/access.txt" || true); ROLES=$(in_pg "$C" psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c "select rolname from pg_roles")
   GONE=$(sed -n 's/^role|\([^|]*\)|.*/\1/p' <<<"$NEED" | grep -vxFf <(echo "$ROLES") || true); [ -z "$GONE" ] || die "this server has no role named: $GONE; expected: $(grep '^role|' <<<"$NEED")"
@@ -122,7 +125,7 @@ select format('select %L from (select max(%I) m from %I.%I) a,%s s where a.m>s.l
 select 'not validated: '||conname from pg_constraint where not convalidated;
 SQL
 ); [ -z "$BAD" ] || die "identity counter or constraint problem: $BAD"
-  echo "OK restore database=$4 tables=$(wc -l < "$3/manifest.txt") constraints=$(wc -l < "$3/constraints.txt") access=$(wc -l < "$3/access.txt") seconds=$(echo "$(date +%s.%N)-$T0" | bc)"
+  echo "OK restore database=$4 tables=$(wc -l < "$3/manifest.txt") constraints=$(wc -l < "$3/constraints.txt") access=$(wc -l < "$3/access.txt") seconds=$(took "$T0")"
   echo "NEXT: new SIS_AUTH_JWT_SECRET_BASE64, point the backend to $4, then check /health and an anonymous 401";;
 age)
   [ $# = 2 ] || die "usage: age <backup-root>"

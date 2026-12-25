@@ -300,7 +300,7 @@ Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan n
 
 - **Ahmet** bu aracı `597b641` için [onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6501463634). Windows PostgreSQL 18.7'de yedekleyip geri yükledi; 15 metin çifti kendi ölçümüyle aynı çıktı. Zamanlanmış yedek, makine dışı kopya ve RPO/RTO onayın dışında.
 - **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Bu düzelene kadar 15 kısıtın eşdeğerliği **kabul edilmiş sayılmaz**.
-- Ahmet'in bu araç için iki küçük önerisi açık: `bc` yoksa süre boş kalıyor (F106-1); kimlik sayacı hatası, sorunun kaynakta da olduğunu söylemeli.
+- Ahmet'in bu araç için iki küçük önerisi vardı. **F106-1** (`bc` yoksa süre boş kalıyor) düzeltildi, aşağıda. Kimlik sayacı hatasının, sorunun kaynakta da olduğunu söylemesi önerisi açık.
 
 **Arda'nın #106 için kabul şartları** ([25 Aralık](https://github.com/mert494/student-information-system/pull/106#issuecomment-8048393871)). Görev ayrımını doğru buldu; araç tek başına uçtan uca kabul sayılmıyor.
 
@@ -311,7 +311,21 @@ Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan n
 | 3 | 15 `CHECK` onaylı manifestle eşdeğer, diğer bütün metadata birebir aynı | Metadata tamam; 15 `CHECK` için 1. şart gerekli | Mert, Barış |
 | 4 | Nihai birleşik kaynakta Windows PostgreSQL 18.7 ile QA tekrarı | Yapılmadı | Ahmet |
 
-Bağlantı, #110'un kodu kopyalanmadan ayrı bir doğrulama adımı olarak eklenecek. Araç değişeceği için Ahmet'in onayı yenilenmelidir; F106-1 aynı değişiklikte kapatılabilir.
+Bağlantı, #110'un kodu kopyalanmadan ayrı bir doğrulama adımı olarak eklenecek. Araç değiştiği için Ahmet'in onayı yenilenmelidir.
+
+### F106-1 düzeltmesi, 25 Aralık 2026
+
+**Sorun:** Araç süreyi `bc` ile hesaplıyordu. `bc` yoksa `seconds=` boş kalıyor, komut yine başarılı bitiyordu. **Düzeltme:** Süre artık milisaniye olarak ve yalnızca kabuk aritmetiğiyle hesaplanıyor. Yedek süresi artık container'ı bulma adımını da içeriyor; başka bir davranış değişmedi.
+
+| Deneme (V1–V7 şeması, 50.000 sentetik öğrenci) | Önceki araç | Düzeltilmiş araç |
+| --- | --- | --- |
+| `bc` olmadan yedek | `seconds=` boş | 0,715 sn (dış saat 0,728) |
+| `bc` olmadan geri yükleme, 3 tur | `seconds=` boş | 1,360 / 1,459 / 1,413 sn (dış saat 1,375 / 1,474 / 1,428) |
+| `date` nanosaniye vermiyor | — | İş başlamadan durur; klasör ve veritabanı oluşmaz |
+| Koşu sırasında saat geri alındı | — | Geri yükleme geçer, süre `invalid(clock moved back)` yazılır |
+| Var olan hedef, bozuk yedek | — | İkisi de reddedildi |
+
+Süre hesabı Git Bash'te (`bc` yok) ve Türkçe yerel ayarla da doğru çıktı. Bölüm 10'daki süreler aracın dışındaki bir saatle ölçüldüğü için bu hatadan etkilenmedi.
 
 **Sınırlar:**
 
@@ -329,7 +343,16 @@ Bağlantı, #110'un kodu kopyalanmadan ayrı bir doğrulama adımı olarak eklen
 
 **Hedef:** 4 saat. **Sonuç:** Teknik adımlar 13–33 saniye sürdü. Operasyonel RTO **henüz kanıtlanmadı**.
 
-Araç değiştirilmedi (`597b641`). Uygulama, [hosted Playwright belgesinin](S4-06_Hosted_Runner_Evaluation.md) 8. bölümündeki birleşik kaynaktan derlendi. Veri sentetik, V1–V7 şeması. Her turda **yeni ve boş bir PostgreSQL sunucusu** açıldı, roller kuruldu, yedek yüklendi, uygulama yeni JWT anahtarıyla başlatıldı ve kontroller yapıldı.
+Teknik ölçüm ile operasyonel kabul ayrı tutulur; biri diğerinin yerine geçmez:
+
+| Hedef | Teknik ölçüm (izole, sentetik veri) | Operasyonel kabul |
+| --- | --- | --- |
+| RTO ≤ 4 saat | Geri yükleme aracı 3,5–20,8 sn; boş sunucudan doğrulanmış servise 13,4–33,1 sn | **Yok.** Gerçek ortamda, fark etme ve karar süresini de içeren bir tatbikat gerekir |
+| RPO ≤ 24 saat (bölüm 11) | Kısaltılmış aralıkta kayıp 16,0 sn; bir yedek eksikken 28,3 sn | **Yok.** Zamanlanmış yedeğin en az 7 günlük kaydı gerekir |
+
+Aracın yazdığı `seconds=` yalnızca o komutun süresidir, RTO değildir.
+
+Ölçümler `597b641` sürümündeki araçla yapıldı. Uygulama, [hosted Playwright belgesinin](S4-06_Hosted_Runner_Evaluation.md) 8. bölümündeki birleşik kaynaktan derlendi. Veri sentetik, V1–V7 şeması. Her turda **yeni ve boş bir PostgreSQL sunucusu** açıldı, roller kuruldu, yedek yüklendi, uygulama yeni JWT anahtarıyla başlatıldı ve kontroller yapıldı.
 
 | Veri | Veritabanı | Yedek dosyası | Yedek alma | Geri yükleme aracı | Boş sunucudan doğrulanmış servise |
 | --- | --- | --- | --- | --- | --- |
