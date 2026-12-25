@@ -2,7 +2,7 @@
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
 **Tarih:** 22 Aralık 2026, 25 Aralık'ta güncellendi
-**Durum:** Workflow hazır ve adımları yerelde prova edildi. **Hosted koşu: NOT RUN.** `ci.yml` değiştirilmedi. Eksik olan: nihai birleşik kaynağın SHA'sı
+**Durum:** Workflow INACTIVE senaryosunu zorunlu tutacak şekilde güncellendi ve yerelde prova edildi. **Hosted koşu: NOT RUN.** `ci.yml` değiştirilmedi. Eksik olan: nihai birleşik kaynağın SHA'sı ve Mert'in çalıştırma onayı
 **Kaynak:** [#95](https://github.com/mert494/student-information-system/pull/95) (#81'in yerine geçti), [#98](https://github.com/mert494/student-information-system/pull/98), [#105](https://github.com/mert494/student-information-system/pull/105) ve [#109](https://github.com/mert494/student-information-system/pull/109)
 **İlgili Issue:** [#64](https://github.com/mert494/student-information-system/issues/64)
 
@@ -56,13 +56,16 @@ Bu düzey pilot için yeterli. Sabit olmayan değerler loga yazılır. Daha sık
 | İçerik | JUnit ve JSON raporları, koşu kaydı, kaynak dosya hash'leri, backend ve frontend logları, `SHA256SUMS` |
 | İçermediği | Ekran görüntüsü, video, trace ve hata sayfası içeriği |
 | Ad ve süre | `product-e2e-<run_id>-<run_attempt>`, 30 gün |
-| Gizli bilgi | Depo herkese açık. Seçilen dosyalarda JWT, Argon2 hash'i, Bearer başlığı veya parola benzeri bir değer bulunursa **hiçbir dosya yüklenmez** ve job başarısız olur |
+| Gizli bilgi | Depo herkese açık. Seçilen dosyalarda JWT, Argon2 hash'i, Bearer başlığı, parola benzeri bir değer veya forma yazılan parola bulunursa **hiçbir dosya yüklenmez** ve job başarısız olur |
+| Kayıt dosyası | Ürün testlerinin klasöründe trace, video veya ekran görüntüsü bulunursa yine hiçbir dosya yüklenmez ve job başarısız olur |
 
 Parolalar ve JWT anahtarı her koşuda rastgele üretilir ve yalnızca o koşunun geçici veritabanında geçerlidir. Tarama ek bir önlemdir; her tür gizli bilgiyi bulacağı garanti değildir. Asıl koruma, yalnızca adı önceden belli dosyaların seçilmesidir.
 
+**25 Aralık'ta kapatılan açık:** Başarısız bir Playwright adımı, forma yazılan değeri `results.json` ve `junit.xml` içine `fill("…")` olarak yazıyor. Eski tarama bunu görmüyordu; rastgele bir değerle denendi, yeni tarama yüklemeyi durduruyor. **Kalan sınır:** aynı satır, job logunda da görünür ve log taranmaz. Bu parola yalnızca koşu sonunda silinen veritabanında geçerlidir.
+
 ### Trace
 
-**Öneri: kabul koşusunda trace kapalı kalsın.** Ürün testlerinin ayarı (#98, #105) zaten böyle. Nedenini ölçtüm: aynı beş senaryo yerelde trace açık çalıştırıldığında 5 trace dosyası (toplam 2,4 MB) **82 oturum token'ı ve yazılan parolaları** açık metin olarak içeriyordu. Bu dosyalar herkese açık bir depoya yüklenemez.
+**Öneri: kabul koşusunda trace kapalı kalsın.** Ürün testlerinin ayarı (#98, #105) zaten böyle. Sentetik testin ayarı (#95) hata olunca trace saklıyor; workflow onu da `--trace off` ile kapatıyor. Nedenini ölçtüm: aynı beş senaryo yerelde trace açık çalıştırıldığında 5 trace dosyası (toplam 2,4 MB) **82 oturum token'ı ve yazılan parolaları** açık metin olarak içeriyordu. Bu dosyalar herkese açık bir depoya yüklenemez.
 
 | Durum | Yapılacak |
 | --- | --- |
@@ -80,12 +83,14 @@ Branch: `ci/64-hosted-product-e2e`, taban `develop`. PR: [TODO].
 | --- | --- |
 | `.github/workflows/product-e2e.yml` | Sabit bir commit'i derler ve üç test grubunu çalıştırır |
 | `scripts/hosted_e2e_evidence.py` | Kanıtı o SHA'ya bağlar, dosyaları tarar ve seçer |
-| `scripts/tests/test_hosted_e2e_evidence.py` | Bu betiğin 5 testi; mevcut `CI result` job'ında çalışır |
+| `scripts/tests/test_hosted_e2e_evidence.py` | Bu betiğin 9 testi; mevcut `CI result` job'ında çalışır |
 
 - **Tek ayar:** `SOURCE_SHA`. Şu an sıfırlarla dolu; bu hâliyle job hemen başarısız olur.
 - **Ürün kodu kopyalanmaz.** Workflow, birleşik kaynağı kendi SHA'sından alır; kanıt da o SHA'yı taşır.
 - **Yeni doğrulayıcı yazılmadı.** Ürün sonuçlarını #98 ve #105'teki `verify_playwright_evidence.py` değerlendirir.
-- **Sıra:** backend derlemesi ve testleri, tip kontrolleri, sentetik test ve olumsuz kontrolü, 2 anonim senaryo, 5 Grade senaryosu. Bir grup başarısız olsa da diğerleri çalışır.
+- **Sıra:** backend derlemesi ve testleri, tip kontrolleri, sentetik test ve olumsuz kontrolü, anonim senaryolar, Grade senaryoları. Bir grup başarısız olsa da diğerleri çalışır.
+- **Senaryo sayısı workflow'da yazmaz.** Listeyi kaynaktaki `grade_product_inventory.json` belirler; yeni senaryo için workflow değişmez.
+- **INACTIVE senaryosu zorunlu.** Listede adında `INACTIVE` geçen bir senaryo yoksa, diğerleri geçse bile Grade satırı FAIL olur. Bu yüzden #105'e eklenecek senaryonun adında `INACTIVE` geçmelidir.
 - **Yetki:** `contents: read`. Secret kullanmaz, deployment yapmaz, `CI result` kapısına bağlı değildir.
 
 ## 7. Yerel prova, 25 Aralık 2026
@@ -98,6 +103,16 @@ Workflow dosyasındaki komutlar dosyadan okunup WSL'de sırayla çalıştırıld
 | Aynı kaynak, #104 olmadan | Job başarısız: Grade 1/5, anonim 2/2. Ahmet'in eksik arayüzle yaptığı [olumsuz kontrolde](https://github.com/mert494/student-information-system/pull/105#pullrequestreview-6499312359) de 4 senaryo başarısızdı |
 | `SOURCE_SHA` seçilmemiş | Job ilk adımda durdu |
 | Aynı kaynağın backend testleri | 655 unit, 5 HTTP, 7 sözleşme, 1 koruma testi geçti |
+
+**INACTIVE hazırlığı, 25 Aralık akşamı.** Güncellenen workflow (`09b3c168a2b77f94714c16b6198513b755759b30`) üç yerel kaynakla denendi. Gerçek kural ve senaryo Mert'te olduğu için yerine, yayımlanmayan basit bir vekil kullanıldı: INACTIVE derste not oluşturma ve yayımlama 403 almalı.
+
+| Kaynak | Sonuç |
+| --- | --- |
+| Bugünkü birleşik kaynak, 5 senaryo | 5/5 geçti, job **FAIL**: INACTIVE senaryosu yok (beklenen) |
+| Vekil senaryo, backend kuralı yok | Job **FAIL**: 403 yerine 201 (beklenen) |
+| Vekil senaryo ve vekil kural | Job **PASS**, 6/6; yaklaşık 100 sn |
+
+Üç koşuda da trace ve video oluşmadı. Bu prova workflow'u gösterir; INACTIVE düzeltmesinin kanıtı değildir. Güncelleme ve yayımlama yapan istekler, sürüm ve audit kaydı, notun görünür kalması Mert'in senaryosunda denenmelidir.
 
 ### Kaynak ihtiyacı
 
@@ -152,7 +167,7 @@ Sıradaki adımlar:
 | No | Kanıt | Nerede görülür? | Bugün |
 | --- | --- | --- | --- |
 | 1 | Koşu GitHub runner'ında, nihai birleşik SHA ile yapıldı | Koşu bağlantısı, "clean pinned checkout" adımı | Yok |
-| 2 | Beş Grade senaryosu geçti; atlanan ve tekrar denenen yok | JUnit, JSON ve koşu kaydı; `verify_playwright_evidence.py` sonucu | Yalnızca yerel |
+| 2 | Beş Grade senaryosu ve INACTIVE senaryosu geçti; atlanan ve tekrar denenen yok | JUnit, JSON ve koşu kaydı; `verify_playwright_evidence.py` sonucu | Yalnızca yerel |
 | 3 | Gerçek PostgreSQL 18.7, backend ve Chromium kullanıldı | Loglar ve sürüm adımı | Yalnızca yerel |
 | 4 | Olumsuz kontrol beklendiği gibi başarısız oldu | `negative-control` satırı | Yalnızca yerel |
 | 5 | Artifact indirildi, `SHA256SUMS` tuttu, gizli bilgi bulunmadı | Artifact ve kontrol kaydı | Yok |
@@ -172,7 +187,7 @@ Yerel koşu, `CI result` veya eski bir SHA'nın sonucu bu kanıtın yerine geçm
 
 **Eksik:** PO her senaryo için test kimliği ve FR-06/FR-07 eşlemesi [istiyor](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). Kodda kimlik yok; kimlikleri Ahmet ve Mert belirlemeli.
 
-**Yeni zorunlu senaryo:** Arda, INACTIVE derste dört not işleminin 403 almasını, kayıtların değişmemesini ve yayımlanmış notun görünür kalmasını gösteren bir senaryonun kalıcı listeye eklenmesini [istedi](https://github.com/mert494/student-information-system/pull/105#issuecomment-8048395251). Backend kuralı ve senaryo Mert tarafında. Eklenince #105'teki sabit liste, workflow adımındaki "5 cases" yazısı ve bu tablo güncellenir; kabul koşusu yeni SHA ile yapılır.
+**Yeni zorunlu senaryo:** Arda, INACTIVE derste dört not işleminin 403 almasını, kayıtların değişmemesini ve yayımlanmış notun görünür kalmasını gösteren bir senaryonun kalıcı listeye eklenmesini [istedi](https://github.com/mert494/student-information-system/pull/105#issuecomment-8048395251). Backend kuralı ve senaryo Mert tarafında. Eklenince #105'teki sabit liste ve bu tablo güncellenir; workflow'da değişiklik gerekmez (bölüm 6). Kabul koşusu yeni SHA ile yapılır.
 
 ### Sonucun raporlanması
 

@@ -28,10 +28,21 @@ Buradaki sonuçlar izole test projelerinden ve sentetik veriden geliyor. Kullan�
 
 | No | Sorun | Denenen çözüm | Karar |
 | --- | --- | --- | --- |
-| U1 | #78 ve #83'teki `backend/Dockerfile`, Grade içeren kaynaktan imaj üretemiyor. Sözleşme testi `frontend/src/api/gradeContract.ts` dosyasını arıyor, Dockerfile yalnızca `sis.ts` dosyasını kopyalıyor | `COPY` satırına `gradeContract.ts` eklendi; imaj üretildi ve çalıştı | Mert, Arda. Önerim: #78 güncel kaynağa alınırken eklensin |
+| U1 | #78 ve #83'teki `backend/Dockerfile`, Grade içeren kaynaktan imaj üretemiyor. Sözleşme testi `frontend/src/api/gradeContract.ts` dosyasını arıyor, Dockerfile yalnızca `sis.ts` dosyasını kopyalıyor | Tek satır: `COPY --from=frontend_contract *.ts /workspace/frontend/src/api/`. Ayrıntı aşağıda | Mert, Arda. Patch hazır, hiçbir branch'e uygulanmadı |
 | U2 | `compose.yaml` PostgreSQL'i `127.0.0.1:5432` üzerinden açıyor. S4-04 hedef denetimi (`s404_resource_witness.py`) açık port görünce hedefi reddediyor | Ek Compose dosyasında `ports: !reset []`; port kapandı, sistem çalıştı | Arda |
 | U3 | Compose'un varsayılan veritabanı kullanıcısı `sis_local`. #101'in sabit güvenlik kaydı `postgres` adlı bootstrap kullanıcısını bekliyor | S4-04 hedefinde `POSTGRES_USER=postgres` | Arda |
 | U4 | Uygulama ve Flyway aynı hesabı kullanıyor; Compose'da bu hesap superuser | `SPRING_FLYWAY_USER` ve `SPRING_FLYWAY_PASSWORD` ile iki ayrı, superuser olmayan hesap. Kod değişmeden çalıştı | Yetki listesi: Arda |
+
+**U1 ayrıntısı, 25 Aralık:** #78 ve #83'teki Dockerfile aynı dosya, patch ikisine de değişmeden uygulanıyor. Uzak branch'lerin hiçbirinde başka bir düzeltme yok.
+
+| Kaynak | Dockerfile | İmaj derlemesi |
+| --- | --- | --- |
+| Birleşik kaynak ve #83 | Değişmemiş | **Başarısız:** `NoSuchFile ../frontend/src/api/gradeContract.ts` |
+| Birleşik kaynak ve #83 | `*.ts` | Başarılı; 655 birim, 5 HTTP, 7 sözleşme, 1 koruma testi |
+| Bugünkü #83 (`56fd54a`, Grade yok) | `*.ts` | Başarılı; 532 birim, 5 HTTP, 5 sözleşme, 1 koruma testi |
+| Bugünkü #83 | `sis.ts gradeContract.ts` | **Başarısız:** `gradeContract.ts` bu kaynakta yok |
+
+Son satır yüzünden dosyayı adıyla eklemek yerine `*.ts` öneriyorum: #78'e bugün de, güncel kaynağa alındıktan sonra da uygulanabilir. İlk provada adıyla eklenen biçimle üretilen imajın çalıştığı görülmüştü; çalışma aşaması iki biçimde de aynıdır. `*.ts` ile üretilen imaj ayrıca çalıştırılmadı.
 
 **U4 ayrıntısı:** Migration hesabı şemanın sahibi, uygulama hesabı yalnızca okuma ve yazma yetkili. Uygulama hesabı tablo oluşturamadı, `grade` tablosunu doğrudan okuyamadı ve `grade_audit` kaydı silemedi. Tablo yetkileri verilmeden önce `/health` 200 dönerken giriş 500 verdi. Bu yüzden **`/health` tek başına yeterli bir kontrol değildir**; gerçek bir giriş de denenmelidir.
 

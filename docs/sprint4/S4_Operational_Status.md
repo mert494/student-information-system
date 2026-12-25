@@ -5,12 +5,12 @@
 
 | Alan | Hazır olan | Eksik | Kimden bekleniyor? |
 | --- | --- | --- | --- |
-| Hosted Playwright | Workflow hazır; yerel prova 4 CPU'da da geçti ([rapor](S4-06_Hosted_Runner_Evaluation.md)) | Hosted koşu **NOT RUN**, F105-2 açık | Mert: nihai SHA ve çalıştırma onayı. Arda: workflow yapılandırması |
+| Hosted Playwright | Workflow INACTIVE senaryosunu zorunlu tutuyor, trace kapalı; yerel prova yapıldı ([rapor](S4-06_Hosted_Runner_Evaluation.md)) | Hosted koşu **NOT RUN**, F105-2 açık. INACTIVE kuralı ve senaryosu | Mert: nihai SHA ve çalıştırma onayı. Arda: workflow yapılandırması |
 | Backup/restore | Ahmet aracı `597b641` için onayladı. 8 ölçümde yedekten doğrulanmış servise 13–33 sn; veri ve yetkiler aynı ([plan](https://github.com/mert494/student-information-system/blob/fix/s4-14-backup-v7/docs/sprint4/S4-14_Backup_Restore_Plan.md), #106) | #110 denetiminin gerçek geri yüklemeye bağlanması (Arda [şart koştu](https://github.com/mert494/student-information-system/pull/106#issuecomment-8048393871)), zamanlanmış yedek, makine dışı kopya | Mert: önce #110 düzeltmesi (F110-1), sonra Barış bağlar. Mert ve Nurefşan: B-K2, B-K4 |
-| RTO ≤ 4 saat | Teknik adımlar izole ortamda ölçüldü | Fark etme, karar ve yedeği getirme süresi | Gerçek ortam |
-| RPO ≤ 24 saat | 12 saatlik plan [PO'ya uygun](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822); mekanizma kısaltılmış aralıkla denendi | Gerçek zamanlamayla işletme kaydı | B-K4 |
-| Deployment | Ön koşullar, geri dönüş ve kontrol listeleri; geri dönüş yolları denendi ([belge](S4_Deployment_Readiness.md)) | 10 ön koşul açık. **#78/#83 imajı Grade içeren kaynaktan derlenmiyor** (U1) | Mert, Arda |
-| E3 ve E5 | İhtiyaç, maliyet ve güvenlik raporu ([envanter](S4-04_Resource_Inventory.md), bölüm 8) | Kaynaklar ve gerçek değerler | Mert: oluşturma izni. Arda: değerlerin onayı |
+| RTO ≤ 4 saat | Yalnızca **teknik** süre ölçüldü: 13–33 sn | **Operasyonel kabul yok.** Fark etme, karar ve yedeği getirme süresi | Gerçek ortam |
+| RPO ≤ 24 saat | 12 saatlik plan [PO'ya uygun](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822); mekanizma kısaltılmış aralıkla denendi | **Operasyonel kabul yok.** Gerçek zamanlamayla işletme kaydı | B-K4 |
+| Deployment | Ön koşullar, geri dönüş ve kontrol listeleri; geri dönüş yolları denendi ([belge](S4_Deployment_Readiness.md)) | 10 ön koşul açık. **#78/#83 imajı Grade içeren kaynaktan derlenmiyor**; tek satırlık patch hazır ve denendi (U1) | Mert, Arda |
+| E3 ve E5 | İhtiyaç, maliyet ve güvenlik raporu; kaynak, port, volume ve ağ planı ([envanter](S4-04_Resource_Inventory.md), bölüm 8 ve 9) | Kaynaklar ve gerçek değerler | Mert: oluşturma izni. Arda: değerlerin onayı |
 | E6 migration kilidi | [#108](https://github.com/mert494/student-information-system/pull/108)'de; Arda [onayladı](https://github.com/mert494/student-information-system/pull/108#issuecomment-8047420727), Ahmet Windows'ta [doğruladı](https://github.com/mert494/student-information-system/pull/108#pullrequestreview-6501462846) | Nihai kaynakta tekrar | Mert |
 | SonarQube | İlk yerel analiz 23 Aralık'ta yapıldı ([plan](S4_SonarQube_Community_Build_Plan.md)) | Raporun yayımlanması; nihai SHA **NOT RUN** | Barış; nihai SHA için Mert |
 | Docker runbook | Komutlar tüm sistemle denendi ([runbook](S4_Docker_Runbook.md)) | #78 kabulü | Arda, Ahmet |
@@ -44,7 +44,7 @@ Normal CI'dan ayrı raporlanır.
 | Test | SHA | Koşu | Sonuç |
 | --- | --- | --- | --- |
 | Anonim, 2 senaryo | Nihai SHA yok | — | **NOT RUN** |
-| Grade, 5 senaryo | Nihai SHA yok | — | **NOT RUN** |
+| Grade, 5 senaryo ve INACTIVE | Nihai SHA yok | — | **NOT RUN** |
 
 ## Artifact ve gizli bilgi kontrolü
 
