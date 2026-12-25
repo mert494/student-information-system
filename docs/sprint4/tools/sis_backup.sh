@@ -61,6 +61,8 @@ select l from (
 SQL
 )
 REWRITES=$(dirname "$0")/known_check_rewrites.tsv
+# Last gate of a restore: compares the restored database with the trusted manifest, read-only (#110, #113). There is no option to skip it.
+trusted(){ python3 -IB "$(dirname "$0")/sis_restore_check.py" "$@"; }
 full_read(){ in_pg "$1" pg_restore --file=/dev/null < "$2"; }   # reads all data; --list only reads the header
 # Durations use whole milliseconds and shell arithmetic only (F106-1). A system that cannot measure them stops before any work.
 now_ms(){ local n; n=$(date +%s%N); [[ $n =~ ^[0-9]{19}$ ]] || die "date +%s%N does not work here, so the duration cannot be measured"; echo "${n:0:13}"; }
@@ -103,6 +105,7 @@ restore)
   [ -s "$REWRITES" ] || die "missing $REWRITES"; [ -s "$3/constraints.txt" ] || die "backup has no constraints.txt; it cannot be compared"
   [ -s "$3/access.txt" ] || die "backup has no access.txt; it was made without privileges by an older version of this tool"
   grep -q '^owner|database|' "$3/access.txt" || die "backup has no owners in access.txt; it was made by an older version of this tool"
+  trusted sources || die "the trusted check cannot run, so nothing was restored; see SIS_RESTORE_CHECK_ROOT in sis_restore_check.py"
   T0=$(now_ms); bash "$0" verify "$2" "$3"; C=$(pg "$2")
   # The tool never creates a role: a missing or different role is a decision for the operator.
   NEED=$(grep -E '^(role|member)\|' "$3/access.txt" || true); ROLES=$(in_pg "$C" psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c "select rolname from pg_roles")
@@ -125,6 +128,7 @@ select format('select %L from (select max(%I) m from %I.%I) a,%s s where a.m>s.l
 select 'not validated: '||conname from pg_constraint where not convalidated;
 SQL
 ); [ -z "$BAD" ] || die "identity counter or constraint problem: $BAD"
+  trusted database "$C" "$4" "$3/sis.dump" || die "$4 equals the backup, but the backup is not proven to hold the trusted schema; do not use $4"
   echo "OK restore database=$4 tables=$(wc -l < "$3/manifest.txt") constraints=$(wc -l < "$3/constraints.txt") access=$(wc -l < "$3/access.txt") seconds=$(took "$T0")"
   echo "NEXT: new SIS_AUTH_JWT_SECRET_BASE64, point the backend to $4, then check /health and an anonymous 401";;
 age)
