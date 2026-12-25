@@ -9,6 +9,9 @@ import argparse, copy, hashlib, json, re
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
+# #65 / F110-1: independently verified against immutable #101 815928867bb6cd2d6785f48f4fe1a7d440fee207.
+# Arda's reviewed anchor: #110 issuecomment-8047422275. Never supplied by target, environment or CLI.
+TRUSTED_MANIFEST_SHA256='239b176df3be595babc02042f6df137515c524c6ae08b309b61843a2af9b8e5b'
 FIELDS={
  'VAR':'varno varattno vartype vartypmod varcollid varnullingrels varlevelsup varreturningtype varnosyn varattnosyn location',
  'CONST':'consttype consttypmod constcollid constlen constbyval constisnull location constvalue',
@@ -116,12 +119,24 @@ def rows(text):
    x=json.loads(line.split('\t',1)[1]);k=tuple(x[:3]);require(k not in result,'duplicate constraint metadata');result[k]=x
  return result
 
+def validate_server_version(capture):
+ # QA F110-1 portability is separate from Arda's F110-1 trust-anchor finding.
+ # Bind the display value to PostgreSQL's numeric release and complete build identity.
+ version=capture['serverVersion'];identity=capture['serverIdentity']
+ require(capture['serverVersionNumber']=='180007','unsupported PostgreSQL numeric version')
+ require(isinstance(version,str) and re.fullmatch(r'18\.7(?: \(Debian 18\.7-[^()\r\n]+\))?',version),'unsupported PostgreSQL version')
+ require(isinstance(identity,str) and identity.startswith('PostgreSQL '+version+' on '),'server version/build identity mismatch')
+ platform=identity[len('PostgreSQL '+version+' on '):]
+ require(re.fullmatch(r'(?:x86_64-windows, compiled by msvc-[^\r\n]+, 64-bit|x86_64-pc-linux-gnu, compiled by [^\r\n]+, 64-bit)',platform),'unsupported PostgreSQL build platform')
+ if platform.startswith('x86_64-windows'):require(version=='18.7','unexpected Windows version decoration')
+
 def review(capture):
  manifest=ROOT/'backend/src/main/resources/demo-admin/security-metadata-v2.txt'
- expected=(manifest.with_suffix('.sha256')).read_text(encoding='ascii').strip();trusted=manifest.read_bytes()
+ expected=TRUSTED_MANIFEST_SHA256;trusted=manifest.read_bytes()
  require(hashlib.sha256(trusted).hexdigest()==expected,'trusted source manifest digest mismatch')
+ require(manifest.with_suffix('.sha256').read_text(encoding='ascii').strip()==expected,'adjacent checksum differs from pinned trust anchor')
  require(capture['sourceMetadata'].encode()==trusted,'source capture is not the trusted manifest')
- require(capture['serverVersion'].startswith('18.7 '),'unsupported PostgreSQL version')
+ validate_server_version(capture)
  require(capture['sourceLocale']==capture['restoredLocale'],'database collation/locale mismatch')
  require(capture['varcharTextCast']=={'method':'b','source':'1043','target':'25','function':'0'},'varchar/text cast is not binary')
  a,b=rows(capture['sourceMetadata']),rows(capture['restoredMetadata']);require(a.keys()==b.keys(),'constraint set differs')
