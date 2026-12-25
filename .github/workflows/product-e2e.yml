@@ -2,8 +2,11 @@ name: Product E2E (hosted pilot)
 
 # Issue #64. Runs the reviewed Playwright suites on one pinned, integrated commit.
 # Not part of "CI result", not a required check, uses no secrets and deploys nothing.
+# Opening or updating the pull request starts nothing. Adding the label run-product-e2e is the run approval;
+# it starts one run, and the pull request records who added it and when.
 on:
   pull_request:
+    types: [labeled]
     paths:
       - .github/workflows/product-e2e.yml
       - scripts/hosted_e2e_evidence.py
@@ -16,12 +19,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The only line to change: full SHA of the final integrated source. Zeros mean "not chosen yet" and fail the job.
-  SOURCE_SHA: '0000000000000000000000000000000000000000'
+  # Full SHA of the integrated source under test, here #117. Change only this line for another candidate.
+  SOURCE_SHA: '84f42c63193f6f4087d193c2f5bd6235f7d7cdd8'
 
 jobs:
   e2e:
     name: Playwright on the pinned source
+    if: github.event.label.name == 'run-product-e2e'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -97,7 +101,7 @@ jobs:
         env:
           SIS_PRODUCT_E2E_DISPOSABLE: CREATE_NEW_ONLY
         run: SIS_PRODUCT_E2E_RUN_ID="$RUN_KEY-anon" npm run test:e2e:product 2>&1 | python3 -uB "$GITHUB_WORKSPACE/pilot/scripts/hosted_e2e_evidence.py" --redact
-      # The pinned source fixes the case list. The evidence step fails unless the exact INACTIVE CourseOffering case is in it.
+      # The evidence step requires all 6 Grade and 2 anonymous cases, one of them the exact INACTIVE CourseOffering case.
       - name: Grade product suite
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         working-directory: source/frontend

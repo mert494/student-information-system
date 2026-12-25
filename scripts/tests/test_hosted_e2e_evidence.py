@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from hosted_e2e_evidence import REQUIRED_CASE, collect, redact
 
 SHA, KEY = 'a' * 40, 'gha-1-1'
+OTHERS = [f'Grade case {number}' for number in range(1, 6)]
 VERIFIER = '''import argparse, json, pathlib
 p = argparse.ArgumentParser()
 for n in ('suite', 'directory', 'run-id', 'invocation-id', 'expected-head'): p.add_argument('--' + n)
@@ -28,7 +29,8 @@ class HostedEvidenceTests(unittest.TestCase):
         self.source, self.output = self.root / 'source', self.root / 'evidence'
         (self.source / 'scripts').mkdir(parents=True)
         (self.source / 'scripts/verify_playwright_evidence.py').write_text(VERIFIER, encoding='utf-8')
-        self.cases(['Grade lifecycle', REQUIRED_CASE])
+        self.cases([*OTHERS, REQUIRED_CASE])
+        self.cases(['login redirect', 'unknown account'], 'playwright_product_inventory.json')
         for suffix, failed in (('pass', 0), ('fail', 1)):
             self.report(suffix, failed)
         for suffix in ('anon', 'grade'):
@@ -40,8 +42,8 @@ class HostedEvidenceTests(unittest.TestCase):
                 (directory / name).write_text('{}\n', encoding='utf-8')
         (directory / 'inactive-proof.json').write_text('{}', encoding='utf-8')  # the last directory is the Grade one
 
-    def cases(self, titles):
-        (self.source / 'scripts/grade_product_inventory.json').write_text(json.dumps({'cases': titles}), encoding='utf-8')
+    def cases(self, titles, file='grade_product_inventory.json'):
+        (self.source / 'scripts' / file).write_text(json.dumps({'cases': titles}), encoding='utf-8')
 
     def report(self, suffix, failed):
         directory = self.source / '_local/s4-06' / f'{KEY}-{suffix}'
@@ -80,11 +82,24 @@ class HostedEvidenceTests(unittest.TestCase):
     def test_grade_run_without_the_inactive_offering_case_is_rejected(self):
         for number, last in enumerate(('ADMIN Grade denial', 'INACTIVE CourseOffering: one mutation returns 403')):
             with self.subTest(last=last):
-                self.cases(['Grade lifecycle', last])
+                self.cases([*OTHERS, last])
                 self.output = self.root / f'evidence-{number}'
                 result, safe, rows = self.run_collect()
                 self.assertEqual((False, True, True), (result['grade'], result['anonymous'], safe))
                 self.assertIn('the required INACTIVE CourseOffering case is not one of them', str(rows))
+
+    def test_source_with_a_missing_repeated_or_extra_case_is_rejected(self):
+        grade, anonymous = 'grade_product_inventory.json', 'playwright_product_inventory.json'
+        for number, (suite, file, titles) in enumerate((
+                ('grade', grade, [*OTHERS[1:], REQUIRED_CASE]), ('grade', grade, [*OTHERS[1:], REQUIRED_CASE, REQUIRED_CASE]),
+                ('grade', grade, [*OTHERS, 'another case', REQUIRED_CASE]), ('anonymous', anonymous, ['login redirect']))):
+            with self.subTest(suite=suite, count=len(titles)):
+                self.cases([*OTHERS, REQUIRED_CASE])
+                self.cases(titles, file)
+                self.output = self.root / f'evidence-{number}'
+                result, _, rows = self.run_collect()
+                self.assertFalse(result[suite])
+                self.assertRegex(str(rows), r'cases passed, but this suite must have [26]')
 
     def test_inactive_case_without_its_proof_file_is_rejected(self):
         (self.source / '_local/product-e2e' / f'{KEY}-grade/inactive-proof.json').unlink()

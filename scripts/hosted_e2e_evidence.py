@@ -27,6 +27,7 @@ CREDENTIAL = re.compile(
 RECORDINGS = ('.zip', '.webm', '.png', '.jpg', '.jpeg')  # trace, video, screenshot
 # PO decision in #60. The exact title in the source's inventory, so a renamed, weaker or missing sixth case fails.
 REQUIRED_CASE = 'INACTIVE CourseOffering: four mutations return 403 without writes and published snapshot stays visible'
+INVENTORIES = {'anonymous': ('playwright_product_inventory.json', 2), 'grade': ('grade_product_inventory.json', 6)}  # file, required cases
 
 
 def synthetic(directory, passed):
@@ -47,8 +48,11 @@ def product(source, directory, sha, suite):
          '--run-id', directory.name, '--invocation-id', invocation, '--expected-head', sha], capture_output=True, text=True)
     if result.returncode:
         raise ValueError(result.stdout.strip() or 'the verifier failed')
-    if suite == 'grade':  # the verifier has just proven that every case of this list ran and passed
-        cases = json.loads((source / 'scripts/grade_product_inventory.json').read_text(encoding='utf-8'))['cases']
+    file, required = INVENTORIES[suite]  # the verifier has just proven that every case of this list ran and passed
+    cases = set(json.loads((source / 'scripts' / file).read_text(encoding='utf-8'))['cases'])
+    if len(cases) != required:
+        raise ValueError(f'{len(cases)} cases passed, but this suite must have {required}')
+    if suite == 'grade':
         if REQUIRED_CASE not in cases:
             raise ValueError(f'{len(cases)} cases passed, but the required INACTIVE CourseOffering case is not one of them')
         if not (directory / 'inactive-proof.json').is_file():
