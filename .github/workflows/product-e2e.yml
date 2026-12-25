@@ -1,0 +1,122 @@
+name: Product E2E (hosted pilot)
+
+# Issue #64. Runs the reviewed Playwright suites on one pinned, integrated commit.
+# Not part of "CI result", not a required check, uses no secrets and deploys nothing.
+# Opening or updating the pull request starts nothing. Adding the label run-product-e2e is the run approval;
+# it starts one run, and the pull request records who added it and when.
+on:
+  pull_request:
+    types: [labeled]
+    paths:
+      - .github/workflows/product-e2e.yml
+      - scripts/hosted_e2e_evidence.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: product-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Full SHA of the integrated source under test, here #117. Change only this line for another candidate.
+  SOURCE_SHA: '84f42c63193f6f4087d193c2f5bd6235f7d7cdd8'
+
+jobs:
+  e2e:
+    name: Playwright on the pinned source
+    if: github.event.label.name == 'run-product-e2e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUN_KEY: gha-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Require a pinned source commit
+        run: |
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && ! "$SOURCE_SHA" =~ ^0+$ ]] || { echo "::error::Set SOURCE_SHA to the final integrated commit"; exit 1; }
+      - name: Check out this workflow's own files
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: pilot
+          persist-credentials: false
+      - name: Check out the source under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            source/backend/pom.xml
+            source/backend/.mvn/wrapper/maven-wrapper.properties
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: source/frontend/package-lock.json
+      - name: Build the backend and the Grade fixture helper
+        working-directory: source/backend
+        run: ./mvnw -B -ntp -Dstyle.color=never clean verify
+      - name: Install locked dependencies and check the test types
+        working-directory: source/frontend
+        run: |
+          npm ci --no-fund --no-audit
+          npm run test:e2e:typecheck
+          npm run test:e2e:product:typecheck
+          npm run test:e2e:grade:typecheck
+      - name: Install the pinned headless Chromium and its system packages
+        working-directory: source/frontend
+        run: npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Pull the PostgreSQL image that the runners pin
+        run: docker pull -q "$(grep -ohE 'postgres:18\.7@sha256:[0-9a-f]{64}' source/scripts/run_grade_e2e.mjs)"
+      - name: Require a clean pinned checkout and record versions
+        id: ready
+        working-directory: source
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain)"
+          echo "image ${ImageOS:-?} ${ImageVersion:-?}, node $(node --version), docker $(docker version -f '{{.Server.Version}}')"
+          java -version
+          (cd frontend && npx --no-install playwright --version)
+      # Traces hold session tokens and typed passwords. The product suites have them off; this suite would keep one on failure.
+      # A failed step also prints the typed value, so the product suites write to the job log through the --redact filter.
+      - name: Synthetic harness, then its negative control
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        working-directory: source/frontend
+        run: |
+          SIS_E2E_RUN_ID="$RUN_KEY-pass" npm run test:e2e -- --trace off
+          code=0
+          SIS_E2E_RUN_ID="$RUN_KEY-fail" SIS_E2E_NEGATIVE_CONTROL=ASSERTION_FAILURE npm run test:e2e -- --trace off || code=$?
+          test "$code" -eq 1
+      - name: Anonymous product suite
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        working-directory: source/frontend
+        env:
+          SIS_PRODUCT_E2E_DISPOSABLE: CREATE_NEW_ONLY
+        run: SIS_PRODUCT_E2E_RUN_ID="$RUN_KEY-anon" npm run test:e2e:product 2>&1 | python3 -uB "$GITHUB_WORKSPACE/pilot/scripts/hosted_e2e_evidence.py" --redact
+      # The evidence step requires all 6 Grade and 2 anonymous cases, one of them the exact INACTIVE CourseOffering case.
+      - name: Grade product suite
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        working-directory: source/frontend
+        env:
+          SIS_GRADE_E2E_DISPOSABLE: CREATE_NEW_ONLY
+        run: SIS_GRADE_E2E_RUN_ID="$RUN_KEY-grade" npm run test:e2e:grade 2>&1 | python3 -uB "$GITHUB_WORKSPACE/pilot/scripts/hosted_e2e_evidence.py" --redact
+      - name: Bind the evidence to the pinned commit and select files for upload
+        id: evidence
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: python3 -B pilot/scripts/hosted_e2e_evidence.py --source source --sha "$SOURCE_SHA" --run-key "$RUN_KEY" --output evidence
+      - name: Retain the selected reports
+        if: ${{ !cancelled() && steps.evidence.outputs.safe == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: product-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: error
