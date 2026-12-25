@@ -299,19 +299,19 @@ Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan n
 **İnceleme durumu, 25 Aralık 2026:**
 
 - **Ahmet** bu aracı `597b641` için [onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6501463634). Windows PostgreSQL 18.7'de yedekleyip geri yükledi; 15 metin çifti kendi ölçümüyle aynı çıktı. Zamanlanmış yedek, makine dışı kopya ve RPO/RTO onayın dışında.
-- **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Bu düzelene kadar 15 kısıtın eşdeğerliği **kabul edilmiş sayılmaz**.
+- **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Düzeltme 25 Aralık'ta [#113](https://github.com/mert494/student-information-system/pull/113) olarak yayımlandı. Kabul edilene kadar 15 kısıtın eşdeğerliği **kabul edilmiş sayılmaz**.
 - Ahmet'in bu araç için iki küçük önerisi vardı. **F106-1** (`bc` yoksa süre boş kalıyor) düzeltildi, aşağıda. Kimlik sayacı hatasının, sorunun kaynakta da olduğunu söylemesi önerisi açık.
 
 **Arda'nın #106 için kabul şartları** ([25 Aralık](https://github.com/mert494/student-information-system/pull/106#issuecomment-8048393871)). Görev ayrımını doğru buldu; araç tek başına uçtan uca kabul sayılmıyor.
 
 | No | Şart | Durum | Kim |
 | --- | --- | --- | --- |
-| 1 | #110'daki F110-1 düzelir: beklenen özet manifestten bağımsız sabitlenir, ikisi birlikte değiştirilince reddedilir | Açık | Mert |
-| 2 | #110'un denetimi, geri yüklemeden sonra **gerçek hedefte** çalışır. Yalnızca okur; başarısızsa geri yükleme başarısız sayılır | Elle denendi (bölüm 10); araca bağlanmadı, 1. şartı bekliyor | Barış |
+| 1 | #110'daki F110-1 düzelir: beklenen özet manifestten bağımsız sabitlenir, ikisi birlikte değiştirilince reddedilir | Düzeltme [#113](https://github.com/mert494/student-information-system/pull/113)'te (`5d9f7dd`); Arda'nın incelemesi bekleniyor | Arda |
+| 2 | #110'un denetimi, geri yüklemeden sonra **gerçek hedefte** çalışır. Yalnızca okur; başarısızsa geri yükleme başarısız sayılır | Önceki sürüm (`9d8658b`) elle denendi (bölüm 10). Araca **bağlanmadı**, 1. şartı bekliyor | Barış |
 | 3 | 15 `CHECK` onaylı manifestle eşdeğer, diğer bütün metadata birebir aynı | Metadata tamam; 15 `CHECK` için 1. şart gerekli | Mert, Barış |
 | 4 | Nihai birleşik kaynakta Windows PostgreSQL 18.7 ile QA tekrarı | Yapılmadı | Ahmet |
 
-Bağlantı, #110'un kodu kopyalanmadan ayrı bir doğrulama adımı olarak eklenecek. Araç değiştiği için Ahmet'in onayı yenilenmelidir.
+Bağlantı, Arda #113'ü onaylayınca kod kopyalanmadan ayrı bir doğrulama adımı olarak eklenecek: yalnızca okur, denetim başarısızsa veya çalışamazsa geri yükleme de başarısız sayılır. Aracın kendi güvenlik, yetki ve kimlik sayacı kontrolleri aynen kalır. Araç değiştiği için Ahmet'in onayı yenilenmelidir.
 
 ### F106-1 düzeltmesi, 25 Aralık 2026
 
