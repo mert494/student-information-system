@@ -180,7 +180,7 @@ Fiyatlar 25 Aralık 2026 web aramasından; satın almadan önce sağlayıcının
 
 ## 9. İzole Compose planı
 
-**Durum, 25 Aralık 2026:** Plan. Hiçbir kaynak oluşturulmadı, imaj derlenmedi. Yalnızca `docker compose config` ile doğrulandı; bu komut dosyayı okur, kaynak açmaz.
+**Durum, 25 Aralık 2026:** Mert planı uygun buldu (mesaj; GitHub kaydı [TODO]). **Oluşturma izni verilmedi;** önce Arda'nın superuser olmayan iki hesap için kararı (U4) bekleniyor. Hiçbir kaynak oluşturulmadı. Plan yalnızca `docker compose config` ile doğrulandı; bu komut dosyayı okur, kaynak açmaz.
 
 `<sha7>`, onaylanan nihai SHA'nın ilk 7 hanesidir.
 

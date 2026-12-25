@@ -5,12 +5,12 @@
 
 | Alan | Hazır olan | Eksik | Kimden bekleniyor? |
 | --- | --- | --- | --- |
-| Hosted Playwright | Workflow INACTIVE senaryosunu zorunlu tutuyor, trace kapalı; yerel prova yapıldı ([rapor](S4-06_Hosted_Runner_Evaluation.md)) | Hosted koşu **NOT RUN**, F105-2 açık. INACTIVE kuralı ve senaryosu | Mert: nihai SHA ve çalıştırma onayı. Arda: workflow yapılandırması |
-| Backup/restore | Ahmet aracı `597b641` için onayladı. 8 ölçümde yedekten doğrulanmış servise 13–33 sn; veri ve yetkiler aynı ([plan](https://github.com/mert494/student-information-system/blob/fix/s4-14-backup-v7/docs/sprint4/S4-14_Backup_Restore_Plan.md), #106) | #110 denetiminin gerçek geri yüklemeye bağlanması (Arda [şart koştu](https://github.com/mert494/student-information-system/pull/106#issuecomment-8048393871)), zamanlanmış yedek, makine dışı kopya | Mert: önce #110 düzeltmesi (F110-1), sonra Barış bağlar. Mert ve Nurefşan: B-K2, B-K4 |
+| Hosted Playwright | Workflow altıncı senaryoyu zorunlu tutuyor, trace kapalı, artifact'te sunucu bilgisi yok. Aday `56f9962` yerelde 6/6 ([rapor](S4-06_Hosted_Runner_Evaluation.md)) | Hosted koşu **NOT RUN**, F105-2 açık | Mert: nihai SHA ve çalıştırma onayı. Arda: workflow yapılandırması |
+| Backup/restore | Ahmet aracı `597b641` için onayladı. 8 ölçümde yedekten doğrulanmış servise 13–33 sn; veri ve yetkiler aynı ([plan](https://github.com/mert494/student-information-system/blob/fix/s4-14-backup-v7/docs/sprint4/S4-14_Backup_Restore_Plan.md), #106) | #110 denetiminin gerçek geri yüklemeye bağlanması (Arda [şart koştu](https://github.com/mert494/student-information-system/pull/106#issuecomment-8048393871)), zamanlanmış yedek, makine dışı kopya | Arda: [#113](https://github.com/mert494/student-information-system/pull/113) incelemesi (F110-1), sonra Barış bağlar. Ahmet: değişen araç (F106-1). Mert ve Nurefşan: B-K2, B-K4 |
 | RTO ≤ 4 saat | Yalnızca **teknik** süre ölçüldü: 13–33 sn | **Operasyonel kabul yok.** Fark etme, karar ve yedeği getirme süresi | Gerçek ortam |
 | RPO ≤ 24 saat | 12 saatlik plan [PO'ya uygun](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822); mekanizma kısaltılmış aralıkla denendi | **Operasyonel kabul yok.** Gerçek zamanlamayla işletme kaydı | B-K4 |
-| Deployment | Ön koşullar, geri dönüş ve kontrol listeleri; geri dönüş yolları denendi ([belge](S4_Deployment_Readiness.md)) | 10 ön koşul açık. **#78/#83 imajı Grade içeren kaynaktan derlenmiyor**; tek satırlık patch hazır ve denendi (U1) | Mert, Arda |
-| E3 ve E5 | İhtiyaç, maliyet ve güvenlik raporu; kaynak, port, volume ve ağ planı ([envanter](S4-04_Resource_Inventory.md), bölüm 8 ve 9) | Kaynaklar ve gerçek değerler | Mert: oluşturma izni. Arda: değerlerin onayı |
+| Deployment | Ön koşullar, geri dönüş ve kontrol listeleri; geri dönüş yolları denendi ([belge](S4_Deployment_Readiness.md)) | 10 ön koşul açık. #78 için tek satırlık düzeltme hazır ve denendi; [#112](https://github.com/mert494/student-information-system/pull/112) ile aynı satırda çakışıyor (U1) | Mert, Arda |
+| E3 ve E5 | İhtiyaç, maliyet ve güvenlik raporu; kaynak, port, volume ve ağ planı ([envanter](S4-04_Resource_Inventory.md), bölüm 8 ve 9) | Kaynaklar ve gerçek değerler. Mert planı uygun buldu, oluşturma izni yok | Arda: iki hesap (U4) ve değerlerin onayı. Mert: oluşturma izni |
 | E6 migration kilidi | [#108](https://github.com/mert494/student-information-system/pull/108)'de; Arda [onayladı](https://github.com/mert494/student-information-system/pull/108#issuecomment-8047420727), Ahmet Windows'ta [doğruladı](https://github.com/mert494/student-information-system/pull/108#pullrequestreview-6501462846) | Nihai kaynakta tekrar | Mert |
 | SonarQube | İlk yerel analiz 23 Aralık'ta yapıldı ([plan](S4_SonarQube_Community_Build_Plan.md)) | Raporun yayımlanması; nihai SHA **NOT RUN** | Barış; nihai SHA için Mert |
 | Docker runbook | Komutlar tüm sistemle denendi ([runbook](S4_Docker_Runbook.md)) | #78 kabulü | Arda, Ahmet |
@@ -32,6 +32,12 @@ Her PR'ın tam HEAD'indeki son koşu, 25 Aralık'ta okundu. Bu belgeyi içeren c
 | [#108](https://github.com/mert494/student-information-system/pull/108) | `e2bca35` | [51662212774](https://github.com/mert494/student-information-system/actions/runs/51662212774) | 15/15 | Migration kilidi onaylı. INACTIVE kuralı eksik, [teslimi engelliyor](https://github.com/mert494/student-information-system/pull/108#issuecomment-8048392351) |
 | [#109](https://github.com/mert494/student-information-system/pull/109) | `23b2690` | [51662231256](https://github.com/mert494/student-information-system/actions/runs/51662231256) | 12/12 | Test aracı düzeltmesi; Arda onayladı, F105-3 kapandı |
 | [#110](https://github.com/mert494/student-information-system/pull/110) | `9d8658b` | [51662252361](https://github.com/mert494/student-information-system/actions/runs/51662252361) | 15/15 | F110-1 açık; Arda [değişiklik istiyor](https://github.com/mert494/student-information-system/pull/110#issuecomment-8048393072) |
+| [#111](https://github.com/mert494/student-information-system/pull/111) | `0e08a78` | [51825653631](https://github.com/mert494/student-information-system/actions/runs/51825653631) | 15/15 | INACTIVE kuralı; inceleme bekliyor |
+| [#112](https://github.com/mert494/student-information-system/pull/112) | `402994c` | [51825656169](https://github.com/mert494/student-information-system/actions/runs/51825656169) | 12/12 | Dockerfile için #78'deki düzeltmenin alternatifi (U1) |
+| [#113](https://github.com/mert494/student-information-system/pull/113) | `5d9f7dd` | [51825658840](https://github.com/mert494/student-information-system/actions/runs/51825658840) | 15/15 | F110-1 düzeltmesi; inceleme bekliyor |
+| [#114](https://github.com/mert494/student-information-system/pull/114) | `6ab989f` | [51825660568](https://github.com/mert494/student-information-system/actions/runs/51825660568) | 15/15 | F108 belgeleri |
+| [#115](https://github.com/mert494/student-information-system/pull/115) | `366eadf` | [51825664730](https://github.com/mert494/student-information-system/actions/runs/51825664730) | 15/15 | Altıncı Grade senaryosu; inceleme bekliyor |
+| [#116](https://github.com/mert494/student-information-system/pull/116) | `56f9962` | [51825667323](https://github.com/mert494/student-information-system/actions/runs/51825667323) | 15/15 | Birleşik aday; nihai SHA onayı yok |
 
 #91, #98, #101, #105 ve #106'daki kırmızı kayıtlar, yeni koşu başlayınca iptal edilen eski koşulardır. #86, #87 ve #88 bilerek başarısız olan kontrollerdir. #80 hâlâ 10/12: Maven Central 18 Aralık'ta 429 vermişti; #82 bunu `develop`'ta çözdü.
 
@@ -44,11 +50,11 @@ Normal CI'dan ayrı raporlanır.
 | Test | SHA | Koşu | Sonuç |
 | --- | --- | --- | --- |
 | Anonim, 2 senaryo | Nihai SHA yok | — | **NOT RUN** |
-| Grade, 5 senaryo ve INACTIVE | Nihai SHA yok | — | **NOT RUN** |
+| Grade, 6 senaryo | Nihai SHA yok | — | **NOT RUN** |
 
 ## Artifact ve gizli bilgi kontrolü
 
-Yukarıdaki 11 koşunun 120 artifact'i indirildi:
+#91'den #110'a kadar olan 11 koşunun 120 artifact'i indirildi (#111–#116'nınkiler indirilmedi):
 
 - 120'sinin de özeti GitHub'ın gösterdiği değerle aynı, bütün ZIP'ler açılıyor. İçlerindeki `SHA256SUMS` dosyaları doğru.
 - Test raporlarında başarısız, hatalı veya atlanan test yok.
