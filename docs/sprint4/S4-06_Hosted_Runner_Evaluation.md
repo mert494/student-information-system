@@ -2,8 +2,8 @@
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
 **Tarih:** 22 Aralık 2026, 25 Aralık'ta güncellendi
-**Durum:** Workflow hazır ve adımları yerelde prova edildi. **Hosted koşu: NOT RUN.** `ci.yml` değiştirilmedi. Eksik olan: nihai birleşik kaynağın SHA'sı
-**Kaynak:** [#95](https://github.com/mert494/student-information-system/pull/95) (#81'in yerine geçti), [#98](https://github.com/mert494/student-information-system/pull/98), [#105](https://github.com/mert494/student-information-system/pull/105) ve [#109](https://github.com/mert494/student-information-system/pull/109)
+**Durum:** Workflow altıncı Grade senaryosunu (INACTIVE) zorunlu tutuyor. Yerel provada yayımlanan aday (`56f9962`, [#116](https://github.com/mert494/student-information-system/pull/116)) 6/6 geçti. **Hosted koşu: NOT RUN.** `ci.yml` değiştirilmedi. Eksik olan: nihai kaynağın SHA'sı ve Mert'in çalıştırma onayı
+**Kaynak:** [#95](https://github.com/mert494/student-information-system/pull/95) (#81'in yerine geçti), [#98](https://github.com/mert494/student-information-system/pull/98), [#105](https://github.com/mert494/student-information-system/pull/105), [#109](https://github.com/mert494/student-information-system/pull/109), [#115](https://github.com/mert494/student-information-system/pull/115) ve [#116](https://github.com/mert494/student-information-system/pull/116)
 **İlgili Issue:** [#64](https://github.com/mert494/student-information-system/issues/64)
 
 Arda #95'i (yalnızca sentetik araç) ve #98'i (iki anonim senaryo) kendi SHA'larında onayladı. Hosted CI entegrasyonunu ve nihai ürün koşusunu henüz onaylamadı.
@@ -53,20 +53,25 @@ Bu düzey pilot için yeterli. Sabit olmayan değerler loga yazılır. Daha sık
 
 | Konu | Uygulanan |
 | --- | --- |
-| İçerik | JUnit ve JSON raporları, koşu kaydı, kaynak dosya hash'leri, backend ve frontend logları, `SHA256SUMS` |
-| İçermediği | Ekran görüntüsü, video, trace ve hata sayfası içeriği |
+| İçerik | Senaryo sonuçları (`junit.xml`, `execution.json`), INACTIVE kanıtı (`inactive-proof.json`), kaynak dosya hash'leri (`source.json`), koşudan seçilmiş alanlar (`run-facts.json`: SHA, JAR özeti, imaj digest'i, kayıt sayıları) ve `SHA256SUMS` |
+| İçermediği | Backend ve frontend logları, `run.json`, `results.json`, ekran görüntüsü, video, trace ve hata sayfası içeriği. Yani JDBC adresi, port, container ID ve sunucu yolları yayımlanmaz |
 | Ad ve süre | `product-e2e-<run_id>-<run_attempt>`, 30 gün |
-| Gizli bilgi | Depo herkese açık. Seçilen dosyalarda JWT, Argon2 hash'i, Bearer başlığı veya parola benzeri bir değer bulunursa **hiçbir dosya yüklenmez** ve job başarısız olur |
+| Gizli bilgi | Depo herkese açık. Seçilen dosyalarda JWT, Argon2 hash'i, Bearer başlığı, parola benzeri bir değer veya forma yazılan parola bulunursa **hiçbir dosya yüklenmez** ve job başarısız olur |
+| Kayıt dosyası | Ürün testlerinin klasöründe trace, video veya ekran görüntüsü bulunursa yine hiçbir dosya yüklenmez ve job başarısız olur |
 
 Parolalar ve JWT anahtarı her koşuda rastgele üretilir ve yalnızca o koşunun geçici veritabanında geçerlidir. Tarama ek bir önlemdir; her tür gizli bilgiyi bulacağı garanti değildir. Asıl koruma, yalnızca adı önceden belli dosyaların seçilmesidir.
 
+**25 Aralık'ta kapatılan açık:** Başarısız bir Playwright adımı, forma yazılan değeri `results.json` ve `junit.xml` içine `fill("…")` olarak yazıyor. Eski tarama bunu görmüyordu; rastgele bir değerle denendi, yeni tarama yüklemeyi durduruyor. Aynı satır job loguna da düşüyordu. Ürün testlerinin çıktısı artık aynı desenlerle süzülüyor: rastgele bir değer ham logda görünüyor, süzülmüş logda `[hidden]` oluyor. Süzgeç başarısız testi gizlemez, adım yine başarısız olur.
+
+**Bu daraltmanın bedeli:** `run.json` ve `results.json` artifact'te olmadığı için `verify_playwright_evidence.py` indirilen dosyalarla yeniden çalıştırılamaz. Doğrulayıcı koşunun içinde çalışır, sonucu job özetindedir. Başarısız bir testte `junit.xml`, herkese açık test dosyasının runner'daki yolunu ve ilgili kod satırlarını içerir.
+
 ### Trace
 
-**Öneri: kabul koşusunda trace kapalı kalsın.** Ürün testlerinin ayarı (#98, #105) zaten böyle. Nedenini ölçtüm: aynı beş senaryo yerelde trace açık çalıştırıldığında 5 trace dosyası (toplam 2,4 MB) **82 oturum token'ı ve yazılan parolaları** açık metin olarak içeriyordu. Bu dosyalar herkese açık bir depoya yüklenemez.
+**Öneri: kabul koşusunda trace kapalı kalsın.** Ürün testlerinin ayarı (#98, #105) zaten böyle. Sentetik testin ayarı (#95) hata olunca trace saklıyor; workflow onu da `--trace off` ile kapatıyor. Nedenini ölçtüm: aynı beş senaryo yerelde trace açık çalıştırıldığında 5 trace dosyası (toplam 2,4 MB) **82 oturum token'ı ve yazılan parolaları** açık metin olarak içeriyordu. Bu dosyalar herkese açık bir depoya yüklenemez.
 
 | Durum | Yapılacak |
 | --- | --- |
-| Kabul koşusu | Trace yok. Kanıt: JUnit, JSON, koşu kaydı, loglar ve `SHA256SUMS` |
+| Kabul koşusu | Trace yok. Kanıt: yukarıdaki artifact ve job özeti |
 | Senaryo hosted'da başarısız, yerelde geçiyor | Ayrı bir teşhis koşusu. Sonucu kabul kanıtı sayılmaz |
 | Teşhis koşusunun trace'i | Yalnızca şifreli yüklenir, en fazla 3 gün saklanır. Özel anahtar GitHub'a konmaz |
 
@@ -80,12 +85,14 @@ Branch: `ci/64-hosted-product-e2e`, taban `develop`. PR: [TODO].
 | --- | --- |
 | `.github/workflows/product-e2e.yml` | Sabit bir commit'i derler ve üç test grubunu çalıştırır |
 | `scripts/hosted_e2e_evidence.py` | Kanıtı o SHA'ya bağlar, dosyaları tarar ve seçer |
-| `scripts/tests/test_hosted_e2e_evidence.py` | Bu betiğin 5 testi; mevcut `CI result` job'ında çalışır |
+| `scripts/tests/test_hosted_e2e_evidence.py` | Bu betiğin 10 testi; mevcut `CI result` job'ında çalışır |
 
 - **Tek ayar:** `SOURCE_SHA`. Şu an sıfırlarla dolu; bu hâliyle job hemen başarısız olur.
 - **Ürün kodu kopyalanmaz.** Workflow, birleşik kaynağı kendi SHA'sından alır; kanıt da o SHA'yı taşır.
 - **Yeni doğrulayıcı yazılmadı.** Ürün sonuçlarını #98 ve #105'teki `verify_playwright_evidence.py` değerlendirir.
-- **Sıra:** backend derlemesi ve testleri, tip kontrolleri, sentetik test ve olumsuz kontrolü, 2 anonim senaryo, 5 Grade senaryosu. Bir grup başarısız olsa da diğerleri çalışır.
+- **Sıra:** backend derlemesi ve testleri, tip kontrolleri, sentetik test ve olumsuz kontrolü, anonim senaryolar, Grade senaryoları. Bir grup başarısız olsa da diğerleri çalışır.
+- **Senaryo sayısı workflow'da yazmaz.** Listeyi kaynaktaki `grade_product_inventory.json` belirler; yeni senaryo için workflow değişmez.
+- **Altıncı senaryo zorunlu.** Kaynağın listesinde [#115](https://github.com/mert494/student-information-system/pull/115)'teki INACTIVE senaryosu tam adıyla yoksa veya koşu `inactive-proof.json` bırakmadıysa, diğer beşi geçse bile Grade satırı FAIL olur. Senaryonun adı değişirse `REQUIRED_CASE` da değişmelidir.
 - **Yetki:** `contents: read`. Secret kullanmaz, deployment yapmaz, `CI result` kapısına bağlı değildir.
 
 ## 7. Yerel prova, 25 Aralık 2026
@@ -99,6 +106,16 @@ Workflow dosyasındaki komutlar dosyadan okunup WSL'de sırayla çalıştırıld
 | `SOURCE_SHA` seçilmemiş | Job ilk adımda durdu |
 | Aynı kaynağın backend testleri | 655 unit, 5 HTTP, 7 sözleşme, 1 koruma testi geçti |
 
+**Gerçek adayla prova, 25 Aralık akşamı.** Workflow'un güncel hâli (`b7ed97eb77a865540d706f2914c6b6aae70f8921`) üç kaynakla denendi:
+
+| Kaynak | Sonuç |
+| --- | --- |
+| Aday, [#116](https://github.com/mert494/student-information-system/pull/116) (`56f9962e559c8c95a7568913f8fc4066e2da7c54`) | Job **PASS**: sentetik 1/1, anonim 2/2, Grade **6/6**; 113 sn |
+| Beş senaryolu önceki taban (`92d141436ad5a398fd3dc1ac18092848468986a7`) | 5/5 geçti, job **FAIL**: altıncı senaryo yok (beklenen) |
+| Aday, INACTIVE kuralı yalnızca yerelde çıkarılmış | Job **FAIL**: altıncı senaryoda 403 yerine 201 (beklenen) |
+
+Üç koşuda da trace ve video oluşmadı. Adayın altıncı senaryosunda dört işlem (oluşturma, güncelleme, yayımlama, yeniden yayımlama) 403 aldı; not ve audit kayıtlarının özeti değişmedi. Bu bir yerel koşudur; hosted kanıt ve bağımsız QA yerine geçmez.
+
 ### Kaynak ihtiyacı
 
 Aynı workflow, hosted runner'a benzemesi için 4 CPU ile sınırlanarak tekrarlandı. Sonuç yine geçti.
@@ -108,7 +125,7 @@ Aynı workflow, hosted runner'a benzemesi için 4 CPU ile sınırlanarak tekrarl
 | Süre | 102 sn: derleme 44, bağımlılıklar 6, sentetik 9, anonim 15, Grade 22 | Job sınırı 30 dk |
 | Ek bellek | En çok yaklaşık 1,1 GB | 16 GB |
 | Disk | Yaklaşık 750 MB ve PostgreSQL imajı | 14 GB |
-| Artifact | Yaklaşık 140 KB | 30 gün |
+| Artifact | Yaklaşık 80 KB | 30 gün |
 | Ücret | — | Standart runner'lar herkese açık depolarda [ücretsiz](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) |
 
 Yerelde Maven ve npm cache'i doluydu; ilk hosted koşu indirmeler yüzünden daha uzun sürer.
@@ -117,7 +134,9 @@ Yerelde Maven ve npm cache'i doluydu; ilk hosted koşu indirmeler yüzünden dah
 
 ## 8. Nihai kaynak hazır olunca
 
-GitHub'da henüz birleşik bir branch yok. Provada şu sürümler yalnızca yerelde birleştirildi ve yayımlanmadı:
+**Güncel aday:** Mert birleşik kaynağı 25 Aralık'ta [#116](https://github.com/mert494/student-information-system/pull/116) olarak yayımladı (`codex/s4-inactive-system-review-20261225`, `56f9962`). Draft'tır; Arda ve Ahmet henüz incelemedi, nihai SHA olarak onaylanmadı. INACTIVE kuralı ([#111](https://github.com/mert494/student-information-system/pull/111)) ve altıncı senaryo ([#115](https://github.com/mert494/student-information-system/pull/115)) bu adayda var.
+
+Önceki provalarda şu sürümler yalnızca yerelde birleştirilmişti:
 
 | PR | SHA | Getirdiği |
 | --- | --- | --- |
@@ -129,14 +148,14 @@ GitHub'da henüz birleşik bir branch yok. Provada şu sürümler yalnızca yere
 
 **Tek çakışma:** `frontend/src/api/gradeContract.ts` hem #94'te hem #104'te ekleniyor. #104'ün sürümü aynı alanları içeriyor ve `GradeStatus` tipini ekliyor; provada o kullanıldı.
 
-**Birleştirmeden önce kapanması gerekenler:**
+**Nihai SHA'dan önce kapanması gerekenler:**
 
-- **#110:** Arda [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275). SHA'sı değişecek; yalnızca test kodu olduğu için Playwright sonucunu etkilemez.
-- **INACTIVE ders:** PO, INACTIVE CourseOffering'de not işlemlerinin 403 ile reddedilmesine [karar verdi](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). Ahmet #108'de denedi: [beş davranıştan dördü başarısız](https://github.com/mert494/student-information-system/pull/108#issuecomment-8047759948). Backend değişikliği gerekiyor ve beş Grade senaryosu bunu denemiyor. Arda bu kanıtı [istiyor](https://github.com/mert494/student-information-system/pull/104#issuecomment-8047423498).
+- **#110:** Arda [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275). Düzeltme [#113](https://github.com/mert494/student-information-system/pull/113)'te, incelemesi bekleniyor. Aday kaynakta yer almıyor, Playwright sonucunu etkilemez.
+- **INACTIVE ders:** PO, INACTIVE CourseOffering'de not işlemlerinin 403 ile reddedilmesine [karar verdi](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). Ahmet #108'de denediğinde [beş davranıştan dördü başarısızdı](https://github.com/mert494/student-information-system/pull/108#issuecomment-8047759948). Kural artık [#111](https://github.com/mert494/student-information-system/pull/111)'de; Arda ve Ahmet'in incelemesi bekleniyor.
 
 Sıradaki adımlar:
 
-1. Mert birleşik kaynağı bir branch olarak yayımlar ve tam SHA'yı verir.
+1. İncelemeler biter; Mert nihai SHA'yı verir (bugünkü aday: `56f9962`).
 2. Mert çalıştırma onayını verir. Barış `SOURCE_SHA` satırını değiştirir ve workflow için ayrı bir Draft PR açar; koşu PR ile başlar.
 3. Koşu biter; job özeti ve artifact Ahmet'e verilir.
 4. Kaynak değişirse SHA güncellenir ve koşu tekrarlanır. Eski sonuç yeni SHA'ya taşınmaz.
@@ -152,15 +171,15 @@ Sıradaki adımlar:
 | No | Kanıt | Nerede görülür? | Bugün |
 | --- | --- | --- | --- |
 | 1 | Koşu GitHub runner'ında, nihai birleşik SHA ile yapıldı | Koşu bağlantısı, "clean pinned checkout" adımı | Yok |
-| 2 | Beş Grade senaryosu geçti; atlanan ve tekrar denenen yok | JUnit, JSON ve koşu kaydı; `verify_playwright_evidence.py` sonucu | Yalnızca yerel |
-| 3 | Gerçek PostgreSQL 18.7, backend ve Chromium kullanıldı | Loglar ve sürüm adımı | Yalnızca yerel |
+| 2 | Altı Grade senaryosu geçti; atlanan ve tekrar denenen yok | JUnit, `execution.json`, `inactive-proof.json`; job özetindeki `verify_playwright_evidence.py` sonucu | Yalnızca yerel |
+| 3 | Gerçek PostgreSQL 18.7, backend ve Chromium kullanıldı | `run-facts.json` ve sürüm adımı | Yalnızca yerel |
 | 4 | Olumsuz kontrol beklendiği gibi başarısız oldu | `negative-control` satırı | Yalnızca yerel |
 | 5 | Artifact indirildi, `SHA256SUMS` tuttu, gizli bilgi bulunmadı | Artifact ve kontrol kaydı | Yok |
 | 6 | Ahmet artifact'i bağımsız kontrol etti ve bulguyu kapattı | #105 | Yok |
 
 Yerel koşu, `CI result` veya eski bir SHA'nın sonucu bu kanıtın yerine geçmez.
 
-### Beş senaryo
+### Altı senaryo
 
 | Senaryo (`grade-product.spec.ts`) | Gösterdiği |
 | --- | --- |
@@ -169,10 +188,11 @@ Yerel koşu, `CI result` veya eski bir SHA'nın sonucu bu kanıtın yerine geçm
 | 428, sürüm bilgisi olmadan güncelleme | Ekran kilitlenir, istek kendiliğinden tekrarlanmaz |
 | Başka eğitmen ve başka öğrenci | İstek reddedilir, not görünmez |
 | ADMIN | Menü, doğrudan adres, okuma ve yazma reddedilir |
+| INACTIVE ders (#115) | Dört not işlemi 403 alır, not ve audit kayıtları değişmez, yayımlanmış not öğrenciye görünür kalır |
 
 **Eksik:** PO her senaryo için test kimliği ve FR-06/FR-07 eşlemesi [istiyor](https://github.com/mert494/student-information-system/pull/104#issuecomment-8046447965). Kodda kimlik yok; kimlikleri Ahmet ve Mert belirlemeli.
 
-**Yeni zorunlu senaryo:** Arda, INACTIVE derste dört not işleminin 403 almasını, kayıtların değişmemesini ve yayımlanmış notun görünür kalmasını gösteren bir senaryonun kalıcı listeye eklenmesini [istedi](https://github.com/mert494/student-information-system/pull/105#issuecomment-8048395251). Backend kuralı ve senaryo Mert tarafında. Eklenince #105'teki sabit liste, workflow adımındaki "5 cases" yazısı ve bu tablo güncellenir; kabul koşusu yeni SHA ile yapılır.
+Altıncı senaryoyu Arda [istedi](https://github.com/mert494/student-information-system/pull/105#issuecomment-8048395251); [#115](https://github.com/mert494/student-information-system/pull/115)'te eklendi, incelemesi bekleniyor.
 
 ### Sonucun raporlanması
 

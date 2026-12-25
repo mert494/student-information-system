@@ -11,10 +11,10 @@ Buradaki sonuçlar izole test projelerinden ve sentetik veriden geliyor. Kullan�
 
 | No | Koşul | Bugünkü durum | Kim |
 | --- | --- | --- | --- |
-| D1 | Birleşik kaynak tek bir SHA olarak yayımlanır, CI'ı geçer | Yok | Mert |
-| D2 | #110 düzeltmesi ve INACTIVE derste 403 kuralı bu kaynakta olur | İkisi de açık | Mert, Arda, Ahmet |
+| D1 | Birleşik kaynak tek bir SHA olarak yayımlanır, CI'ı geçer | Aday var: [#116](https://github.com/mert494/student-information-system/pull/116) (`56f9962`), CI 15/15. Nihai SHA onayı yok | Mert |
+| D2 | INACTIVE derste 403 kuralı bu kaynakta olur; #110 düzeltmesi kabul edilir | Kural adayda var ([#111](https://github.com/mert494/student-information-system/pull/111)); #110 düzeltmesi [#113](https://github.com/mert494/student-information-system/pull/113)'te. İkisi de inceleme bekliyor | Arda, Ahmet |
 | D3 | Aynı SHA ile hosted Playwright koşusu geçer | NOT RUN | Barış; çalıştırma onayı Mert |
-| D4 | Backend imajı bu kaynaktan derlenir | **Derlenmiyor** (U1) | Mert (#78), Barış (#83) |
+| D4 | Backend imajı bu kaynaktan derlenir | #116 adayında derleniyor. #78 ve #83 tek başına düzeltilmedi (U1) | Barış (#78), Mert |
 | D5 | Hedef kaynaklar oluşturulur ve değerleri onaylanır (E3, E5) | Onay bekliyor | Mert, Arda |
 | D6 | Uygulama superuser olmadan çalışır | Denendi, çalışıyor; yetki listesi onaylanmalı (U4) | Arda |
 | D7 | İlk ADMIN hesabı açılır | Provisioning CLI kapalı. Boş bir veritabanında hesap yoktur, kimse giriş yapamaz | Mert, Arda |
@@ -28,10 +28,26 @@ Buradaki sonuçlar izole test projelerinden ve sentetik veriden geliyor. Kullan�
 
 | No | Sorun | Denenen çözüm | Karar |
 | --- | --- | --- | --- |
-| U1 | #78 ve #83'teki `backend/Dockerfile`, Grade içeren kaynaktan imaj üretemiyor. Sözleşme testi `frontend/src/api/gradeContract.ts` dosyasını arıyor, Dockerfile yalnızca `sis.ts` dosyasını kopyalıyor | `COPY` satırına `gradeContract.ts` eklendi; imaj üretildi ve çalıştı | Mert, Arda. Önerim: #78 güncel kaynağa alınırken eklensin |
+| U1 | #78 ve #83'teki `backend/Dockerfile`, Grade içeren kaynaktan imaj üretemiyor. Sözleşme testi `frontend/src/api/gradeContract.ts` dosyasını arıyor, Dockerfile yalnızca `sis.ts` dosyasını kopyalıyor | Tek satır: `COPY --from=frontend_contract *.ts /workspace/frontend/src/api/`. Ayrıntı aşağıda | Mert bu biçimi seçti ve #78 için Barış'ı görevlendirdi (mesaj, 25 Aralık). Kabul: Arda |
 | U2 | `compose.yaml` PostgreSQL'i `127.0.0.1:5432` üzerinden açıyor. S4-04 hedef denetimi (`s404_resource_witness.py`) açık port görünce hedefi reddediyor | Ek Compose dosyasında `ports: !reset []`; port kapandı, sistem çalıştı | Arda |
 | U3 | Compose'un varsayılan veritabanı kullanıcısı `sis_local`. #101'in sabit güvenlik kaydı `postgres` adlı bootstrap kullanıcısını bekliyor | S4-04 hedefinde `POSTGRES_USER=postgres` | Arda |
 | U4 | Uygulama ve Flyway aynı hesabı kullanıyor; Compose'da bu hesap superuser | `SPRING_FLYWAY_USER` ve `SPRING_FLYWAY_PASSWORD` ile iki ayrı, superuser olmayan hesap. Kod değişmeden çalıştı | Yetki listesi: Arda |
+
+**U1 ayrıntısı, 25 Aralık:** Düzeltme commit'i `033c4046969ac3d83c699634ac45fb3e5b857dc7`, #78'in ucuna (`05090da`) dayanır ve #83 ile çakışmadan birleşir. [#112](https://github.com/mert494/student-information-system/pull/112) aynı satırı `gradeContract.ts` adıyla çözüyor; iki değişiklik **aynı satırda çakışır**, yalnızca biri alınmalıdır.
+
+| Kaynak | Dockerfile | İmaj derlemesi |
+| --- | --- | --- |
+| Birleşik kaynak ve #83 | Değişmemiş | **Başarısız:** `NoSuchFile ../frontend/src/api/gradeContract.ts` |
+| Aday #116 (`56f9962`) | `*.ts` | Başarılı; 655 birim, 5 HTTP, 7 sözleşme, 1 koruma testi |
+| Aday #116 | #112'deki gibi iki ayrı satır | Başarılı; aynı test sayıları |
+| #78 (`05090da`) ve #78 + #83 | `*.ts` | Başarılı; 532 birim, 5 HTTP, 5 sözleşme, 1 koruma testi |
+| Bugünkü #83 | `sis.ts gradeContract.ts` | **Başarısız:** `gradeContract.ts` bu kaynakta yok |
+
+Son satır yüzünden `*.ts` seçildi: #78'de bugün de, Grade kaynağıyla birleşince de derlenir.
+
+**Wildcard kapsamı:** Yalnızca `frontend/src/api` klasöründeki `.ts` dosyaları kopyalanır: #78'de 4, adayda 8 dosya. Alt klasör yoktur ve alt klasörler zaten kopyalanmaz. Dosyalar depoda herkese açıktır; içlerinde yalnızca sahte test değerleri var. Kopyalama yalnızca derleme aşamasındadır, son imajda `.ts` dosyası yoktur. Yan etkisi: bu klasördeki her değişiklik backend derleme cache'ini geçersiz kılar.
+
+**Değişmeyenler:** Eski ve yeni Dockerfile ile üretilen imajların ayarları (kullanıcı `10001`, port, healthcheck, başlatma komutu) ve JAR içeriği birebir aynı (#78'de 373, adayda 433 girdi). Hiçbir test atlanmadı. `*.ts` ile üretilen imaj ayrıca çalıştırılmadı.
 
 **U4 ayrıntısı:** Migration hesabı şemanın sahibi, uygulama hesabı yalnızca okuma ve yazma yetkili. Uygulama hesabı tablo oluşturamadı, `grade` tablosunu doğrudan okuyamadı ve `grade_audit` kaydı silemedi. Tablo yetkileri verilmeden önce `/health` 200 dönerken giriş 500 verdi. Bu yüzden **`/health` tek başına yeterli bir kontrol değildir**; gerçek bir giriş de denenmelidir.
 

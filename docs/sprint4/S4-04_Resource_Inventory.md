@@ -63,7 +63,7 @@ V1–V6 değerleri `56fd54a` backend'inin kurduğu veritabanından okundu. Migra
 | Volume ve ağ | Yalnızca projenin kendi volume'u ve ağı |
 | Veri | Yalnızca sentetik demo/test verisi |
 | PostgreSQL portu | Host'a açılmaz |
-| HTTP | Gerekirse yalnızca `127.0.0.1:18080` |
+| HTTP | Gerekirse yalnızca `127.0.0.1:18084` (bölüm 9) |
 | İmajlar | Onaylanan SHA'dan, immutable image ID ile |
 | Parola ve JWT anahtarı | Depo dışında, 600 izinli özel dosyada; belgeye, mesaja ve kanıta yazılmaz |
 | Yasak işlemler | `down -v`, `prune`, volume silme, Flyway `clean`/`repair`, var olan hesabın parolasını değiştirme |
@@ -177,3 +177,60 @@ Fiyatlar 25 Aralık 2026 web aramasından; satın almadan önce sağlayıcının
 1. **Mert:** A seçeneğiyle kaynakların oluşturulması.
 2. **Arda:** U2–U4 çözümleri ve uygulama hesabının yetki listesi.
 3. Oluşturulunca 12 değer okunur ve Arda'ya sunulur (bölüm 7). E3 ve E5 ancak o zaman kapanır.
+
+## 9. İzole Compose planı
+
+**Durum, 25 Aralık 2026:** Mert planı uygun buldu (mesaj; GitHub kaydı [TODO]). **Oluşturma izni verilmedi;** önce Arda'nın superuser olmayan iki hesap için kararı (U4) bekleniyor. Hiçbir kaynak oluşturulmadı. Plan yalnızca `docker compose config` ile doğrulandı; bu komut dosyayı okur, kaynak açmaz.
+
+`<sha7>`, onaylanan nihai SHA'nın ilk 7 hanesidir.
+
+| Konu | Plan |
+| --- | --- |
+| Proje | `sis-s4-04-<sha7>` |
+| Container | `postgres`, `backend`, `frontend`; her biri 1 adet |
+| İmajlar | PostgreSQL 18.7, sabit digest. `sis-s4-04-backend:<sha7>` ve `sis-s4-04-frontend:<sha7>`, onaylı SHA'dan derlenir; image ID kaydedilir |
+| Volume | Yalnızca `sis-s4-04-<sha7>_candidate_postgres`, `/var/lib/postgresql`. Yeni ve boş; var olan bir volume bağlanmaz |
+| Ağ | Yalnızca `sis-s4-04-<sha7>_s404`, bridge. Alt ağı Docker seçer; üç container da yalnızca bu ağdadır |
+| Portlar | PostgreSQL ve backend dışarı **kapalı**. Yalnızca `127.0.0.1:18084` → frontend 8080 |
+| Bellek ve disk | Boştayken yaklaşık 455 MB; disk için bölüm 8. Sınır tanımlanmadı |
+| Gizli değerler | WSL'de depo dışında, klasör 700, dosya 600. Rastgele üretilir, rapora yazılmaz |
+| Veri | Yalnızca sentetik |
+
+**Port neden 18084?** 18080, durdurulmuş dört eski prova projesinde tanımlı; biri açılırsa çakışır. 5432'yi Windows'taki PostgreSQL kullanıyor.
+
+**Çakışma kontrolü, 25 Aralık:** `sis-s4-04-` ile başlayan container, volume veya ağ yok. 18084 ne WSL'de ne Windows'ta dinleniyor. Kontrol, oluşturmadan hemen önce tekrarlanır.
+
+#78/#83'ün `compose.yaml` dosyasına eklenecek ek dosya:
+
+```yaml
+name: ${SIS_S404_PROJECT:?Set sis-s4-04-<first 7 characters of the approved SHA>}
+services:
+  postgres:
+    ports: !reset []
+    networks: [s404]
+  backend:
+    image: ${SIS_S404_BACKEND_IMAGE:?Set the image built from the approved SHA}
+    networks: [s404]
+  frontend:
+    image: ${SIS_S404_FRONTEND_IMAGE:?Set the image built from the approved SHA}
+    networks: [s404]
+networks:
+  s404:
+```
+
+Özel env dosyasında ayrıca `POSTGRES_USER=postgres` (U3), `SIS_HTTP_PORT=18084`, veritabanı parolası ve JWT anahtarı bulunur. Proje adı veya imaj verilmezse Compose durur.
+
+**İzin gelince sıra:**
+
+1. Çakışma kontrolü tekrarlanır; var olan container, volume ve ağların listesi kaydedilir.
+2. İmajlar onaylı SHA'dan derlenir. U1 düzeltmesi o kaynakta olmalıdır.
+3. Önce yalnızca PostgreSQL açılır. Hesaplar ve şema, Arda'nın onayladığı U4 yetki listesiyle kurulur.
+4. 12 değer okunur ve Arda'ya sunulur (bölüm 7). Provisioning CLI kapalı kalır.
+5. Eski kaynak listesi yeniden karşılaştırılır; değişmemiş olmalıdır.
+
+**Geri alma:** Proje yalnızca `stop` ile durdurulur; volume kalır. Silme ayrı onay ister.
+
+**Açık noktalar:**
+
+- Compose dosyası uygulama ve Flyway için hâlâ aynı superuser hesabını kullanıyor. İki ayrı hesap (U4) Arda'nın kararından sonra eklenir; o zamana kadar bu plan E4 şartını **karşılamaz**.
+- WSL boşta kalınca Docker da durur. Değerler okunurken WSL açık tutulmalıdır.
