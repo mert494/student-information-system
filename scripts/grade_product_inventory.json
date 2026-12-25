@@ -8,9 +8,17 @@
     "409 stale update locks editor until an explicit real reload",
     "428 real versionless update locks editor and reload recovers without automatic replay",
     "Cross-user Instructor/Student requests are denied and other student sees no grade",
-    "ADMIN Grade denial covers role navigation, deep links, reads and mutations"
+    "ADMIN Grade denial covers role navigation, deep links, reads and mutations",
+    "INACTIVE CourseOffering: four mutations return 403 without writes and published snapshot stays visible"
   ],
   "fixture": {
+    "originalFivePostflight": {
+      "accountCount": 5,
+      "sessionCount": 9,
+      "studentCount": 2,
+      "gradeCount": 1,
+      "auditCount": 6
+    },
     "preflight": {
       "accountCount": 5,
       "sessionCount": 0,
@@ -20,10 +28,10 @@
     },
     "postflight": {
       "accountCount": 5,
-      "sessionCount": 9,
-      "studentCount": 2,
-      "gradeCount": 1,
-      "auditCount": 6
+      "sessionCount": 12,
+      "studentCount": 4,
+      "gradeCount": 2,
+      "auditCount": 7
     }
   }
 }

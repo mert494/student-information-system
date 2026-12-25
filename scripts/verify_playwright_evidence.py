@@ -45,7 +45,24 @@ def verify(directory, run_id, invocation_id, head_sha, suite="anonymous"):
         require(re.fullmatch(r'[0-9a-f]{64}', manifest.get('sourceDigest', '')), 'Grade source digest')
         require(marker.get('sourceDigest') == manifest['sourceDigest'], 'stale Grade execution source')
         require(report['config'].get('metadata', {}).get('sourceDigest') == manifest['sourceDigest'], 'stale Grade JSON source')
+        proof_path = directory / 'inactive-proof.json'
+        require(proof_path.is_file() and not proof_path.is_symlink(), 'missing/nonregular INACTIVE proof')
+        proof = json.loads(proof_path.read_text(encoding='utf-8'))
+        require(proof.get('schemaVersion') == 1 and all(proof.get(key) == manifest[key] for key in
+                ['runId', 'invocationId', 'headSha', 'sourceDigest']), 'foreign INACTIVE proof identity')
+        require(proof.get('testId') == inventory['cases'][-1], 'foreign INACTIVE test ID')
+        require(all(proof.get(key) is True for key in ['offeringInactive', 'activeDraftSetupCreated', 'ui403Observed',
+                'studentPublishedSnapshotPreserved', 'otherStudentItemsEmpty']), 'incomplete INACTIVE behavior')
+        digest = proof.get('snapshotSha256', '')
+        require(re.fullmatch(r'[0-9a-f]{64}', digest), 'missing INACTIVE database snapshot digest')
+        operations = proof.get('operations', [])
+        require(len(operations) == 4 and {row.get('operation') for row in operations} == {'create', 'update', 'publish', 'republish'}, 'INACTIVE mutation inventory')
+        require(all(row.get('status') == 403 and row.get('code') == 'FORBIDDEN' and
+                    row.get('beforeSha256') == row.get('afterSha256') == digest for row in operations), 'INACTIVE write/denial mismatch')
+        require(proof.get('uiWrites') == 2, 'INACTIVE UI mutation replay')
+        require(proof.get('previousFiveCounts') == inventory['fixture']['originalFivePostflight'], 'original five-case fixture drift')
     start = timestamp(manifest['startedAt'])
+    if suite == 'grade': require(proof_path.stat().st_mtime >= start - 1, 'stale INACTIVE proof')
     end = timestamp(marker['completedAt'])
     require(end >= start and marker.get('executed') is True and marker.get('status') == 'passed', 'not successful execution')
     require(marker.get('retries') == 0 and marker.get('workers') == 1, 'execution retry/worker configuration')

@@ -46,3 +46,7 @@ CLI stays closed; fixtures are not provisioning acceptance. No restore fingerpri
 exception, schema manifest or migration change is part of this test-only delta.
 F103-1 is still pending at #103 `0742d279195f489ab3fd97b659c3ddb53a512d71`;
 Linux Docker PostgreSQL evidence does not establish native Windows compatibility.
+
+## INACTIVE Grade regression successor - #60 / #64
+
+The original five Grade test IDs remain intact. A separate sixth ID checks four 403/FORBIDDEN mutations on an inactive offering, full Grade/version/audit snapshot equality and student publication visibility. See [the updated FR-06/FR-07/demo map](S4_FINAL_DEMO_DELIVERY.md). The same owned runner, pinned PostgreSQL18.7, native realpath, real Chromium, runtime role, original eight identity alignments and zero retry/skip rules remain required. The extra fixture controller accepts only this inspected labelled tmpfs container and manifest identity; there is no external DB URL or new product endpoint. It records hashes/counts, never credentials or full rows. Evidence now requires inactive-proof.json, six exact cases, original-five intermediate counts and final 5/12/4/2/7; stale five-case evidence is rejected. Hosted final-SHA evidence and independent acceptance remain pending.
