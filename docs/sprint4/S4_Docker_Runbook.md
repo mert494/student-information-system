@@ -105,8 +105,11 @@ bash "$TOOLS/sis_backup.sh" age "$B"
 2. Yeni bir veritabanına yükle. Araç önce yedeği doğrular; sonra satır sayılarını, içerik hash'lerini, kısıtları, sahipleri, yetkileri, trigger ve event trigger'ları ve kimlik sayaçlarını karşılaştırır. Var olan veritabanının üzerine yazmaz.
 
    ```bash
+   export SIS_RESTORE_CHECK_ROOT=$HOME/sis-check   # #113'ün checkout'u; yalnızca bu dosyalar aynı branch'te değilse
    bash "$TOOLS/sis_backup.sh" restore "$P" "$K" "$NEWDB"
    ```
+
+   **Son adım, güvenilir manifest denetimi:** `python3` ve [#113](https://github.com/mert494/student-information-system/pull/113)'ün onaylanmış dosyaları gerekir. Klasör WSL içinde, `5d9f7ddf31df9dcf8ec38a42395f84493986cc91` commit'inden alınır; Windows'ta CRLF'e dönen dosyalar reddedilir. Denetim çalışamayacaksa araç hiçbir şey yüklemeden durur. Şema, roller veya yetkiler manifestten farklıysa araç farkları yazar ve hata verir; o veritabanı **kullanılmaz**. Bugün V6 veritabanları ve `sis_local` kullanıcısıyla kurulan Compose projeleri bu yüzden kabul edilmez ([S4-14 planı](S4-14_Backup_Restore_Plan.md), bölüm 9).
 
    **Grade şeması (V7) varsa:** PostgreSQL rolleri sunucuya aittir ve yedekte gelmez. Yeni bir sunucuda gereken bir rol (örneğin `sis_grade_runtime`) yoksa araç yüklemeden durur ve beklenen özellikleri yazar. Rolleri ve üyelikleri araç oluşturmaz; bunu yetkili kişi yapar. Beklenen değerler `access.txt` içindeki `role|`, `member|` ve `setting|` satırlarındadır.
 

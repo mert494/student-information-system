@@ -2,7 +2,7 @@
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
 **Tarih:** 21 Aralık 2026, son güncelleme 25 Aralık (bölüm 10–12)
-**Durum:** Mert'in onayıyla izole prova yapıldı (bölüm 8), tekrar kullanılabilir araç denendi (bölüm 9), süreler ölçüldü (bölüm 10 ve 11). Operasyonel kabul değildir; gerçek hesapla giriş S4-04'ü bekliyor.
+**Durum:** Mert'in onayıyla izole prova yapıldı (bölüm 8), tekrar kullanılabilir araç denendi (bölüm 9), güvenilir manifest denetimi geri yüklemeye bağlandı (bölüm 9, son kısım), süreler ölçüldü (bölüm 10 ve 11). Operasyonel kabul değildir; gerçek hesapla giriş S4-04'ü bekliyor.
 **İlgili Issue:** [TODO] (backup/restore için açık bir Issue bulamadım)
 
 ## 1. Hedefler
@@ -294,24 +294,24 @@ Yalnızca iki tür dönüşüm var. Tam metinler [known_check_rewrites.tsv](tool
 | Geri yüklemeden sonra bir sınır 101 yapıldı | Bu aşamada çalışmaz | Reddetti |
 | Yedekten **önce** kaynakta bir `CHECK` gevşetildi | **Geçti**, çünkü yedek de aynı kaydı taşıyor | Reddetti: kaynak, sabit manifestle aynı değil |
 
-Son satır iki aracın neden birlikte gerektiğini gösteriyor. **Açık kalan nokta:** #110 gerçek bir geri yüklemeyi okumuyor, bu araç da sabit manifeste bakmıyor. Yani Arda'nın istediği denetim henüz gerçek geri yükleme adımına bağlı değil.
+Son satır iki aracın neden birlikte gerektiğini gösteriyor. Bu açık, denetim geri yüklemeye bağlanınca kapandı; aşağıda "Güvenilir manifest denetiminin bağlanması" bölümünde.
 
 **İnceleme durumu, 25 Aralık 2026:**
 
 - **Ahmet** bu aracı `597b641` için [onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6501463634). Windows PostgreSQL 18.7'de yedekleyip geri yükledi; 15 metin çifti kendi ölçümüyle aynı çıktı. Zamanlanmış yedek, makine dışı kopya ve RPO/RTO onayın dışında.
-- **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Düzeltme 25 Aralık'ta [#113](https://github.com/mert494/student-information-system/pull/113) olarak yayımlandı. Kabul edilene kadar 15 kısıtın eşdeğerliği **kabul edilmiş sayılmaz**.
+- **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Düzeltmeyi [#113](https://github.com/mert494/student-information-system/pull/113)'te (`5d9f7dd`) aynı gün [onayladı](https://github.com/mert494/student-information-system/pull/113#issuecomment-8073589307); onay Ahmet'in bağımsız QA'sına ve Windows'ta tam bir geri yüklemeye bağlı.
 - Ahmet'in bu araç için iki küçük önerisi vardı. **F106-1** (`bc` yoksa süre boş kalıyor) düzeltildi, aşağıda. Kimlik sayacı hatasının, sorunun kaynakta da olduğunu söylemesi önerisi açık.
 
 **Arda'nın #106 için kabul şartları** ([25 Aralık](https://github.com/mert494/student-information-system/pull/106#issuecomment-8048393871)). Görev ayrımını doğru buldu; araç tek başına uçtan uca kabul sayılmıyor.
 
 | No | Şart | Durum | Kim |
 | --- | --- | --- | --- |
-| 1 | #110'daki F110-1 düzelir: beklenen özet manifestten bağımsız sabitlenir, ikisi birlikte değiştirilince reddedilir | Düzeltme [#113](https://github.com/mert494/student-information-system/pull/113)'te (`5d9f7dd`); Arda'nın incelemesi bekleniyor | Arda |
-| 2 | #110'un denetimi, geri yüklemeden sonra **gerçek hedefte** çalışır. Yalnızca okur; başarısızsa geri yükleme başarısız sayılır | Önceki sürüm (`9d8658b`) elle denendi (bölüm 10). Araca **bağlanmadı**, 1. şartı bekliyor | Barış |
-| 3 | 15 `CHECK` onaylı manifestle eşdeğer, diğer bütün metadata birebir aynı | Metadata tamam; 15 `CHECK` için 1. şart gerekli | Mert, Barış |
+| 1 | #110'daki F110-1 düzelir: beklenen özet manifestten bağımsız sabitlenir, ikisi birlikte değiştirilince reddedilir | [#113](https://github.com/mert494/student-information-system/pull/113) (`5d9f7dd`): Arda [onayladı](https://github.com/mert494/student-information-system/pull/113#issuecomment-8073589307), Ahmet'in QA'sı bekleniyor | Ahmet |
+| 2 | #110'un denetimi, geri yüklemeden sonra **gerçek hedefte** çalışır. Yalnızca okur; başarısızsa geri yükleme başarısız sayılır | **Bağlandı** ve denendi (aşağıda). Yeni HEAD'in incelemesi bekleniyor | Arda, Ahmet |
+| 3 | 15 `CHECK` onaylı manifestle eşdeğer, diğer bütün metadata birebir aynı | Her geri yüklemede denetleniyor; 1. şarta bağlı | Arda, Ahmet |
 | 4 | Nihai birleşik kaynakta Windows PostgreSQL 18.7 ile QA tekrarı | Yapılmadı | Ahmet |
 
-Bağlantı, Arda #113'ü onaylayınca kod kopyalanmadan ayrı bir doğrulama adımı olarak eklenecek: yalnızca okur, denetim başarısızsa veya çalışamazsa geri yükleme de başarısız sayılır. Aracın kendi güvenlik, yetki ve kimlik sayacı kontrolleri aynen kalır. Araç değiştiği için Ahmet'in onayı yenilenmelidir.
+Araç değiştiği için Ahmet'in onayı yenilenmelidir.
 
 ### F106-1 düzeltmesi, 25 Aralık 2026
 
@@ -327,9 +327,45 @@ Bağlantı, Arda #113'ü onaylayınca kod kopyalanmadan ayrı bir doğrulama ad�
 
 Süre hesabı Git Bash'te (`bc` yok) ve Türkçe yerel ayarla da doğru çıktı. Bölüm 10'daki süreler aracın dışındaki bir saatle ölçüldüğü için bu hatadan etkilenmedi.
 
+### Güvenilir manifest denetiminin bağlanması, 25 Aralık 2026
+
+`restore` artık son adım olarak [sis_restore_check.py](tools/sis_restore_check.py) dosyasını çalıştırır. Aracın önceki kontrolleri değişmedi ve bu adımdan önce çalışır.
+
+- **Neyle karşılaştırır:** Depodaki sabit v2 manifestiyle. Yedekten yalnızca kaynak veritabanının yerel ayarı (locale) okunur.
+- **Kanıt kodu #113'ündür, kopyalanmadı.** Denetleyici ve sorguları bir checkout'tan okunur; dört dosyanın SHA-256 özeti sabittir. Manifestin özetini #113'ün kendisi sabitler.
+- **`CHECK` tanımları:** PostgreSQL, manifestteki metinleri `postgres` veritabanında geçici tablolara yazar ve işlem geri alınır. Oluşan ifade ağaçları, geri yüklenen veritabanındakilerle karşılaştırılır. Geri kalan bütün metadata manifestle birebir aynı olmalıdır.
+- **Salt okunur:** Geri yüklenen veritabanı yalnızca okunur.
+- **Fail-closed:** Denetim çalışamayacaksa veritabanı hiç oluşturulmaz. Denetim başarısızsa komut hata koduyla biter ve `OK restore` yazmaz. Atlama seçeneği yoktur.
+- **Provisioning:** Değişmedi. Geçen bir veritabanı da provisioning hedefi değildir.
+
+#113 bu dosyalarla aynı branch'te olmadığı sürece checkout'un yeri `SIS_RESTORE_CHECK_ROOT` ile verilir ([runbook](S4_Docker_Runbook.md), bölüm 6).
+
+**Prova:** Tek kullanımlık iki PostgreSQL 18.7 sunucusu, 20.000 sentetik öğrenci, [#117](https://github.com/mert494/student-information-system/pull/117) kaynağının (`84f42c6`) test şeması, #113 `5d9f7dd`. **30 kontrolün 30'u beklendiği gibi.** Önceki araç `2b4022b`.
+
+| Deneme | Önceki araç | Yeni araç |
+| --- | --- | --- |
+| Normal geri yükleme ve ikinci tur | Geçti | Geçti: 25 `CHECK` eşdeğer, 15 metin farklı |
+| Yedekten **önce** 4 `CHECK` bozuldu: iki sınır gevşetildi, biri silindi, biri `COALESCE` ile sarıldı | 4'ünü de **kabul etti** | 4'ünü de reddetti |
+| Yedekten önce audit trigger'ı veya DDL koruması kapatıldı, `PUBLIC`'e not okuma yetkisi verildi, sütun eklendi, yabancı anahtar silindi | 5'ini de **kabul etti** | 5'ini de reddetti |
+| Geri yüklemeden sonra bir sınır 101 yapıldı | — | Denetim reddetti |
+| Yerel ayarı farklı sunucu | **Kabul etti** | Reddetti |
+| Denetleyici değiştirilmiş veya yok; manifest ve checksum'ı birlikte değiştirilmiş; `python3` yok | — | 4'ünde de veritabanı oluşturulmadan durdu |
+| Var olan hedef, yanlış ad, bozuk yedek, geride kalmış kimlik sayacı | — | Önceki kontroller 4'ünde de durdurdu |
+
+- **Salt okunurluk:** Sunucu logunda bu veritabanına giden 45 komutun hepsi `begin`, `set`, `select` veya `rollback`; hiçbiri yazma işlemi başlatmadı. Kataloglar ve satırlar önce ve sonra aynı.
+- **Manifest metni ile migration'ların oluşturduğu kısıtlar:** 25'inin 25'i eşdeğer.
+- **Süre:** Denetim tek başına 0,70–0,74 sn sürdü.
+
+**Sonuçları:**
+
+- **Güvenilir manifestten farklı hiçbir şema artık `OK restore` vermez.** V6 veritabanı, Compose'un varsayılan `sis_local` kullanıcısıyla kurulan V7 veritabanı ve sunucudaki fazladan bir rol ayrıca denendi; üçü de reddedildi, önceki araç üçünü de kabul etmişti. Veri yüklenmiş ve yedekle aynı olabilir, ama kabul edilmez.
+- **Arda'nın onayladığı ayrı uygulama hesabı manifestte yok.** Bu hesap eklenince yeni araç yedeği reddetti; fark yalnızca üç satır: rol, `CONNECT` yetkisi ve üyelik. Gerçek hedef kurulmadan önce manifest güncellenmeli, sonra #113'teki ve bu araçtaki sabit özetler yeni bir incelemeyle yenilenmelidir.
+
+**Kanıt:** Barış'ın makinesinde `sis-closeout-evidence-20261225/restore-check-5d9f7dd` (depoda değil; dump, parola veya token içermez).
+
 **Sınırlar:**
 
-- Araç sonucu yedekle karşılaştırır, güvenilir bir kaynakla değil. Kaynakta koruma zaten kapalıysa aynen öyle geri gelir. Kabul için v2 fingerprint ve E3/E5 kimlik kanıtı ayrıca gerekir.
+- Denetim şemayı ve yetkileri kapsar, verinin doğruluğunu değil. Satırlar yalnızca yedeğin kendi kaydıyla karşılaştırılır. Kabul için E3/E5 kimlik kanıtı ayrıca gerekir.
 - v2 fingerprint geri yüklenen veritabanını reddeder; Arda'nın kararına göre bu değişmeyecek.
 - Araç migration kilidini almaz. Event trigger dump'ın son maddesi olduğu için yükleme kilitsiz tamamlanır. Bu yüzden backend, yükleme bitmeden bu veritabanına bağlanmamalıdır (bölüm 4).
 - Nesnelerin birden çok sahibi varsa yeni sunucudaki yedek kullanıcısının adı aynı olmalıdır. Değilse yükleme geri alınır.
@@ -352,7 +388,7 @@ Teknik ölçüm ile operasyonel kabul ayrı tutulur; biri diğerinin yerine geç
 
 Aracın yazdığı `seconds=` yalnızca o komutun süresidir, RTO değildir.
 
-Ölçümler `597b641` sürümündeki araçla yapıldı. Uygulama, [hosted Playwright belgesinin](S4-06_Hosted_Runner_Evaluation.md) 8. bölümündeki birleşik kaynaktan derlendi. Veri sentetik, V1–V7 şeması. Her turda **yeni ve boş bir PostgreSQL sunucusu** açıldı, roller kuruldu, yedek yüklendi, uygulama yeni JWT anahtarıyla başlatıldı ve kontroller yapıldı.
+Ölçümler `597b641` sürümündeki araçla, yani manifest denetimi eklenmeden önce yapıldı; denetim küçük veriyle yaklaşık 0,7 sn ekliyor, büyük veriyle yeniden ölçülmedi. Uygulama, [hosted Playwright belgesinin](S4-06_Hosted_Runner_Evaluation.md) 8. bölümündeki birleşik kaynaktan derlendi. Veri sentetik, V1–V7 şeması. Her turda **yeni ve boş bir PostgreSQL sunucusu** açıldı, roller kuruldu, yedek yüklendi, uygulama yeni JWT anahtarıyla başlatıldı ve kontroller yapıldı.
 
 | Veri | Veritabanı | Yedek dosyası | Yedek alma | Geri yükleme aracı | Boş sunucudan doğrulanmış servise |
 | --- | --- | --- | --- | --- | --- |
@@ -380,7 +416,7 @@ Karşılaştırma, araçtan bağımsız ayrı bir sorguyla yapıldı. Sekiz turd
 
 ¹ Tek fark, kontrol için yapılan girişin eklediği oturum kaydıdır.
 
-100 MB'lık turun veritabanı #110'un değiştirilmemiş koduyla (`9d8658b`) da denetlendi: 25 `CHECK`'in 25'i eşdeğer, 15'inin metni farklı. Bu, Arda'nın 2. şartındaki adımın gerçek bir geri yüklemede çalıştığını gösterir. F110-1 kapanana kadar kabul sayılmaz. Doğrulama kodu bu aracın içine kopyalanmadı.
+100 MB'lık turun veritabanı #110'un değiştirilmemiş koduyla (`9d8658b`) da denetlendi: 25 `CHECK`'in 25'i eşdeğer, 15'inin metni farklı. Bu deneme elle yapıldı; denetim o günden sonra araca bağlandı (bölüm 9).
 
 **Bulunan sınır:** Araç bir tablonun içerik hash'ini tek parça metin üzerinden hesaplıyor. Bir tablonun metni 1 GiB'ı geçerse yedek hata koduyla durur ve geçerli bir yedek oluşmaz. En büyük denememizde en büyük tablo yaklaşık 150 MB'tı (1,5 milyon audit kaydı). Bugün için engel değil; veri çok büyürse araç değiştirilmelidir.
 
