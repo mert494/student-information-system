@@ -1,7 +1,7 @@
 # Sprint 4: Backup/restore planı ve izole prova (S4-14)
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
-**Tarih:** 21 Aralık 2026, son güncelleme 25 Aralık (bölüm 10–12)
+**Tarih:** 21 Aralık 2026, son güncelleme 26 Aralık (bölüm 10 ve 13)
 **Durum:** Mert'in onayıyla izole prova yapıldı (bölüm 8), tekrar kullanılabilir araç denendi (bölüm 9), güvenilir manifest denetimi geri yüklemeye bağlandı (bölüm 9, son kısım), süreler ölçüldü (bölüm 10 ve 11). Operasyonel kabul değildir; gerçek hesapla giriş S4-04'ü bekliyor.
 **İlgili Issue:** [TODO] (backup/restore için açık bir Issue bulamadım)
 
@@ -380,6 +380,8 @@ Süre hesabı Git Bash'te (`bc` yok) ve Türkçe yerel ayarla da doğru çıktı
 
 **Hedef:** 4 saat. **Sonuç:** Teknik adımlar 13–33 saniye sürdü. Operasyonel RTO **henüz kanıtlanmadı**.
 
+**26 Aralık düzeltmesi:** Bu bölümdeki ve bölüm 9 ile 11'deki süreler WSL saatiyle ölçüldü. Bu makinede WSL saati Windows'a göre yaklaşık %8 yavaş ilerliyor ve ara sıra 2–3 saniye atlayarak düzeliyor; süreler birkaç saniye sapmış olabilir. Hedefe göre sonuç değişmez. Güncel araç ve [#117](https://github.com/mert494/student-information-system/pull/117) kaynağıyla, Windows saatiyle yapılan ölçüm ayrı belgede: [backup/restore kanıtı](S4-14_Restore_Evidence.md).
+
 Teknik ölçüm ile operasyonel kabul ayrı tutulur; biri diğerinin yerine geçmez:
 
 | Hedef | Teknik ölçüm (izole, sentetik veri) | Operasyonel kabul |
@@ -481,11 +483,6 @@ RPO'nun işletmede sağlandığını göstermek için en az 7 gün kesintisiz ka
 
 ## 13. PO'nun istediği kanıtlar
 
-| İstenen | Karşılığı |
-| --- | --- |
-| Yedek zamanı | Her yedeğin `meta.txt` dosyasında başlangıç ve bitiş (UTC). 25 Aralık ölçümünden örnek: `2026-12-24T22:23:30Z`–`22:23:33Z`. Düzenli sıklık kaydı **yok** (bölüm 12) |
-| Geri yükleme süresi | Boş sunucudan doğrulanmış servise 13–33 sn, 11–477 MB sentetik veri (bölüm 10) |
-| Okunabilirlik ve tutarlılık | Tam dosya okuması, satır sayıları, içerik hash'leri, ilişkiler ve kimlik sayaçları (bölüm 8, 9 ve 10). Sentetik hesapla notlar API'den okundu; provisioning ile açılmış gerçek hesapla **NOT RUN** |
-| Ortam ve commit | WSL2 Ubuntu 24.04, Docker 29.1.3, PostgreSQL 18.7. Araç `597b641`; uygulama, yerelde birleştirilen kaynaktan (bölüm 10) |
+Zaman damgaları, geri yükleme süresi, veri bütünlüğü, okunabilirlik, ortam ve commit tek belgede: [backup/restore kanıtı](S4-14_Restore_Evidence.md), 26 Aralık 2026. Düzenli yedek kaydı, makine dışı kopya ve gerçek kesinti tatbikatı **yok**.
 
 **Kanıt, bölüm 10 ve 11:** Barış'ın makinesinde `sis-ops-evidence-20261225` (depoda değil; dump, parola ve token içermez).
