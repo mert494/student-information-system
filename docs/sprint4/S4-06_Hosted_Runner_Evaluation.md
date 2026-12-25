@@ -6,7 +6,7 @@
 **Kaynak:** [#95](https://github.com/mert494/student-information-system/pull/95) (#81'in yerine geçti), [#98](https://github.com/mert494/student-information-system/pull/98), [#105](https://github.com/mert494/student-information-system/pull/105), [#109](https://github.com/mert494/student-information-system/pull/109), [#115](https://github.com/mert494/student-information-system/pull/115) ve [#116](https://github.com/mert494/student-information-system/pull/116)
 **İlgili Issue:** [#64](https://github.com/mert494/student-information-system/issues/64)
 
-Arda #95'i (yalnızca sentetik araç) ve #98'i (iki anonim senaryo) kendi SHA'larında onayladı. Hosted CI entegrasyonunu ve nihai ürün koşusunu henüz onaylamadı.
+Arda #95'i (yalnızca sentetik araç) ve #98'i (iki anonim senaryo) kendi SHA'larında onayladı. 25 Aralık'ta workflow'un güvenlik yapısını `b7ed97e` için [şartlı onayladı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763) (bölüm 6). Çalıştırmayı ve nihai ürün koşusunu onaylamadı.
 
 ## 1. Sonuç
 
@@ -94,6 +94,21 @@ Branch: `ci/64-hosted-product-e2e`, taban `develop`. PR: [TODO].
 - **Senaryo sayısı workflow'da yazmaz.** Listeyi kaynaktaki `grade_product_inventory.json` belirler; yeni senaryo için workflow değişmez.
 - **Altıncı senaryo zorunlu.** Kaynağın listesinde [#115](https://github.com/mert494/student-information-system/pull/115)'teki INACTIVE senaryosu tam adıyla yoksa veya koşu `inactive-proof.json` bırakmadıysa, diğer beşi geçse bile Grade satırı FAIL olur. Senaryonun adı değişirse `REQUIRED_CASE` da değişmelidir.
 - **Yetki:** `contents: read`. Secret kullanmaz, deployment yapmaz, `CI result` kapısına bağlı değildir.
+
+**Arda'nın [şartları](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763)**, `b7ed97e` ile karşılaştırıldı; workflow'da değişiklik gerekmedi:
+
+| Şart | Workflow'daki karşılığı |
+| --- | --- |
+| Yalnızca okuma yetkisi; secret, OIDC, deployment yok | `permissions: contents: read`, hiçbiri kullanılmıyor |
+| Action'lar tam SHA; kaynak tek ve temiz bir SHA | İki checkout'ta da `persist-credentials: false`; HEAD ve `git status` kontrol ediliyor |
+| Onaylı SHA olmadan çalışmaz | `SOURCE_SHA` sıfır, job ilk adımda durur |
+| 6 Grade, 2 anonim, sentetik olumlu ve olumsuz kontrol; retry ve atlama yok | Var; doğrulayıcı reddediyor |
+| Rapor koşuya, çağrıya, HEAD'e ve kaynak özetine bağlı | `verify_playwright_evidence.py` kontrol ediyor |
+| Yalnızca izin listesindeki dosyalar; tarama hatası hepsini durdurur | `PUBLISHED`, `RUN_FACTS` ve `safe` çıktısı |
+| Test çıktısı loga düşmeden süzülür | Ürün testleri `--redact` ile süzülüyor. Sentetik test süzülmüyor; forma değer yazmıyor ve giriş yapmıyor |
+| Süreli artifact | 30 gün |
+
+Başarılı bir hosted koşu yalnızca test kanıtıdır; E3/E5 kaydı, merge, deployment veya PO kabulü sayılmaz.
 
 ## 7. Yerel prova, 25 Aralık 2026
 
@@ -203,7 +218,7 @@ Hosted ürün testi, normal CI'dan ayrı bir satırda yazılır: SHA, koşu bağ
 | No | Karar | Kim |
 | --- | --- | --- |
 | P1 | Nihai birleşik kaynağın SHA'sı | Mert |
-| P2 | Workflow yapılandırması ve tarayıcı cache'i kullanılmaması | Arda |
+| P2 | Workflow yapılandırması: [onaylandı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763), `b7ed97e`. Tarayıcı cache'i kararda ayrıca geçmiyor | Arda |
 | P3 | Pilot sonrası job'ın kalıcı veya zorunlu olması | Mert, Arda |
 | P4 | Raporların bağımsız doğrulanması | Ahmet |
 | P5 | Teşhis koşusunda şifreli trace kullanılması | Mert, Arda |

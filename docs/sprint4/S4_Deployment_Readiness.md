@@ -16,7 +16,7 @@ Buradaki sonuçlar izole test projelerinden ve sentetik veriden geliyor. Kullan�
 | D3 | Aynı SHA ile hosted Playwright koşusu geçer | NOT RUN | Barış; çalıştırma onayı Mert |
 | D4 | Backend imajı bu kaynaktan derlenir | #116 adayında derleniyor. #78 ve #83 tek başına düzeltilmedi (U1) | Barış (#78), Mert |
 | D5 | Hedef kaynaklar oluşturulur ve değerleri onaylanır (E3, E5) | Onay bekliyor | Mert, Arda |
-| D6 | Uygulama superuser olmadan çalışır | Denendi, çalışıyor; yetki listesi onaylanmalı (U4) | Arda |
+| D6 | Uygulama superuser olmadan çalışır | Denendi, çalışıyor. İki hesaplı düzen [onaylandı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763); fingerprint kaynağı uygulama hesabını henüz tanımıyor (U4) | Arda, Mert |
 | D7 | İlk ADMIN hesabı açılır | Provisioning CLI kapalı. Boş bir veritabanında hesap yoktur, kimse giriş yapamaz | Mert, Arda |
 | D8 | Yedeğin makine dışında ikinci kopyası olur, yedekleme sorumlusu bellidir | B-K2 ve B-K4 açık | Mert, Arda, Nurefşan |
 | D9 | Sunucu dışarıdan erişilecekse HTTPS kurulur | nginx yalnızca HTTP dinliyor. Yalnızca yerel demoda gerekmez | Mert, Arda |
@@ -29,9 +29,9 @@ Buradaki sonuçlar izole test projelerinden ve sentetik veriden geliyor. Kullan�
 | No | Sorun | Denenen çözüm | Karar |
 | --- | --- | --- | --- |
 | U1 | #78 ve #83'teki `backend/Dockerfile`, Grade içeren kaynaktan imaj üretemiyor. Sözleşme testi `frontend/src/api/gradeContract.ts` dosyasını arıyor, Dockerfile yalnızca `sis.ts` dosyasını kopyalıyor | Tek satır: `COPY --from=frontend_contract *.ts /workspace/frontend/src/api/`. Ayrıntı aşağıda | Mert bu biçimi seçti ve #78 için Barış'ı görevlendirdi (mesaj, 25 Aralık). Kabul: Arda |
-| U2 | `compose.yaml` PostgreSQL'i `127.0.0.1:5432` üzerinden açıyor. S4-04 hedef denetimi (`s404_resource_witness.py`) açık port görünce hedefi reddediyor | Ek Compose dosyasında `ports: !reset []`; port kapandı, sistem çalıştı | Arda |
-| U3 | Compose'un varsayılan veritabanı kullanıcısı `sis_local`. #101'in sabit güvenlik kaydı `postgres` adlı bootstrap kullanıcısını bekliyor | S4-04 hedefinde `POSTGRES_USER=postgres` | Arda |
-| U4 | Uygulama ve Flyway aynı hesabı kullanıyor; Compose'da bu hesap superuser | `SPRING_FLYWAY_USER` ve `SPRING_FLYWAY_PASSWORD` ile iki ayrı, superuser olmayan hesap. Kod değişmeden çalıştı | Yetki listesi: Arda |
+| U2 | `compose.yaml` PostgreSQL'i `127.0.0.1:5432` üzerinden açıyor. S4-04 hedef denetimi (`s404_resource_witness.py`) açık port görünce hedefi reddediyor | Ek Compose dosyasında `ports: !reset []`; port kapandı, sistem çalıştı | Arda kapalı portu [doğru buldu](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763) |
+| U3 | Compose'un varsayılan veritabanı kullanıcısı `sis_local`. #101'in sabit güvenlik kaydı `postgres` adlı bootstrap kullanıcısını bekliyor | S4-04 hedefinde `POSTGRES_USER=postgres` | Arda bu hesabı yalnızca kurulum ve yönetim için [kabul etti](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763) |
+| U4 | Uygulama ve Flyway aynı hesabı kullanıyor; Compose'da bu hesap superuser | `SPRING_FLYWAY_USER` ve `SPRING_FLYWAY_PASSWORD` ile iki ayrı, superuser olmayan hesap. Kod değişmeden çalıştı | [Onaylandı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763), şartları [envanterin](S4-04_Resource_Inventory.md) 10. bölümünde |
 
 **U1 ayrıntısı, 25 Aralık:** Düzeltme commit'i `033c4046969ac3d83c699634ac45fb3e5b857dc7`, #78'in ucuna (`05090da`) dayanır ve #83 ile çakışmadan birleşir. [#112](https://github.com/mert494/student-information-system/pull/112) aynı satırı `gradeContract.ts` adıyla çözüyor; iki değişiklik **aynı satırda çakışır**, yalnızca biri alınmalıdır.
 
@@ -49,7 +49,7 @@ Son satır yüzünden `*.ts` seçildi: #78'de bugün de, Grade kaynağıyla birl
 
 **Değişmeyenler:** Eski ve yeni Dockerfile ile üretilen imajların ayarları (kullanıcı `10001`, port, healthcheck, başlatma komutu) ve JAR içeriği birebir aynı (#78'de 373, adayda 433 girdi). Hiçbir test atlanmadı. `*.ts` ile üretilen imaj ayrıca çalıştırılmadı.
 
-**U4 ayrıntısı:** Migration hesabı şemanın sahibi, uygulama hesabı yalnızca okuma ve yazma yetkili. Uygulama hesabı tablo oluşturamadı, `grade` tablosunu doğrudan okuyamadı ve `grade_audit` kaydı silemedi. Tablo yetkileri verilmeden önce `/health` 200 dönerken giriş 500 verdi. Bu yüzden **`/health` tek başına yeterli bir kontrol değildir**; gerçek bir giriş de denenmelidir.
+**U4 ayrıntısı:** Aşağıdaki ilk denemede migration hesabı şemanın doğrudan sahibiydi. Onaylanan düzende sahip, giriş yapamayan ayrı bir roldür; bu düzen de denendi ve çalıştı ([envanter](S4-04_Resource_Inventory.md), bölüm 10). İlk denemede uygulama hesabı yalnızca okuma ve yazma yetkiliydi. Uygulama hesabı tablo oluşturamadı, `grade` tablosunu doğrudan okuyamadı ve `grade_audit` kaydı silemedi. Tablo yetkileri verilmeden önce `/health` 200 dönerken giriş 500 verdi. Bu yüzden **`/health` tek başına yeterli bir kontrol değildir**; gerçek bir giriş de denenmelidir.
 
 ## 3. Deployment sırası
 

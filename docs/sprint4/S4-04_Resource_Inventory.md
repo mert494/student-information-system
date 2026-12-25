@@ -1,8 +1,8 @@
 # Sprint 4: S4-04 için izole demo/test kaynak envanteri
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
-**Tarih:** 22 Aralık 2026, 24 Aralık'ta güncellendi
-**Durum:** Arda E1–E6'yı [değerlendirdi](https://github.com/mert494/student-information-system/pull/92#pullrequestreview-6485436019). Onaylanmış bir hedef henüz **yok**; E3 ve E5'in gerçek değerleri bekleniyor.
+**Tarih:** 22 Aralık 2026, 25 Aralık'ta güncellendi
+**Durum:** Arda E1–E6'yı [değerlendirdi](https://github.com/mert494/student-information-system/pull/92#pullrequestreview-6485436019). İki hesaplı düzeni 25 Aralık'ta [onayladı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763) (bölüm 10). Onaylanmış bir hedef henüz **yok**; E3 ve E5'in gerçek değerleri bekleniyor.
 **İlgili Issue:** [TODO]
 
 İlk sürüm 22 Aralık'ta `develop` `2df1fa1` incelenerek yazıldı. S4-04 kodu bugün [#101](https://github.com/mert494/student-information-system/pull/101) (`8159288`) ve [#103](https://github.com/mert494/student-information-system/pull/103) içinde. Provisioning CLI kapalıdır; bu belge onu açmaz.
@@ -163,7 +163,7 @@ Fiyatlar 25 Aralık 2026 web aramasından; satın almadan önce sağlayıcının
 | Konu | A | B ve C'de ek olarak |
 | --- | --- | --- |
 | Ağ | PostgreSQL kapalı, HTTP yalnızca `127.0.0.1` | HTTPS zorunlu; yalnızca 443 ve kısıtlı SSH açık |
-| Veritabanı hesapları | Uygulama ve migration için iki ayrı hesap, ikisi de superuser değil | Aynı |
+| Veritabanı hesapları | Uygulama ve migration için iki ayrı hesap, ikisi de superuser değil (bölüm 10). Bootstrap hesabı `postgres` uygulamaya verilmez | Aynı |
 | Parola ve JWT anahtarı | Depo dışında, 600 izinli dosya | Sunucuya elle aktarılır, CI'a verilmez |
 | Yedek | Kişisel veri ve parola hash'i içerir; 700/600 izin | İkinci kopya şifreli ve başka yerde |
 | Veri | Yalnızca sentetik | Yalnızca sentetik |
@@ -175,12 +175,12 @@ Fiyatlar 25 Aralık 2026 web aramasından; satın almadan önce sağlayıcının
 ### Gereken onaylar
 
 1. **Mert:** A seçeneğiyle kaynakların oluşturulması.
-2. **Arda:** U2–U4 çözümleri ve uygulama hesabının yetki listesi.
+2. **Arda:** İki hesap ve PostgreSQL portunun kapalı olması [onaylandı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763). Kalan: fingerprint kaynağına uygulama hesabının eklenmesi (bölüm 10).
 3. Oluşturulunca 12 değer okunur ve Arda'ya sunulur (bölüm 7). E3 ve E5 ancak o zaman kapanır.
 
 ## 9. İzole Compose planı
 
-**Durum, 25 Aralık 2026:** Mert planı uygun buldu (mesaj; GitHub kaydı [TODO]). **Oluşturma izni verilmedi;** önce Arda'nın superuser olmayan iki hesap için kararı (U4) bekleniyor. Hiçbir kaynak oluşturulmadı. Plan yalnızca `docker compose config` ile doğrulandı; bu komut dosyayı okur, kaynak açmaz.
+**Durum, 25 Aralık 2026:** Mert planı uygun buldu (mesaj; GitHub kaydı [TODO]). Arda superuser olmayan iki hesabı [onayladı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763). **Oluşturma izni verilmedi;** Mert'in ayrı onayı gerekir. Hiçbir kaynak oluşturulmadı. Plan yalnızca `docker compose config` ile doğrulandı; bu komut dosyayı okur, kaynak açmaz.
 
 `<sha7>`, onaylanan nihai SHA'nın ilk 7 hanesidir.
 
@@ -210,6 +210,12 @@ services:
     networks: [s404]
   backend:
     image: ${SIS_S404_BACKEND_IMAGE:?Set the image built from the approved SHA}
+    environment:
+      SPRING_DATASOURCE_USERNAME: ${SIS_S404_APP_USER:?Set the runtime login}
+      SPRING_DATASOURCE_PASSWORD: ${SIS_S404_APP_PASSWORD:?Set a private password}
+      SPRING_FLYWAY_USER: ${SIS_S404_MIGRATION_USER:?Set the migration login}
+      SPRING_FLYWAY_PASSWORD: ${SIS_S404_MIGRATION_PASSWORD:?Set a private password}
+      SPRING_FLYWAY_INITSQLS_0: SET ROLE sis_s404_schema_owner
     networks: [s404]
   frontend:
     image: ${SIS_S404_FRONTEND_IMAGE:?Set the image built from the approved SHA}
@@ -218,13 +224,13 @@ networks:
   s404:
 ```
 
-Özel env dosyasında ayrıca `POSTGRES_USER=postgres` (U3), `SIS_HTTP_PORT=18084`, veritabanı parolası ve JWT anahtarı bulunur. Proje adı veya imaj verilmezse Compose durur.
+Özel env dosyasında ayrıca `POSTGRES_USER=postgres` (U3), `SIS_HTTP_PORT=18084`, üç ayrı veritabanı parolası (bootstrap, uygulama, migration) ve JWT anahtarı bulunur. Proje adı, imaj veya hesap bilgisi verilmezse Compose durur. `docker compose config` çıktısında bootstrap parolası yalnızca `postgres` servisinde görünüyor.
 
 **İzin gelince sıra:**
 
 1. Çakışma kontrolü tekrarlanır; var olan container, volume ve ağların listesi kaydedilir.
 2. İmajlar onaylı SHA'dan derlenir. U1 düzeltmesi o kaynakta olmalıdır.
-3. Önce yalnızca PostgreSQL açılır. Hesaplar ve şema, Arda'nın onayladığı U4 yetki listesiyle kurulur.
+3. Önce yalnızca PostgreSQL açılır. Roller ve hesaplar bölüm 10'daki sırayla kurulur, sonra backend V1–V7'yi çalıştırır.
 4. 12 değer okunur ve Arda'ya sunulur (bölüm 7). Provisioning CLI kapalı kalır.
 5. Eski kaynak listesi yeniden karşılaştırılır; değişmemiş olmalıdır.
 
@@ -232,5 +238,49 @@ networks:
 
 **Açık noktalar:**
 
-- Compose dosyası uygulama ve Flyway için hâlâ aynı superuser hesabını kullanıyor. İki ayrı hesap (U4) Arda'nın kararından sonra eklenir; o zamana kadar bu plan E4 şartını **karşılamaz**.
+- Compose dosyası rolleri kendisi oluşturmaz. Bölüm 10'daki hazırlık yapılmadan backend açılmaz.
+- Güvenilir fingerprint uygulama hesabını henüz tanımıyor; bu düzende kurulan hedefi reddeder (bölüm 10).
 - WSL boşta kalınca Docker da durur. Değerler okunurken WSL açık tutulmalıdır.
+
+## 10. Hesap sınırları
+
+**Dayanak:** Arda'nın [25 Aralık kararı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763). Tasarım onayıdır; kaynak oluşturma, E3/E5 kaydı, CLI, merge ve deployment izni **değildir**.
+
+| Kimlik | Kullanım | Sınır |
+| --- | --- | --- |
+| `postgres` (bootstrap) | Yalnızca yeni sunucunun kurulumu ve yerel yönetim | Backend'e, frontend'e ve GitHub Actions'a verilmez |
+| Uygulama hesabı (öneri: `sis_app_runtime`) | Yalnızca `SPRING_DATASOURCE_*` | Yalnızca `sis_grade_runtime` yetkileri. `TEMP`, DDL, `MAINTAIN` ve migration geçmişine yazma yok; sahip, migration ve coordinator rollerine geçemez |
+| Migration hesabı (`sis_s404_migrator`) | Yalnızca `SPRING_FLYWAY_*` | `NOINHERIT`. Yalnızca `sis_s404_schema_owner` rolüne geçebilir |
+| `sis_s404_coordinator` | Yalnızca operator provisioning yolu | Giriş yapamaz; uygulama ve migration hesabına verilmez |
+
+Uygulama ve migration hesaplarının ikisi de `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS` olur.
+
+### Prova, 25 Aralık 2026
+
+Tek kullanımlık PostgreSQL 18.7 ve [#116](https://github.com/mert494/student-information-system/pull/116) adayı (`56f9962`); uygulama kodu değiştirilmedi, veri sentetik. Bu bir E3/E5 kaynağı değildir; sunucu silindi.
+
+| Kontrol | Sonuç |
+| --- | --- |
+| V1–V7, iki ayrı hesapla | Geçti; bütün tabloların sahibi `sis_s404_schema_owner` |
+| DDL koruması kuruluyken yeniden açılış | Geçti |
+| Giriş (üç rol), not oluşturma ve yayımlama, öğrencinin notunu okuması | 200, 201, 200, 200 |
+| ADMIN'in not ekranı, kimliksiz istek | 403, 401 |
+| Uygulama hesabı: tablo ve geçici tablo, geçmişe yazma, audit `UPDATE`/`DELETE`/`TRUNCATE`, audit üzerinde `SHARE ROW EXCLUSIVE`, rol oluşturma, üç role geçiş | 11 denemenin hepsi reddedildi |
+| Migration hesabı: rol değiştirmeden not okuma; runtime, coordinator ve operator rollerine geçiş; rol oluşturma; geçici tablo; kilitsiz DDL | 7 denemenin hepsi reddedildi |
+| Etkin yetki: `PUBLIC` dahil `TEMP` | Hedef veritabanında hiçbir uygulama rolünde yok |
+
+### Kurulumda gerekenler
+
+1. **`sis_grade_runtime` önceden oluşturulur.** V7 rol yoksa kendisi açmak ister; `NOCREATEROLE` hesapla `permission denied to create role` hatası verir. V1–V6 kalır, uygulama açılmaz.
+2. **Flyway `SET ROLE sis_s404_schema_owner` ile başlar** (`SPRING_FLYWAY_INITSQLS_0`). Bu olmadan ilk migration reddedilir.
+3. **`PUBLIC` yetkisi `postgres` ve `template1` veritabanlarında da kaldırılır.** Yalnızca hedefte kaldırılınca uygulama hesabı `postgres` veritabanına bağlanıp geçici tablo açabildi; kaldırılınca ikisi de kapandı.
+
+### Açık nokta: fingerprint
+
+#116'daki güvenilir fingerprint kaynağı `sis_s404_migrator` hesabını içeriyor, ayrı bir uygulama hesabını **içermiyor**. Provada başka hiçbir fark yoktu, yalnızca üç satır fazlaydı: uygulama hesabının rolü, veritabanına `CONNECT` yetkisi ve `sis_grade_runtime` üyeliği. Kontrol birebir eşitlik istediği için onaylanan düzende kurulan bir hedef bugün **reddedilir**.
+
+Doğru çözüm, hesabın kaynak koddaki şablona eklenmesi ve fingerprint'in oradan yeniden üretilmesidir; hedeften üretilmez. Hesap adını Arda onaylamalı, değişiklik #101 kapsamındadır.
+
+**Diğer sınır:** Backend, Flyway'i kendi içinde çalıştırdığı için migration parolası da backend container'ının ortamında durur. İki hesap veritabanı yetkisini ayırır, bu süreci ele geçiren birine karşı koruma sağlamaz.
+
+**Kanıt:** Barış'ın makinesinde `sis-s404-evidence/accounts-56f9962-20261225` (depoda değil; parola ve token içermez).
