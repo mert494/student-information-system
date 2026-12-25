@@ -184,6 +184,8 @@ loopback does not establish TLS, so HSTS is not asserted. A 1 MiB body limit bou
 current small JSON requests; there is no approved upload route. Oversize requests
 receive Nginx 413 before the backend; its HTML response is an edge error, not a
 change to the four-field application Error DTO.
+Spring Security also sends nosniff and frame denial; Nginx hides those two
+backend copies, so each proxied API response carries one of each.
 
 The proxy uses Docker DNS 127.0.0.11 with a five-second validity and two-second
 resolver timeout; request-time variable upstream resolution permits recovery
