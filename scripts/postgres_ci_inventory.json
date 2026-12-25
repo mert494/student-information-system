@@ -157,9 +157,15 @@
           "classes": {
             "com.example.sis.auth.DemoAdminPersistenceCheck": 26
           }
+        },
+        "grade-persistence-it": {
+          "expected": 31,
+          "classes": {
+            "com.example.sis.grade.http.GradeHttpPersistenceCheck": 31
+          }
         }
       },
-      "expected": 188,
+      "expected": 195,
       "testcases": {
         "com.example.sis.persistence.PostgresPersistenceIT": [
           "hibernateRejectsAMappingWithAMissingColumnWithoutCreatingIt",
@@ -323,6 +329,7 @@
           "auditInsertFailureRollsBackCreateUpdateAndPublication",
           "auditRecordsActorValuesStatesAndSamePhysicalTransaction",
           "auditValueChecksRejectExcessScale",
+          "committedDeactivationWhileGradeWaitsIsRecheckedBeforeMutation",
           "concurrentFirstCreatesSerializeToOne201AndOne409",
           "concurrentStaleWritersCannotSilentlyOverwrite",
           "correctionBackToPublishedValueHasCoherentStateAndRepeatPublishIsRejected",
@@ -332,7 +339,13 @@
           "existingPutRequiresVersionAndStaleOrDuplicateCreateCannotWrite",
           "firstCreateHasLocationVersionZeroAndExplicitNulls",
           "gradeAndAuditForeignKeysRestrictDeletesAndNoArtificialGradesExist",
+          "gradeOfferingLockSerializesConcurrentDeactivationUntilMutationCommits",
           "httpRangeAndScaleBoundariesRejectWithoutRounding",
+          "inactiveOfferingCreateMustReturn403WithoutWrites",
+          "inactiveOfferingKeepsPublishedSnapshotAndAllGradeAuditHistory",
+          "inactiveOfferingPublishMustReturn403WithoutWrites",
+          "inactiveOfferingRepublishMustReturn403WithoutWrites",
+          "inactiveOfferingUpdateMustReturn403WithoutWrites",
           "liveRoleBindingAssignmentAndSessionChangesInvalidateAccess",
           "noGradeWithVersionIsConflictAndDoesNotCreate",
           "publicationHasRequiredVersionAndRejectsStaleAndRepeatWithoutMutation",
