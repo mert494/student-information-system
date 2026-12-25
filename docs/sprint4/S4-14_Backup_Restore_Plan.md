@@ -298,20 +298,20 @@ Son satır iki aracın neden birlikte gerektiğini gösteriyor. Bu açık, denet
 
 **İnceleme durumu, 25 Aralık 2026:**
 
-- **Ahmet** bu aracı `597b641` için [onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6501463634). Windows PostgreSQL 18.7'de yedekleyip geri yükledi; 15 metin çifti kendi ölçümüyle aynı çıktı. Zamanlanmış yedek, makine dışı kopya ve RPO/RTO onayın dışında.
-- **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Düzeltmeyi [#113](https://github.com/mert494/student-information-system/pull/113)'te (`5d9f7dd`) aynı gün [onayladı](https://github.com/mert494/student-information-system/pull/113#issuecomment-8073589307); onay Ahmet'in bağımsız QA'sına ve Windows'ta tam bir geri yüklemeye bağlı.
-- Ahmet'in bu araç için iki küçük önerisi vardı. **F106-1** (`bc` yoksa süre boş kalıyor) düzeltildi, aşağıda. Kimlik sayacı hatasının, sorunun kaynakta da olduğunu söylemesi önerisi açık.
+- **Ahmet** bu aracı `597b641` için [onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6501463634). Windows PostgreSQL 18.7'de yedekleyip geri yükledi; 15 metin çifti kendi ölçümüyle aynı çıktı. 25 Aralık'ta `2b4022b` için [yeniden onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6510253691) ve F106-1'i kapattı. Zamanlanmış yedek, makine dışı kopya, RPO/RTO ve sonradan bağlanan manifest denetimi onayın dışında.
+- **Arda** #110'un yöntemini doğru buldu ama [değişiklik istedi](https://github.com/mert494/student-information-system/pull/110#issuecomment-8047422275): kontrol, sabit manifestin özetini manifestle aynı kopyadan okuyor. Düzeltmeyi [#113](https://github.com/mert494/student-information-system/pull/113)'te (`5d9f7dd`) aynı gün [onayladı](https://github.com/mert494/student-information-system/pull/113#issuecomment-8073589307); Ahmet de gerçek bir Windows PostgreSQL 18.7 geri yüklemesiyle [onayladı](https://github.com/mert494/student-information-system/pull/113#pullrequestreview-6510253020).
+- Ahmet'in bu araç için iki küçük önerisi vardı. **F106-1** (`bc` yoksa süre boş kalıyor) düzeltildi ve kapandı, aşağıda. Kimlik sayacı hatasının, sorunun kaynakta da olduğunu söylemesi önerisi açık.
 
 **Arda'nın #106 için kabul şartları** ([25 Aralık](https://github.com/mert494/student-information-system/pull/106#issuecomment-8048393871)). Görev ayrımını doğru buldu; araç tek başına uçtan uca kabul sayılmıyor.
 
 | No | Şart | Durum | Kim |
 | --- | --- | --- | --- |
-| 1 | #110'daki F110-1 düzelir: beklenen özet manifestten bağımsız sabitlenir, ikisi birlikte değiştirilince reddedilir | [#113](https://github.com/mert494/student-information-system/pull/113) (`5d9f7dd`): Arda [onayladı](https://github.com/mert494/student-information-system/pull/113#issuecomment-8073589307), Ahmet'in QA'sı bekleniyor | Ahmet |
+| 1 | #110'daki F110-1 düzelir: beklenen özet manifestten bağımsız sabitlenir, ikisi birlikte değiştirilince reddedilir | Tamam: [#113](https://github.com/mert494/student-information-system/pull/113) (`5d9f7dd`), Arda ve Ahmet onayladı | — |
 | 2 | #110'un denetimi, geri yüklemeden sonra **gerçek hedefte** çalışır. Yalnızca okur; başarısızsa geri yükleme başarısız sayılır | **Bağlandı** ve denendi (aşağıda). Yeni HEAD'in incelemesi bekleniyor | Arda, Ahmet |
-| 3 | 15 `CHECK` onaylı manifestle eşdeğer, diğer bütün metadata birebir aynı | Her geri yüklemede denetleniyor; 1. şarta bağlı | Arda, Ahmet |
-| 4 | Nihai birleşik kaynakta Windows PostgreSQL 18.7 ile QA tekrarı | Yapılmadı | Ahmet |
+| 3 | 15 `CHECK` onaylı manifestle eşdeğer, diğer bütün metadata birebir aynı | Her geri yüklemede denetleniyor; 2. şarttaki incelemeye bağlı | Arda, Ahmet |
+| 4 | Nihai birleşik kaynakta Windows PostgreSQL 18.7 ile QA tekrarı | Ahmet #113'ü ve [#117](https://github.com/mert494/student-information-system/pull/117)'yi Windows'ta ayrı ayrı denedi. Denetim bağlı araçla yapılmadı | Ahmet |
 
-Araç değiştiği için Ahmet'in onayı yenilenmelidir.
+Ahmet'in `2b4022b` onayı denetimin bağlanmasını kapsamaz; yeni HEAD ayrıca incelenmelidir.
 
 ### F106-1 düzeltmesi, 25 Aralık 2026
 
@@ -365,7 +365,8 @@ Süre hesabı Git Bash'te (`bc` yok) ve Türkçe yerel ayarla da doğru çıktı
 
 **Sınırlar:**
 
-- Denetim şemayı ve yetkileri kapsar, verinin doğruluğunu değil. Satırlar yalnızca yedeğin kendi kaydıyla karşılaştırılır. Kabul için E3/E5 kimlik kanıtı ayrıca gerekir.
+- Denetim şemayı ve yetkileri kapsar, verinin doğruluğunu değil. Satırlar yalnızca yedeğin kendi kaydıyla karşılaştırılır; dump ve kayıtlar birlikte, tutarlı biçimde değiştirilmişse veri farkı yakalanmaz. Bunun için makine dışı kopya veya imzalı özet gerekir. Kabul için E3/E5 kimlik kanıtı ayrıca gerekir.
+- Windows'ta (Git Bash) yalnızca kaynak dosyalarının denetimi denendi; geri yükleme denenmedi.
 - v2 fingerprint geri yüklenen veritabanını reddeder; Arda'nın kararına göre bu değişmeyecek.
 - Araç migration kilidini almaz. Event trigger dump'ın son maddesi olduğu için yükleme kilitsiz tamamlanır. Bu yüzden backend, yükleme bitmeden bu veritabanına bağlanmamalıdır (bölüm 4).
 - Nesnelerin birden çok sahibi varsa yeni sunucudaki yedek kullanıcısının adı aynı olmalıdır. Değilse yükleme geri alınır.
