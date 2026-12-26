@@ -99,6 +99,23 @@ Bu 12 bulgu içinde acil güvenlik düzeltmesi veya ciddi ürün hatası bulmad�
 
 8–12 arasındaki testleri Barış yazdı; bu değerlendirmeyi Ahmet'in de incelemesi uygun olur.
 
+**Sonar kayıtları.** Sıra numaraları yukarıdaki tabloyla aynı. Dereceler Sonar'ın kendi değerleridir. 21 bulgunun tamamı: [`S4_Sonar_Issues_84f42c6.json`](S4_Sonar_Issues_84f42c6.json). Ham dökümden yalnızca `author` alanı (commit e-postası) çıkarıldı; hiçbir bulgunun durumu değiştirilmedi.
+
+| Sıra | Bulgu | Sonar issue kimliği | Derece (impact) | Eski ölçek |
+| --- | --- | --- | --- | --- |
+| 1 | `java:S2077`, `GradeService.java:45` | `1b51e74d-5a3c-4a2b-836d-f4fca5196c23` | Security MEDIUM, Maintainability LOW | MAJOR |
+| 2 | `java:S2077`, `DemoAdminV7Locks.java:18` | `02d3a9fc-5ba4-4564-9643-542bfa177a86` | Security MEDIUM, Maintainability LOW | MAJOR |
+| 3 | `java:S2077`, `DemoAdminV7Locks.java:17` | `2bf671a4-9115-4a92-b0a5-6489a919f4bd` | Security MEDIUM, Maintainability LOW | MAJOR |
+| 4 | `java:S2077`, `InitialAdminBootstrap.java:65` | `b7207d6c-8bc4-421a-a3f4-8c1289b2fa1e` | Security MEDIUM, Maintainability LOW | MAJOR |
+| 5 | `java:S2077`, `InitialAdminBootstrap.java:70` | `1ca4902c-92a8-4cee-8b55-2aebd087f18a` | Security MEDIUM, Maintainability LOW | MAJOR |
+| 6 | `java:S2077`, `InitialAdminBootstrap.java:73` | `549b1f39-2f72-4be8-adbf-a4c374a8ab94` | Security MEDIUM, Maintainability LOW | MAJOR |
+| 7 | `typescript:S8786`, `gradeClient.ts:50` | `51e29a9d-3027-4f8e-b788-5636855a9c68` | Reliability MEDIUM | MAJOR |
+| 8 | `java:S5783`, `MigrationLeaseTest.java:59` | `26271531-74ea-4bc9-a992-8f950aa78bc8` | Reliability HIGH | CRITICAL |
+| 9 | `java:S5783`, `MigrationLeaseTest.java:60` | `c2e2d57a-d585-4f20-bece-ba3240916e36` | Reliability HIGH | CRITICAL |
+| 10 | `java:S5783`, `MigrationLeaseTest.java:56` | `219c67c0-59d5-41d2-89bf-076bab3b455f` | Reliability HIGH | CRITICAL |
+| 11 | `java:S5783`, `MigrationLeasePersistenceCheck.java:90` | `68b77d17-45a1-4110-9670-daf8ef6fe90c` | Reliability HIGH | CRITICAL |
+| 12 | `java:S2699`, `MigrationLeaseTest.java:50` | `7f51fcac-e75e-4a32-ae27-8003deb50ebd` | Maintainability BLOCKER | BLOCKER |
+
 ### Baseline'dan kalan 9 bulgu
 
 | Sıra | Bulgu | Sonar derecesi | Gerçek risk | Not | Kim |
@@ -125,7 +142,7 @@ Mert'in kararıyla teknik borç olarak kaydedildi. Güvenlik düzeltmelerinden s
 
 - Kod okunarak yapıldı; sızma testi yapılmadı. "Düşük" demek, bulgunun kapatıldığı anlamına gelmez.
 - Sonar'da hiçbir bulgu kapatılmadı veya "kabul edildi" olarak işaretlenmedi. Uygulama kodu değişmedi.
-- Sonuçlar yalnızca `84f42c6` için geçerlidir. Aday SHA değişirse SonarQube analizi ve etkilenen Docker kontrolleri yeni kaynakta tekrarlanır.
+- Sonuçlar yalnızca `84f42c6` için geçerlidir. Aday SHA değişirse SonarQube analizi ve etkilenen Docker kontrolleri yeni kaynakta tekrarlanır. [Mert'in bildirdiği](https://github.com/mert494/student-information-system/pull/91#issuecomment-8100740920) yerel aday `66c2965` henüz yayımlanmadı ve burada ölçülmedi: **NOT RUN**.
 
 ## 6. Docker derlemesi
 
