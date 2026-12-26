@@ -16,7 +16,7 @@
 | Docker derlemesi | **PASS**, iki imaj da cache kullanılmadan derlendi |
 | Docker çalışma testi | **PASS**, 52/52 kontrol |
 
-Quality Gate CI'da zorunlu değildir (Mert, 19 Aralık). Sonuç yine de FAIL olarak raporlanır; kabul edilip edilmeyeceği ekip kararıdır.
+**Mert'in kararı (26 Aralık, mesaj):** Quality Gate sonucu **FAIL** olarak kalır; başarılı veya kabul edilmiş gösterilmez. Analiz ve teknik borç raporu teslim çıktısı olarak tamamlanmıştır. Mevcut kalite kapıları (CI'da %50 satır coverage) değişmez. Coverage eksikleri teknik borçtur (bölüm 5).
 
 ## 2. SonarQube yapılandırması
 
@@ -71,22 +71,61 @@ CI'daki değerler backend'de aynı: satır 1167/1699, dal 634/1031. Frontend'de 
 
 **Sonuç "yeni kod" tarihine bağlı mı?** Sonar yeni kodu 23 Aralık'taki baseline analizinden başlatıyor; o tarihten önce commit edilen Grade kodu bu hesaba girmiyor. Bu yüzden ayrı iki yerel Sonar projesinde başlangıç, `v0.3.0-mvp`'nin commit tarihi yapıldı. Sonuç değişmedi: backend %40,0 ve 11 bulgu, frontend %31,2 ve 1 bulgu, ikisi de **FAIL**.
 
-## 5. Kalan bulgular, öncelik sırasıyla
+## 5. Bulguların sınıflandırması
 
-Baseline'daki 9 bulgunun hepsi hâlâ açık. 12 yeni bulgu var.
+Önem derecesi iki ayrı sütunda: Sonar'ın verdiği derece ve kod okunarak belirlenen gerçek risk. Risk, kodun kim tarafından ve hangi girdiyle çalıştırılabildiğine göre verildi. **Bu, Barış'ın değerlendirmesidir;** güvenlik bulgularının son kararı Arda'nındır.
 
-| Öncelik | Konu | Yer | Ön değerlendirme | Kim |
+### 12 yeni bulgu
+
+| Gerçek risk | Güvenlik | Ürün hatası | Test kodu | Toplam |
 | --- | --- | --- | --- | --- |
-| 1 | Yeni Grade ekranlarında unit test eksik | `InstructorGradesWorkspace.tsx` 1/86, `GradeEntryPanel.tsx` 22/72, `StudentGradesView.tsx` 1/27 satır | Gerçek eksik. Bu ekranları şu an yalnızca Playwright senaryoları deniyor; hosted koşu **NOT RUN** | Mert, Ahmet |
-| 1 | Grade servisinin coverage'ı ölçülmüyor | `GradeService.java` 0/85 satır | PostgreSQL testleri (`grade-persistence-it`) bu kodu çalıştırıyor ve CI'da geçti, ama o job coverage üretmiyor. Ölçüm eksikliği, test yokluğu değil | Barış, Arda |
-| 2 | `java:S4502` CSRF kapalı (yüksek), 1 bulgu | `AuthenticationSecurity.java:32` | Oturum çerezi yok, token `Authorization` başlığında. Çereze geçilirse yeniden açılmalı | Arda |
-| 2 | `java:S2077` birleştirilen SQL (orta), 9 bulgu | `InitialAdminBootstrap.java:65,70,73`, `DemoAdminV7Locks.java:17,18`, `GradeService.java:45`, `RuntimeLookupService.java:43`, `EnrollmentStateReader.java:37,40` | Eklenen metin sabit tablo veya rol adı, sabit kilit ifadesi ya da tırnaklanmış `current_user`. Kullanıcı girdisi yolu görmedim | Arda |
-| 3 | `java:S5783` 4, `java:S2699` 1 (test kodu) | `MigrationLeaseTest.java:50,56,59,60`, `MigrationLeasePersistenceCheck.java:90` | Ürünü etkilemez. 59 ve 60. satırlar yalnızca hata türüne bakıyor; test hazırlığındaki bir hata da testi geçirebilir. Düzeltilmeli | Barış |
-| 3 | `typescript:S8786` yavaş regex (orta) | `gradeClient.ts:50` | Yalnızca `baseUrl` ayarına uygulanıyor, kullanıcı girdisine değil | Mert |
-| 4 | `typescript:S9011` düğme türü, 3 bulgu | `Management.tsx:113,125,162` | `type="submit"` yazmak yeterli | Mert, Azra |
-| 4 | `css:S4656` tekrar eden özellik, 2 bulgu | `auth.css:70,71` | Görünüm değişmeden silinebilir | Azra |
+| Kritik veya yüksek | 0 | 0 | 0 | **0** |
+| Orta | 0 | 0 | 0 | **0** |
+| Düşük | 6 | 1 | 5 | **12** |
 
-Sonar'da hiçbir bulgu kapatılmadı veya "kabul edildi" olarak işaretlenmedi. Düzeltme yapılırsa SHA değişir; bu rapordaki sonuçlar yalnızca `84f42c6` için geçerlidir.
+Bu 12 bulgu içinde acil güvenlik düzeltmesi veya ciddi ürün hatası bulmadım. Tahmini toplam düzeltme süresi 170 dakika.
+
+| Sıra | Bulgu | Sonar derecesi | Gerçek risk | Gerekçe | Öneri |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `java:S2077`, `GradeService.java:45` | Security, orta | Düşük | HTTP üzerinden ulaşılan tek yeni SQL bulgusu, bu yüzden ilk sırada. Eklenen metin yalnızca sabit ` for update` veya boş; kayıt numarası parametreyle veriliyor | Arda doğrulasın. İki sabit sorguya ayrılırsa kapanır |
+| 2 | `java:S2077`, `DemoAdminV7Locks.java:18` | Security, orta | Düşük | Rol adı veritabanının `current_user` değerinden geliyor ve çift tırnaklar kaçırılıyor. Ürün kodunda çağıran yok, yalnızca testler kullanıyor | Arda doğrulasın |
+| 3 | `java:S2077`, `DemoAdminV7Locks.java:17` | Security, orta | Düşük | Tablo adları koddaki sabit listeden. 2. sıradaki gibi yalnızca testler kullanıyor | Arda doğrulasın |
+| 4–6 | `java:S2077`, `InitialAdminBootstrap.java:65,70,73` | Security, orta | Düşük | Tablo adları sabit. Sınıf yalnızca web dışı `operator` profilinde yükleniyor; `demo-admin` yolu kapalı ve bu satırları yalnızca testler çağırıyor. **Yol açılmadan önce yeniden incelenmeli** | Arda doğrulasın |
+| 7 | `typescript:S8786`, `gradeClient.ts:50` | Reliability, orta | Düşük | Regex yalnızca `baseUrl` ayarına uygulanıyor. Üç çağıran da bu ayarı vermiyor, değer boş. Yavaşlama ancak on binlerce `/` içeren bir ayarla oluşuyor | Regex yerine basit döngü |
+| 8–9 | `java:S5783`, `MigrationLeaseTest.java:59,60` | Reliability, yüksek | Düşük (test) | Test yalnızca hata türüne bakıyor; hazırlıktaki bir `SQLException` da testi geçirebilir | Hazırlık lambda dışına alınsın, `55000` kodu da kontrol edilsin |
+| 10 | `java:S5783`, `MigrationLeaseTest.java:56` | Reliability, yüksek | Düşük (test) | Test hata kodunu da karşılaştırıyor | Hazırlık lambda dışına alınsın |
+| 11 | `java:S5783`, `MigrationLeasePersistenceCheck.java:90` | Reliability, yüksek | Düşük (test) | Hata kodu ve mesaj da kontrol ediliyor | İki çağrı ayrılsın |
+| 12 | `java:S2699`, `MigrationLeaseTest.java:50` | Maintainability, en yüksek (blocker) | Düşük (test) | Test, hata çıkmamasını denetliyor; açık bir assertion yok | `assertDoesNotThrow` eklensin |
+
+8–12 arasındaki testleri Barış yazdı; bu değerlendirmeyi Ahmet'in de incelemesi uygun olur.
+
+### Baseline'dan kalan 9 bulgu
+
+| Sıra | Bulgu | Sonar derecesi | Gerçek risk | Not | Kim |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `java:S4502` CSRF koruması kapalı, `AuthenticationSecurity.java:32` | Security, **yüksek** | Düşük, bugünkü tasarımda | Oturum çerezi yok, token `Authorization` başlığında. **Çereze geçilirse risk yükselir** | Arda |
+| 2 | `java:S2077`, `RuntimeLookupService.java:43`, `EnrollmentStateReader.java:37,40` | Security, orta | Düşük | HTTP üzerinden ulaşılıyor, ama eklenen metin sabit | Arda |
+| 3 | `typescript:S9011`, `Management.tsx:113,125,162` | Reliability, orta | Düşük | `type="submit"` yazmak yeterli | Mert, Azra |
+| 4 | `css:S4656`, `auth.css:70,71` | Reliability, orta | Düşük | Görünüm değişmeden silinebilir | Azra |
+
+### Teknik borç: coverage
+
+Mert'in kararıyla teknik borç olarak kaydedildi. Güvenlik düzeltmelerinden sonra süre kalırsa anlamlı testler yazılır; yalnızca yüzdeyi yükseltmek için test yazılmaz.
+
+| Sıra | Eksik | Coverage | Durum | Önerilen test |
+| --- | --- | --- | --- | --- |
+| 1 | `GradeEntryPanel.tsx` | 22/72 satır | Gerçek eksik | 409 ve 428 sonrası kilit, düzeltme gerekçesi, 0–100 ve iki ondalık sınırı |
+| 2 | `InstructorGradesWorkspace.tsx` | 1/86 satır | Gerçek eksik | Ders ve öğrenci seçimi, 403 ve boş liste |
+| 3 | `StudentGradesView.tsx` | 1/27 satır | Gerçek eksik | Yayımlanmış not, boş liste, hata |
+| 4 | `GradeService.java` | 0/85 satır | Ölçüm eksiği | PostgreSQL testleri bu kodu çalıştırıyor ve CI'da geçti; o job coverage üretmiyor. Yeni test değil, coverage kaydı gerekiyor |
+
+İlk üç ekranı şu an yalnızca Playwright senaryoları deniyor; yerelde geçtiler, hosted koşu **NOT RUN**.
+
+### Sınıflandırmanın sınırları
+
+- Kod okunarak yapıldı; sızma testi yapılmadı. "Düşük" demek, bulgunun kapatıldığı anlamına gelmez.
+- Sonar'da hiçbir bulgu kapatılmadı veya "kabul edildi" olarak işaretlenmedi. Uygulama kodu değişmedi.
+- Sonuçlar yalnızca `84f42c6` için geçerlidir. Aday SHA değişirse SonarQube analizi ve etkilenen Docker kontrolleri yeni kaynakta tekrarlanır.
 
 ## 6. Docker derlemesi
 
