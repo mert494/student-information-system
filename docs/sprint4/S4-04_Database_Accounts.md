@@ -14,7 +14,8 @@ Karar yalnızca hesap tasarımını onaylar. Bu değişiklik güvenilir manifest
 | Arda'nın koşulu | Uygulama |
 | --- | --- |
 | Flyway varsayılanları kalksın | `application-postgres.properties`: `SPRING_FLYWAY_USER` ve `SPRING_FLYWAY_PASSWORD` zorunlu |
-| Eksik veya aynı hesapta sistem açılmasın | `DatabaseAccounts`: bağlantı açılmadan önce dört değeri ve iki adın farklı olduğunu denetler |
+| Eksik veya aynı hesapta sistem açılmasın | `DatabaseAccounts`: bağlantı açılmadan önce dört değeri, iki adın farklı ve tam olarak `sis_app_runtime` ile `sis_s404_migrator` olduğunu denetler |
+| Hesapların özellikleri ve üyelikleri tam olsun | `DatabaseAccounts`: migration'dan önce iki hesabı da PostgreSQL'e sorar ([Arda'nın #120 incelemesi](https://github.com/mert494/student-information-system/pull/120#issuecomment-8103633420)) |
 | `SET ROLE` gerçekten uygulansın | `MigrationLease`: migration'dan önce, aynı fiziksel bağlantıda PostgreSQL'e gerçek rolü sorar |
 | İki hesabın sınırı testlerle gösterilsin | `DatabaseAccountsPersistenceCheck` (5 test) ve `DatabaseAccountsTest` |
 | Uygulama hesabı kontrollü kaynağa eklensin | `DemoAdminV7Fixture`. Asıl manifest değişmedi (bölüm 4) |
@@ -22,7 +23,8 @@ Karar yalnızca hesap tasarımını onaylar. Bu değişiklik güvenilir manifest
 Migration öncesinde şunlar da reddedilir:
 
 - Ayardaki ad doğru, ama JDBC adresi veya havuz ayarı başka bir hesapla bağlanıyor.
-- Flyway hesabı superuser, `INHERIT` veya başka bir yönetici yetkisine sahip.
+- İki hesaptan biri superuser veya başka bir yönetici yetkisine sahip, `INHERIT` durumu yanlış ya da kendine özel rol ayarı veya bağlantı sınırı var.
+- İki hesaptan birinin onaylanan tek üyeliği eksik, fazladan bir üyeliği var ya da `INHERIT`, `SET`, `ADMIN` seçenekleri farklı.
 
 Hata mesajları yalnızca ayarın adını yazar, değerini yazmaz.
 
@@ -39,7 +41,8 @@ Hesapları tek dosya kurar: [`scripts/sis_database_accounts.sql`](../../scripts/
 
 - **Eski volume'lar bu sürümle açılmaz.** Compose dosyayı yalnızca yeni volume'da çalıştırır. Tek hesapla kurulmuş bir veritabanında uygulama giriş yapamaz ve durur; veriye dokunmaz. Dönüştürme ayrı bir iştir ve yapılmadı.
 - **Komut satırı aracı (operatör) da** iki hesabı ister, çünkü aynı profili kullanır.
-- **CI testleri veriyi geçici sunucunun superuser hesabıyla hazırlar.** Bu yüzden uygulama, superuser bir uygulama hesabını reddetmez. Compose, not HTTP testleri ve Playwright `sis_app_runtime` kullanır. Reddetme istenirse test düzeninin de değişmesi gerekir; karar Arda'nındır.
+- **Testler iki ayrı bağlantı kullanır.** Uygulama CI testlerinde `sis_app_runtime` ile açılır. Geçici sunucunun superuser hesabı yalnızca test verisini, test trigger'larını ve migration geçmişini okumak içindir.
+- **Açılış denetimi yalnızca iki hesabın doğrudan üyeliklerine bakar.** Grup rollerinin (`sis_grade_runtime`, `sis_s404_schema_owner`) kendi özelliklerini ve üyeliklerini kurulum dosyası denetler.
 - **Sunucu kimliği denetimi:** `s404_resource_witness.py` PostgreSQL'de tek mount kabul eder. Compose kurulum dosyasını ikinci bir mount olarak bağladığı için gerçek hedefte override dosyasına `configs: !reset []` ve `ports: !reset []` yazılır; hesaplar backend açılmadan önce `psql` ile elle kurulur. Bu yol geçici bir Compose projesinde denendi: tek mount, yayımlanan port yok, uygulama açıldı.
 - #118'deki hosted workflow `84f42c6`'ya sabittir. Aday SHA değişirse workflow'daki SHA ve incelemesi de yenilenir.
 
@@ -61,7 +64,7 @@ Bu değer onaylanmış bir digest değildir. Onay gelene kadar mevcut denetim, `
 
 ## 5. Test sonuçları
 
-Kod commit'i: `cef2fd6614285d9fed1353e6b16aa9155cec5838`. Hepsi yerelde, WSL2 Ubuntu 24.04, JDK 21 ve geçici PostgreSQL 18.7 ile çalıştı. Veriler sentetiktir.
+Bu bölüm ilk adayın sonuçlarıdır; kod commit'i `cef2fd6614285d9fed1353e6b16aa9155cec5838`. Tam ad, özellik ve üyelik denetimini Mert/Codex hazırladı ([yama](https://github.com/mert494/student-information-system/pull/120#issuecomment-8104410569)); o sürümün sonuçları [PR #120](https://github.com/mert494/student-information-system/pull/120)'dedir. Hepsi yerelde, WSL2 Ubuntu 24.04, JDK 21 ve geçici PostgreSQL 18.7 ile çalıştı. Veriler sentetiktir.
 
 | Kontrol | Sonuç |
 | --- | --- |
