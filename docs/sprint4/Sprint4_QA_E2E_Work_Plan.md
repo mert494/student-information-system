@@ -1,8 +1,8 @@
 # Sprint 4 QA Work Plan: Automated Integration and End-to-End Test Report
 
-**Version:** Draft 0.1, 2026-12-15
+**Version:** Draft 0.2, 2026-12-27 (Draft 0.1: 2026-12-15)
 **Author:** Ahmet (`ahmetserdar41`), independent QA
-**Status:** Proposal for team review. Nothing here is approved. Tool choice and CI changes need Arda's (architecture) and Barış's (DevOps) decisions; scope needs Mert's and Nurefşan's confirmation.
+**Status:** Two parts with different status. §1.1 records the product scope the PO has already approved; this plan does not change it. Everything else (QA activities, estimates, entry and exit criteria) is a proposal for team review and is not approved. Tool choice and CI changes need Arda's (architecture) and Barış's (DevOps) decisions.
 **Related Issue:** [TODO] (no Sprint 4 issue exists yet)
 **Baseline:** release `v0.3.0-mvp`, `develop` `f50d76f5a98f377ad9b59b017d9c3d3f20a5ca69` (tree `1fabfd888e3f28de782e101c74eb101f8c650b7d`)
 **Sprint 4 dates and deadline:** [TODO] (to be confirmed by Mert)
@@ -10,6 +10,22 @@
 ## 1. Goal
 
 Deliver an automated integration and end-to-end (E2E) test report for the Sprint 3 MVP and the Sprint 4 changes. The report must rest on tests that ran on a named commit SHA, against the real frontend, backend and PostgreSQL, and be repeatable in hosted CI.
+
+### 1.1 Approved product scope (PO decisions, recorded here)
+
+This section repeats decisions already taken; it is not part of the proposal.
+
+| Item | Status | Source |
+| --- | --- | --- |
+| Grades: FR-06 (Instructor records, publishes and corrects a grade) and FR-07 (Student sees only their own published grade) | **In Sprint 4 scope**, approved | PO decisions [#60 comment 7964232674](https://github.com/mert494/student-information-system/issues/60#issuecomment-7964232674) and [#60 comment 8046418822](https://github.com/mert494/student-information-system/issues/60#issuecomment-8046418822) (INACTIVE offering); technical contract [#60 comment 8005720596](https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596) (Arda) |
+| INSTRUCTOR login | In scope only as part of the FR-06 Grade workflow. The Sprint 3 F-10 record keeps its original description; this plan does not close it. | as above |
+| Multiple assessment records per registration, weighted averages, enrollment cancellation and re-enrollment, account deactivation (E2E-02-c) | **Deferred** by the PO | [#52 comment 8046483225](https://github.com/mert494/student-information-system/issues/52#issuecomment-8046483225) |
+| Advisor approval, prerequisites | Out of scope, as in Sprint 3 | Sprint 3 scope |
+| Final PO product acceptance | **Not given.** The PO will decide after the hosted browser tests and independent QA evidence are complete. | [#119 comment 8098296025](https://github.com/mert494/student-information-system/pull/119#issuecomment-8098296025) |
+
+The Grade scenarios (E2E-15) and the Grade acceptance matrix (GA-01…GA-17) are in `Sprint4_E2E_Scenario_Specification.md` §5.2.
+
+### 1.2 Proposed QA activities (this plan)
 
 The plan covers the six work items requested by Mert:
 
@@ -19,8 +35,6 @@ The plan covers the six work items requested by Mert:
 4. the six open MINOR findings and the NOT RUN checks (§7);
 5. hosted negative CI evidence for F-04 (§8);
 6. the final quality acceptance matrix (§9).
-
-Out of scope unless the PO decides otherwise: grades, advisor approval, prerequisites, enrollment cancellation and INSTRUCTOR login (F-10), as in Sprint 3.
 
 ## 2. Rules
 
@@ -96,7 +110,7 @@ Each scenario lists the matrix and checklist IDs it automates. "API check" means
 | E2E-13 | Automated axe scan of each screen (the WCAG 2.2 A/AA rules axe can check) | K-03, K-04, test strategy §11 | P1 |
 | E2E-14 | Reflow at 320 px width and 200% zoom | K-05, F-09, N-18 | P2 |
 
-Concurrent scenarios (T-05-07, T-05-08: parallel requests for the last seat) stay in the PostgreSQL integration tests, where they already run 5 parallel rounds; E2E only checks the UI result. INSTRUCTOR rows (R-03, E-06) stay at API level while INSTRUCTOR login is deferred (F-10).
+Concurrent scenarios (T-05-07, T-05-08: parallel requests for the last seat) stay in the PostgreSQL integration tests, where they already run 5 parallel rounds; E2E only checks the UI result. INSTRUCTOR rows R-03 and E-06 (Sprint 3 matrix) stay at API level. The Instructor grade workflow is covered by E2E-15 in the scenario specification; this does not change the F-10 record.
 
 ## 7. Open MINOR findings and NOT RUN checks
 
