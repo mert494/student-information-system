@@ -1,4 +1,4 @@
-# Sprint 4: Operasyon durumu, 25 Aralık 2026
+# Sprint 4: Operasyon durumu, 26 Aralık 2026
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
 **Kapsam:** Güncel durum. Merge, deployment, gerçek kaynak oluşturma ve provisioning CLI için onay yok; hiçbiri yapılmadı.
@@ -12,7 +12,8 @@
 | Deployment | Ön koşullar, geri dönüş ve kontrol listeleri; geri dönüş yolları denendi ([belge](S4_Deployment_Readiness.md)) | 9 ön koşul açık. Dockerfile düzeltmesi #78'de yayımlandı (`033c404`, U1); [#112](https://github.com/mert494/student-information-system/pull/112)'ye gerek kalmadı | Mert, Arda |
 | E3 ve E5 | İhtiyaç, maliyet ve güvenlik raporu; kaynak, port, volume ve ağ planı ([envanter](S4-04_Resource_Inventory.md), bölüm 8 ve 9) | Kaynaklar ve gerçek değerler. Arda iki hesabı [onayladı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763) ve düzen yerelde çalıştı; fingerprint kaynağı uygulama hesabını tanımıyor (envanter, bölüm 10) | Mert: oluşturma izni ve fingerprint kaynağı (#101). Arda: hesap adı ve değerlerin onayı |
 | E6 migration kilidi | [#108](https://github.com/mert494/student-information-system/pull/108)'de; Arda [onayladı](https://github.com/mert494/student-information-system/pull/108#issuecomment-8047420727), Ahmet Windows'ta [doğruladı](https://github.com/mert494/student-information-system/pull/108#pullrequestreview-6501462846) | Nihai kaynakta tekrar | Mert |
-| SonarQube | İlk yerel analiz 23 Aralık'ta yapıldı ([plan](S4_SonarQube_Community_Build_Plan.md)) | Raporun yayımlanması; nihai SHA **NOT RUN** | Barış; nihai SHA için Mert |
+| SonarQube | Nihai aday `84f42c6` analiz edildi: 21 bulgu, Hotspot 0 ([rapor](S4_Final_Candidate_Quality_Report.md)). [Baseline](S4_SonarQube_Baseline_Raporu.md) yayımlandı | Quality Gate **FAIL**: yeni kodda coverage backend %41,7, frontend %31,1; 12 yeni bulgu | Mert: sonucun kabulü veya düzeltme. Arda: güvenlik bulguları |
+| Docker imajları | `84f42c6`'dan cache'siz derlendi, 52/52 çalışma kontrolü geçti ([rapor](S4_Final_Candidate_Quality_Report.md)) | İki hesaplı düzen bu imajlarla denenmedi | Mert, Ahmet: kanıtın incelemesi |
 | Docker runbook | Komutlar tüm sistemle denendi ([runbook](S4_Docker_Runbook.md)) | #78 kabulü | Arda, Ahmet |
 
 ## Normal CI
@@ -77,9 +78,9 @@ Böylece #82'deki cache düzeltmesi, merge sonrası ikinci `develop` koşusunda 
 
 #78, #80, #81 ve #83 `develop`'un 8 commit gerisinde. #83'ü Ahmet ve Arda `56fd54a` için onayladı; #78'in güncel SHA'sı (`033c404`) için onay yok. Güncellenirlerse SHA değişir; SHA'ya bağlı onaylar ve runtime kanıtları yeniden değerlendirilir. U1 düzeltmesi #78'de; #83 onu #78 ile birleşince alır.
 
-## Nihai SHA belli olunca
+## Nihai aday `84f42c6` için adımlar
 
-1. CI job'ları, cache satırları ve artifact'ler aynı yöntemle kontrol edilir.
-2. Onay alınınca hosted Playwright çalıştırılır.
-3. İmajlar o SHA'dan derlenir, runtime ve geri yükleme kontrolleri tekrarlanır.
-4. SonarQube analizi o SHA ile yapılır.
+1. Hosted Playwright: çalıştırma onayı bekliyor.
+2. Docker derleme ve çalışma kontrolü: tamam ([rapor](S4_Final_Candidate_Quality_Report.md)).
+3. SonarQube analizi: tamam, Quality Gate **FAIL** ([rapor](S4_Final_Candidate_Quality_Report.md)).
+4. Kaynak değişirse 2 ve 3 yeni SHA ile tekrarlanır.

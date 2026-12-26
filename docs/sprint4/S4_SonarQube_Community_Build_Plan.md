@@ -2,7 +2,7 @@
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
 **Tarih:** 18 Aralık 2026
-**Durum:** Plan, 19 Aralık'ta Mert'in, 23 Aralık'ta Arda'nın kararlarıyla güncellendi. İmajlar indirildi ve coverage kaynakları korundu (bölüm 9). Arda S3 ve S5'i [karara bağladı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800); kurulum çakışma kontrolünden sonra yapılabilir. Kurulum henüz yapılmadı, container başlatılmadı, sistem ayarı değiştirilmedi; analiz **NOT RUN**. Bölüm 3'teki makine değerleri salt okunur kontrollerle alındı.
+**Durum:** Plan, 19 Aralık'ta Mert'in, 23 Aralık'ta Arda'nın kararlarıyla güncellendi. İmajlar indirildi ve coverage kaynakları korundu (bölüm 9). Arda S3 ve S5'i [karara bağladı](https://github.com/mert494/student-information-system/pull/91#pullrequestreview-6485565800); kurulum ve ilk analiz 23 Aralık'ta yapıldı ([baseline raporu](S4_SonarQube_Baseline_Raporu.md)). Host ayarı değişmedi. Bölüm 3'teki makine değerleri salt okunur kontrollerle alındı.
 **İlgili Issue:** [TODO] (SonarQube için açık bir Issue bulamadım)
 
 ## 1. Kapsam ve karar sınırları
@@ -203,11 +203,11 @@ Arda'nın istediği kayıtlar, her analiz için: analiz edilen tam SHA, artifact
 
 | Adım | Tahmini süre | Önkoşul |
 | --- | --- | --- |
-| Çakışma kontrolü, kurulum ve ilk açılış | 1–1,5 saat | S1, S5 (karar verildi) |
-| Admin parolası ve token | 10 dakika | Barış kendisi yapar |
-| Artifact'leri indirme, doğrulama ve iki analiz | 1–2 saat | S2 |
-| Teknik borç raporu | 2–3 saat | İlk analiz |
-| **Toplam** | **4–6,5 saat** | |
+| Çakışma kontrolü, kurulum ve ilk açılış | Tamamlandı | S1, S5 (karar verildi) |
+| Admin parolası ve token | Tamamlandı | Barış kendisi yapar |
+| Artifact'leri indirme, doğrulama ve iki analiz | Tamamlandı | S2 |
+| Teknik borç raporu | İlk sürüm hazır; ekip incelemesi bekliyor | İlk analiz |
+| Final SHA analizi | Tamamlandı, 26 Aralık ([rapor](S4_Final_Candidate_Quality_Report.md)) | `84f42c6` |
 
 ## 9. 19 Aralık'ta yapılanlar
 
@@ -224,19 +224,17 @@ Arda'nın istediği kayıtlar, her analiz için: analiz edilen tam SHA, artifact
 
 ## 10. Durum, 23 Aralık 2026
 
-**SonarQube analizi: NOT RUN.** Sunucu kurulmadı; bu yüzden paylaşılabilecek Sonar bulgusu, Quality Gate sonucu veya güvenlik bulgusu yok.
+**İlk analiz yapıldı.** Sonuçlar ve finding envanteri [baseline raporunda](S4_SonarQube_Baseline_Raporu.md): backend 4, frontend 5 bulgu. Quality Gate **NOT MEASURED**: ilk analizde yeni kod olmadığı için hiçbir koşul değerlendirilmedi.
 
-| İstenen | Durum | Doğrulama |
-| --- | --- | --- |
-| Finding'ler (bug, code smell, tekrar, teknik borç) | **NOT RUN** | Sonar container'ı ve volume'u yok |
-| Quality Gate | **NOT RUN.** "Geçti" veya "kaldı" denemez | Aynı |
-| Sonar güvenlik bulguları ve Security Hotspot'lar | **NOT RUN** | Aynı |
-| GitHub code scanning | Analiz bulunmuyor | API: `no analysis found` |
-| GitHub Dependabot uyarıları | Depoda kapalı | API: `alerts are disabled` |
-| GitHub secret scanning | Bu hesapla görülemiyor | API: 404 |
-| Coverage (Sonar'dan değil, CI'dan) | Backend satır %84,52, frontend satır %95,77 | `f50d76f`, bölüm 5 ve 9 |
-
-Bulgu olmaması kodun temiz olduğunu göstermez; henüz tarama yapılmadı. S3 ve S5 kararları bir bulgu veya Quality Gate sonucu değildir. Sıradaki adım, çakışma kontrolünden sonra yerel kurulum ve `f50d76f` için bilgi amaçlı ilk analiz.
+| Konu | Durum |
+| --- | --- |
+| Çakışma kontrolü ve izole kurulum | Tamam. Önceki container, volume ve ağlara dokunulmadı |
+| `f50d76f` analizi | Tamam; iki scanner da sıfır kodla bitti |
+| Coverage karşılaştırması | Backend aynı. Frontend satır sayısı farklı (402 yerine 449); nedeni raporda |
+| Bulguların ekip incelemesi | Bekliyor |
+| Kural profili kararı | Bekliyor. Varsayılan "Sonar way core" kullanıldı |
+| Final Sprint 4 SHA'sının analizi | 26 Aralık'ta `84f42c6` ile yapıldı; Quality Gate **FAIL** ([rapor](S4_Final_Candidate_Quality_Report.md)) |
+| GitHub code scanning, Dependabot uyarıları | Kapalı veya analiz yok |
 
 ## Kaynaklar
 
