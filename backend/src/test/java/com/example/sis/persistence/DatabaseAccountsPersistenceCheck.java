@@ -65,6 +65,130 @@ class DatabaseAccountsPersistenceCheck {
         assertEquals(status,response.statusCode(),response.body());
         return JSON.readTree(response.body());
     }
+    static String emptyGuardDatabase() throws SQLException {
+        String database="sis_accounts_guard_"+UUID.randomUUID().toString().replace("-","").substring(0,12);
+        try(var statement=admin.createStatement()) {
+            statement.execute("create database "+database+" template template0 encoding 'UTF8'");
+            statement.execute("revoke all on database "+database+" from public");
+            statement.execute("grant connect on database "+database+" to "+APPLICATION+","+MIGRATOR);
+            statement.execute("grant create on database "+database+" to "+OWNER);
+        }
+        String databaseUrl=url.substring(0,url.lastIndexOf('/')+1)+database;
+        try(var connection=connect(databaseUrl,superuser,variable("SPRING_DATASOURCE_PASSWORD"));var statement=connection.createStatement()) {
+            statement.execute("alter schema public owner to "+OWNER);statement.execute("revoke create on schema public from public");
+        }
+        return databaseUrl;
+    }
+    static void deniedBeforeMigration(String database,String expected,String... changes) throws Exception {
+        // A successful start must close even when assertThrows subsequently fails on the unfixed source.
+        var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,database,changes).close());
+        boolean found=false;for(Throwable cause=error;cause!=null;cause=cause.getCause())found|=String.valueOf(cause.getMessage()).contains(expected);
+        assertTrue(found,()->"Expected credential/role guard: "+expected+", not an unrelated startup failure");
+        try(var connection=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {
+            assertEquals(List.of(),rows(connection,"select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where "+USER_OBJECTS),"No Grade, audit, schema or Flyway history may be written");
+        }
+    }
+    void substituteApplicationLoginIsRejectedBeforeMigration() throws Exception {
+        // The configured superuser really authenticates; rejection cannot mean an unknown login or wrong password.
+        String database=emptyGuardDatabase(),name=database.substring(database.lastIndexOf('/')+1),substitute="sis_other_application";
+        try(var statement=admin.createStatement()) {
+            statement.execute("create role "+substitute+" login inherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls password 'Synthetic-substitute-only'");
+            statement.execute("grant "+RUNTIME+" to "+substitute+" with inherit true,set true,admin false");
+            statement.execute("grant connect on database "+name+" to "+substitute);
+            try {
+                for(var credentials:List.of(new String[]{superuser,variable("SPRING_DATASOURCE_PASSWORD")},new String[]{substitute,"Synthetic-substitute-only"})) {
+                    var environment=new org.springframework.core.env.StandardEnvironment();
+                    environment.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("substitute-application",Map.of(
+                        "spring.datasource.username",credentials[0],"spring.datasource.password",credentials[1])));
+                    var error=assertThrows(RuntimeException.class,()->new SpringApplicationBuilder(SisFoundationApplication.class).environment(environment)
+                        .web(WebApplicationType.NONE).run("--spring.profiles.active=postgres","--sis.auth.enabled=false","--spring.datasource.url="+database).close());
+                    boolean intended=false;for(Throwable cause=error;cause!=null;cause=cause.getCause())intended|=String.valueOf(cause.getMessage()).contains("approved application login");
+                    assertTrue(intended,"The exact-identity guard, not a connection failure, must reject the substitute");
+                    try(var connection=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of(),rows(connection,"select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where "+USER_OBJECTS));}
+                }
+            } finally {statement.execute("revoke connect on database "+name+" from "+substitute);statement.execute("drop role "+substitute);}
+        }
+    }
+    void substituteMigrationLoginIsRejectedBeforeMigration() throws Exception {
+        String database=emptyGuardDatabase(),substitute="sis_other_migrator";
+        try(var statement=admin.createStatement()) {
+            statement.execute("create role "+substitute+" login noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls password 'Synthetic-substitute-only'");
+            statement.execute("grant "+OWNER+" to "+substitute+" with inherit false,set true,admin false");
+            statement.execute("grant connect on database "+database.substring(database.lastIndexOf('/')+1)+" to "+substitute);
+        }
+        try {deniedBeforeMigration(database,"approved migration login","--spring.flyway.user="+substitute,"--spring.flyway.password=Synthetic-substitute-only");}
+        finally {try(var statement=admin.createStatement()) {statement.execute("revoke connect on database "+database.substring(database.lastIndexOf('/')+1)+" from "+substitute);statement.execute("drop role "+substitute);}}
+    }
+    void roleAttributesAndMembershipChangesAreRejectedBeforeMigration() throws Exception {
+        // Mutations are confined to the runner-owned cluster; restore every role change even on an assertion failure.
+        String database=emptyGuardDatabase();
+        String[][] mutations={
+            {APPLICATION,"superuser","nosuperuser"},{APPLICATION,"createdb","nocreatedb"},{APPLICATION,"createrole","nocreaterole"},
+            {APPLICATION,"replication","noreplication"},{APPLICATION,"bypassrls","nobypassrls"},{APPLICATION,"noinherit","inherit"},
+            {MIGRATOR,"superuser","nosuperuser"},{MIGRATOR,"createdb","nocreatedb"},{MIGRATOR,"createrole","nocreaterole"},
+            {MIGRATOR,"replication","noreplication"},{MIGRATOR,"bypassrls","nobypassrls"},{MIGRATOR,"inherit","noinherit"},
+            {APPLICATION,"connection limit 100","connection limit -1"},{MIGRATOR,"connection limit 100","connection limit -1"},
+            {APPLICATION,"set search_path=public","reset search_path"},{MIGRATOR,"set search_path=public","reset search_path"}};
+        for(var mutation:mutations) {
+            try(var statement=admin.createStatement()) {
+                statement.execute("alter role "+mutation[0]+" "+mutation[1]);
+                try {deniedBeforeMigration(database,mutation[0].equals(APPLICATION)?"approved application login":"approved migration login");}
+                finally {statement.execute("alter role "+mutation[0]+" "+mutation[2]);}
+            }
+        }
+        for(String login:List.of(APPLICATION,MIGRATOR)) {
+            String parent=login.equals(APPLICATION)?RUNTIME:OWNER,inherit=login.equals(APPLICATION)?"true":"false";
+            for(String options:List.of("inherit "+(inherit.equals("true")?"false":"true")+",set true,admin false","inherit "+inherit+",set false,admin false","inherit "+inherit+",set true,admin true")) {
+                try(var statement=admin.createStatement()) {
+                    statement.execute("grant "+parent+" to "+login+" with "+options);
+                    try {deniedBeforeMigration(database,login.equals(APPLICATION)?"approved application login":"approved migration login");}
+                    finally {statement.execute("grant "+parent+" to "+login+" with inherit "+inherit+",set true,admin false");}
+                }
+            }
+            try(var statement=admin.createStatement()) {
+                statement.execute("grant pg_read_all_data to "+login);
+                try {deniedBeforeMigration(database,login.equals(APPLICATION)?"approved application login":"approved migration login");}
+                finally {statement.execute("revoke pg_read_all_data from "+login);}
+            }
+            try(var statement=admin.createStatement()) {
+                statement.execute("revoke "+parent+" from "+login);
+                try {deniedBeforeMigration(database,login.equals(APPLICATION)?"approved application login":"approved migration login");}
+                finally {statement.execute("grant "+parent+" to "+login+" with inherit "+inherit+",set true,admin false");}
+            }
+        }
+    }
+    void missingBlankSameAndIncorrectCredentialsAreRejectedBeforeMigration() throws Exception {
+        String database=emptyGuardDatabase();
+        var complete=new HashMap<String,Object>(Map.of("SPRING_DATASOURCE_USERNAME",APPLICATION,"SPRING_DATASOURCE_PASSWORD",variable("SIS_APP_RUNTIME_PASSWORD"),
+            "SPRING_FLYWAY_USER",MIGRATOR,"SPRING_FLYWAY_PASSWORD",variable("SPRING_FLYWAY_PASSWORD"),"SPRING_FLYWAY_INITSQLS_0","SET ROLE "+OWNER));
+        for(String setting:List.of("SPRING_DATASOURCE_USERNAME","SPRING_DATASOURCE_PASSWORD","SPRING_FLYWAY_USER","SPRING_FLYWAY_PASSWORD")) {
+            for(String value:new String[]{null,"","   "}) {
+                var values=new HashMap<>(complete);if(value==null)values.remove(setting);else values.put(setting,value);
+                credentialEnvironmentIsDenied(database,values,"must be set explicitly");
+            }
+        }
+        var same=new HashMap<>(complete);same.put("SPRING_FLYWAY_USER",APPLICATION);same.put("SPRING_FLYWAY_PASSWORD",complete.get("SPRING_DATASOURCE_PASSWORD"));
+        credentialEnvironmentIsDenied(database,same,"two different PostgreSQL logins");
+        for(String setting:List.of("SPRING_DATASOURCE_PASSWORD","SPRING_FLYWAY_PASSWORD")) {
+            var wrong=new HashMap<>(complete);wrong.put(setting,"Synthetic-deliberately-wrong-password");
+            credentialEnvironmentIsDenied(database,wrong,"28P01");
+        }
+    }
+    void credentialEnvironmentIsDenied(String database,Map<String,Object> values,String expected) throws Exception {
+        var environment=new org.springframework.core.env.StandardEnvironment();
+        environment.getPropertySources().remove(org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().remove(org.springframework.core.env.StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().addFirst(new org.springframework.core.env.SystemEnvironmentPropertySource("only-owned-fixture",values));
+        var error=assertThrows(RuntimeException.class,()->new SpringApplicationBuilder(SisFoundationApplication.class).environment(environment)
+            .web(WebApplicationType.NONE).run("--spring.profiles.active=postgres","--sis.auth.enabled=false","--spring.datasource.url="+database).close());
+        boolean intended=false;
+        for(Throwable cause=error;cause!=null;cause=cause.getCause()) {
+            intended|=String.valueOf(cause.getMessage()).contains(expected);
+            if(cause instanceof SQLException sql)intended|=expected.equals(sql.getSQLState());
+        }
+        assertTrue(intended,"Expected credential rejection, not an unrelated startup failure");
+        try(var connection=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of(),rows(connection,"select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where "+USER_OBJECTS));}
+    }
     @Test void applicationWorksWithItsOwnLoginOnASchemaMigratedByTheOwner() throws Exception {
         assertEquals(List.of("7"),rows(admin,"select count(*) from public.flyway_schema_history where success"));
         assertEquals(List.of(OWNER),rows(admin,"select distinct pg_get_userbyid(c.relowner) from pg_class c join pg_namespace n on n.oid=c.relnamespace where "+USER_OBJECTS),"Flyway's own table included");
@@ -148,6 +272,10 @@ class DatabaseAccountsPersistenceCheck {
             assertEquals("42501",assertThrows(SQLException.class,()->connect(url.substring(0,url.lastIndexOf('/')+1)+database,login,password).close()).getSQLState(),database);
     }
     @Test void everyWrongIdentityOrRoleLeavesTheDatabaseEmptyAndTheApprovedSetupMigrates() throws Exception {
+        substituteApplicationLoginIsRejectedBeforeMigration();
+        substituteMigrationLoginIsRejectedBeforeMigration();
+        roleAttributesAndMembershipChangesAreRejectedBeforeMigration();
+        missingBlankSameAndIncorrectCredentialsAreRejectedBeforeMigration();
         String superuserPassword=variable("SPRING_DATASOURCE_PASSWORD"),init="--spring.flyway.init-sqls[0]=";
         var wrong=new LinkedHashMap<String,String[]>();
         wrong.put("spring.flyway.init-sqls must contain",new String[]{"--spring.flyway.init-sqls="});
@@ -156,10 +284,10 @@ class DatabaseAccountsPersistenceCheck {
         wrong.put("spring.datasource.username and spring.flyway.user must be two different",new String[]{"--spring.flyway.user="+APPLICATION});
         wrong.put("spring.flyway.user must be set explicitly",new String[]{"--spring.flyway.user="});
         wrong.put("spring.flyway.password must be set explicitly",new String[]{"--spring.flyway.password="});
-        wrong.put("must not have administrative attributes",new String[]{"--spring.flyway.user="+superuser,"--spring.flyway.password="+superuserPassword});
+        wrong.put("The approved migration login is required",new String[]{"--spring.flyway.user="+superuser,"--spring.flyway.password="+superuserPassword});
         // The configured names differ, but the pool or the URL connects as somebody else.
-        wrong.put("The application is not connected with spring.datasource.username",new String[]{"--spring.datasource.hikari.username="+MIGRATOR,"--spring.datasource.hikari.password="+variable("SPRING_FLYWAY_PASSWORD")});
-        wrong.put("Flyway is not connected with spring.flyway.user",new String[]{"--spring.flyway.url="+denied+"?user="+superuser+"&password="+superuserPassword});
+        wrong.put("approved application login",new String[]{"--spring.datasource.hikari.username="+MIGRATOR,"--spring.datasource.hikari.password="+variable("SPRING_FLYWAY_PASSWORD")});
+        wrong.put("The approved migration login attributes and memberships are required",new String[]{"--spring.flyway.url="+denied+"?user="+superuser+"&password="+superuserPassword});
         try(var c=connect(denied,superuser,superuserPassword)) {
             for(var attempt:wrong.entrySet()) {
                 var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,denied,attempt.getValue()).close(),attempt.getKey());

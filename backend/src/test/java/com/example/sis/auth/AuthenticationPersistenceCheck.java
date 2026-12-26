@@ -28,7 +28,7 @@ class AuthenticationPersistenceCheck {
         return username;
     }
     @Test void freshV5ConstraintsAndMigrationChainAreApplied() {
-        assertEquals(7L,db.jdbc().sql("select count(*) from flyway_schema_history where success").query(Long.class).single());
+        assertEquals(7L,com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_AUTHENTICATION_PERSISTENCE_URL")).sql("select count(*) from flyway_schema_history where success").query(Long.class).single());
         assertEquals(2L,db.jdbc().sql("select count(*) from information_schema.tables where table_schema='public' and table_name in ('account','session')").query(Long.class).single());
     }
     @Test void loginPersistsSessionAndLogoutRevokesIt() {

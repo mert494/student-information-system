@@ -58,12 +58,13 @@ public final class DemoAdminV7Fixture {
         jdbc.sql("alter schema public owner to "+OWNER).update();jdbc.sql("revoke create on schema public from public").update();
         var migration=new DriverManagerDataSource(target,user,password){@Override public Connection getConnection() throws SQLException {var c=super.getConnection();try(var s=c.createStatement()){s.execute("set role "+OWNER);}return c;}};
         if(applicationMigration) {
+            addApplicationLogin();
             try(var app=new org.springframework.boot.builder.SpringApplicationBuilder(com.example.sis.SisFoundationApplication.class).web(org.springframework.boot.WebApplicationType.NONE).run(
                     "--spring.profiles.active=postgres","--sis.auth.enabled=false","--spring.datasource.url="+target,
-                    "--spring.datasource.username="+user,"--spring.datasource.password="+password,
+                    "--spring.datasource.username="+APPLICATION,"--spring.datasource.password="+OP_PASSWORD,
                     "--spring.flyway.user="+MIGRATOR,"--spring.flyway.password="+OP_PASSWORD,"--spring.flyway.init-sqls[0]=SET ROLE "+OWNER)) {
                 assertTrue(app.isActive());
-            }
+            } finally {removeApplicationLogin();}
         } else Flyway.configure().dataSource(migration).locations("classpath:db/migration").cleanDisabled(true).load().migrate();
         jdbc.sql("grant usage on schema public,sis_technical to "+ROLE).update();jdbc.sql("grant select on all tables in schema public,sis_technical to "+ROLE).update();
         jdbc.sql("grant insert on public.account to "+ROLE).update();jdbc.sql("grant usage on sequence public.account_id_seq to "+ROLE).update();
@@ -86,10 +87,10 @@ public final class DemoAdminV7Fixture {
     public void addApplicationLogin() {
         jdbc.sql("create role "+APPLICATION+" login inherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls password '"+OP_PASSWORD+"'").update();
         jdbc.sql("grant sis_grade_runtime to "+APPLICATION+" with inherit true, set true, admin false").update();
-        jdbc.sql("grant connect on database \""+identity.database()+"\" to "+APPLICATION).update();
+        jdbc.sql("grant connect on database \""+target.substring(target.lastIndexOf('/')+1)+"\" to "+APPLICATION).update();
     }
     public void removeApplicationLogin() {
-        jdbc.sql("revoke connect on database \""+identity.database()+"\" from "+APPLICATION).update();
+        jdbc.sql("revoke connect on database \""+target.substring(target.lastIndexOf('/')+1)+"\" from "+APPLICATION).update();
         jdbc.sql("drop role "+APPLICATION).update();
     }
     /** Explicit test-only fault injection; event-trigger DDL always holds its own exclusive lease on the executing connection. */

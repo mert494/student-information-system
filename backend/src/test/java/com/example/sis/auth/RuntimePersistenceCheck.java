@@ -28,7 +28,7 @@ class RuntimePersistenceCheck {
  @BeforeAll static void start() throws Exception {
   db=PostgresApplicationFixture.open("SIS_RUNTIME_PERSISTENCE_URL","sis_runtime_");
   new InitialAdminBootstrap(db.jdbc(),new AccountSessionStore(db.jdbc()),new PasswordHashing(),db.bean(PlatformTransactionManager.class)).create("runtime-admin",PASSWORD);
-  web=new SpringApplicationBuilder(SisFoundationApplication.class).run("--spring.profiles.active=postgres","--sis.auth.enabled=true","--spring.datasource.url="+System.getenv("SIS_RUNTIME_PERSISTENCE_URL"),"--server.port=0");
+  web=com.example.sis.persistence.PostgresTestAccounts.application(SisFoundationApplication.class).run("--spring.profiles.active=postgres","--sis.auth.enabled=true","--spring.datasource.url="+System.getenv("SIS_RUNTIME_PERSISTENCE_URL"),"--server.port=0");
   base="http://127.0.0.1:"+((WebServerApplicationContext)web).getWebServer().getPort();http=HttpClient.newHttpClient();
   auth=web.getBean(AccountAuthenticationService.class);operator=web.getBean(OperatorProvisioningService.class);admin=auth.login("runtime-admin",PASSWORD);
  }

@@ -20,6 +20,7 @@ import org.springframework.core.env.Environment;
 @Configuration(proxyBeanMethods=false)
 @Profile("postgres")
 public class DatabaseAccounts {
+    static final String APPLICATION="sis_app_runtime",MIGRATOR="sis_s404_migrator";
     static final String SCHEMA_OWNER="sis_s404_schema_owner";
 
     /** Runs before any bean that could open a connection. */
@@ -34,6 +35,8 @@ public class DatabaseAccounts {
         required(environment,"spring.flyway.password");
         if(application.strip().equalsIgnoreCase(migration.strip()))
             throw new IllegalStateException("spring.datasource.username and spring.flyway.user must be two different PostgreSQL logins");
+        if(!APPLICATION.equals(application))throw new IllegalStateException("The approved application login is required");
+        if(!MIGRATOR.equals(migration))throw new IllegalStateException("The approved migration login is required");
     }
 
     private static String required(Environment environment,String name) {
@@ -48,11 +51,25 @@ public class DatabaseAccounts {
      * One unpooled connection: the pool must not hold sessions while the migration runs.
      */
     static void requireApplicationLogin(DataSource source,String expected) {
-        try(var connection=unpooled(source);var statement=connection.createStatement();var result=statement.executeQuery("select session_user")) {
-            if(!result.next()||!expected.equals(result.getString(1)))
-                throw new IllegalStateException("The application is not connected with spring.datasource.username");
+        if(!APPLICATION.equals(expected))throw new IllegalStateException("The approved application login is required");
+        try(var connection=unpooled(source);var statement=connection.createStatement()) {
+            requireLogin(statement,APPLICATION,"sis_grade_runtime",true,"application");
         } catch(SQLException error) {
             throw new IllegalStateException("The application login could not be verified",error);
+        }
+    }
+
+    /** Read actual PostgreSQL metadata before any migration. No target manifest or caller-supplied role is a trust source. */
+    private static void requireLogin(Statement session,String login,String parent,boolean inherit,String kind) throws SQLException {
+        String denied="The approved "+kind+" login attributes and memberships are required";
+        try(var result=session.executeQuery("select session_user,rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolconnlimit,rolconfig is null from pg_catalog.pg_roles where rolname=session_user")) {
+            if(!result.next()||!login.equals(result.getString(1))||!result.getBoolean(2)||result.getBoolean(3)!=inherit
+                    ||result.getBoolean(4)||result.getBoolean(5)||result.getBoolean(6)||result.getBoolean(7)||result.getBoolean(8)
+                    ||result.getInt(9)!=-1||!result.getBoolean(10))throw new IllegalStateException(denied);
+        }
+        try(var result=session.executeQuery("select parent.rolname,m.inherit_option,m.set_option,m.admin_option from pg_catalog.pg_auth_members m join pg_catalog.pg_roles child on child.oid=m.member join pg_catalog.pg_roles parent on parent.oid=m.roleid where child.rolname=session_user")) {
+            if(!result.next()||!parent.equals(result.getString(1))||result.getBoolean(2)!=inherit
+                    ||!result.getBoolean(3)||result.getBoolean(4)||result.next())throw new IllegalStateException(denied);
         }
     }
 
@@ -69,15 +86,15 @@ public class DatabaseAccounts {
     static void requireSchemaOwner(Statement session,String initSql,String expected) {
         if(initSql==null||initSql.isBlank())
             throw new IllegalStateException("spring.flyway.init-sqls must contain SET ROLE "+SCHEMA_OWNER);
+        if(!MIGRATOR.equals(expected))throw new IllegalStateException("The approved migration login is required");
         try {
+            requireLogin(session,MIGRATOR,SCHEMA_OWNER,false,"migration");
             session.execute(initSql);
-            try(var result=session.executeQuery("select current_user,session_user,rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls or rolinherit from pg_catalog.pg_roles where rolname=session_user")) {
+            try(var result=session.executeQuery("select current_user,session_user")) {
                 if(!result.next()||!SCHEMA_OWNER.equals(result.getString(1)))
                     throw new IllegalStateException("Flyway must run as "+SCHEMA_OWNER);
                 if(!expected.equals(result.getString(2)))
                     throw new IllegalStateException("Flyway is not connected with spring.flyway.user");
-                if(result.getBoolean(3))
-                    throw new IllegalStateException("The Flyway login must be NOINHERIT and must not have administrative attributes");
             }
         } catch(SQLException error) {
             throw new IllegalStateException("Flyway could not become "+SCHEMA_OWNER,error);

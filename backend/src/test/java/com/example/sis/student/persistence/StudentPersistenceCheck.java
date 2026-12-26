@@ -30,7 +30,7 @@ class StudentPersistenceCheck {
     private static JdbcClient jdbc;
 
     private static ConfigurableApplicationContext start() {
-        return new SpringApplicationBuilder(SisFoundationApplication.class)
+        return com.example.sis.persistence.PostgresTestAccounts.application(SisFoundationApplication.class)
                 .web(WebApplicationType.NONE).profiles("postgres").run();
     }
 
@@ -90,7 +90,7 @@ class StudentPersistenceCheck {
                 select character_maximum_length from information_schema.columns
                 where table_schema='public' and table_name='student' and column_name='status'
                 """).query(Integer.class).single());
-        assertEquals(1L, jdbc.sql("select count(*) from flyway_schema_history where version='1' and success")
+        assertEquals(1L, com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SPRING_DATASOURCE_URL")).sql("select count(*) from flyway_schema_history where version='1' and success")
                 .query(Long.class).single());
     }
 

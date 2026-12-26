@@ -60,7 +60,7 @@ public final class PostgresApplicationFixture implements AutoCloseable {
             }
         }
         // Per-suite URL explicitly overrides any caller's generic datasource URL.
-        var context = new SpringApplicationBuilder(SisFoundationApplication.class)
+        var context = com.example.sis.persistence.PostgresTestAccounts.application(SisFoundationApplication.class)
                 .web(WebApplicationType.NONE).profiles("postgres").run("--spring.datasource.url=" + url);
         var fixture = new PostgresApplicationFixture(context);
         try {
@@ -76,7 +76,7 @@ public final class PostgresApplicationFixture implements AutoCloseable {
         assertEquals(List.of("1", "2", "3", "4", "5", "6", "7"), Arrays.stream(context.getBean(Flyway.class).info().applied())
                 .map(migration -> migration.getVersion().getVersion()).toList());
         assertEquals("7", context.getBean(Flyway.class).info().current().getVersion().getVersion());
-        assertEquals(7L, jdbc.sql("select count(*) from flyway_schema_history where success")
+        assertEquals(7L, com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(context.getEnvironment().getRequiredProperty("spring.datasource.url")).sql("select count(*) from flyway_schema_history where success")
                 .query(Long.class).single());
         assertEquals("validate", context.getEnvironment().getProperty("spring.jpa.hibernate.ddl-auto"));
     }

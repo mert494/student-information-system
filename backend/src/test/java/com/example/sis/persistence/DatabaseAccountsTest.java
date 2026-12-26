@@ -48,6 +48,10 @@ class DatabaseAccountsTest {
         assertFalse(messages.toString().contains(SECRET),"A message must not contain a password");
     }
     @Test void twoCompleteAndDifferentAccountsAreAccepted() {assertNull(start(complete()));}
+    @ParameterizedTest @ValueSource(strings={"SPRING_DATASOURCE_USERNAME","SPRING_FLYWAY_USER"})
+    void aDifferentConfiguredPrincipalIsRejectedBeforeConnecting(String variable) {
+        var variables=complete();variables.put(variable,"sis_unapproved_fixture");denied(variables,"approved");
+    }
 
     @ParameterizedTest
     @CsvSource({"SPRING_DATASOURCE_USERNAME,spring.datasource.username","SPRING_DATASOURCE_PASSWORD,spring.datasource.password",
@@ -62,9 +66,14 @@ class DatabaseAccountsTest {
     }
     /** A session that answers the identity query with these values. */
     static Statement session(String role,String login,boolean administrative) throws SQLException {
-        var statement=mock(Statement.class);var row=mock(ResultSet.class);
-        when(statement.executeQuery(anyString())).thenReturn(row);when(row.next()).thenReturn(true);
-        when(row.getString(1)).thenReturn(role);when(row.getString(2)).thenReturn(login);when(row.getBoolean(3)).thenReturn(administrative);
+        var statement=mock(Statement.class);var row=mock(ResultSet.class);var attributes=mock(ResultSet.class);var membership=mock(ResultSet.class);
+        when(statement.executeQuery("select current_user,session_user")).thenReturn(row);when(row.next()).thenReturn(true);
+        when(row.getString(1)).thenReturn(role);when(row.getString(2)).thenReturn(login);
+        when(statement.executeQuery(contains("rolcanlogin"))).thenReturn(attributes);when(attributes.next()).thenReturn(true);
+        when(attributes.getString(1)).thenReturn(login);when(attributes.getBoolean(2)).thenReturn(true);
+        when(attributes.getBoolean(4)).thenReturn(administrative);when(attributes.getInt(9)).thenReturn(-1);when(attributes.getBoolean(10)).thenReturn(true);
+        when(statement.executeQuery(contains("pg_auth_members"))).thenReturn(membership);when(membership.next()).thenReturn(true,false);
+        when(membership.getString(1)).thenReturn("sis_s404_schema_owner");when(membership.getBoolean(3)).thenReturn(true);
         return statement;
     }
     static final String INIT="SET ROLE sis_s404_schema_owner";
@@ -83,7 +92,7 @@ class DatabaseAccountsTest {
         }
     }
     @Test void aRefusedRoleChangeStopsTheMigration() throws Exception {
-        var session=mock(Statement.class);when(session.execute(INIT)).thenThrow(new SQLException("denied","42501"));
+        var session=session("sis_s404_schema_owner","sis_s404_migrator",false);when(session.execute(INIT)).thenThrow(new SQLException("denied","42501"));
         var error=assertThrows(IllegalStateException.class,()->DatabaseAccounts.requireSchemaOwner(session,INIT,"sis_s404_migrator"));
         assertEquals("42501",assertInstanceOf(SQLException.class,error.getCause()).getSQLState());
     }
