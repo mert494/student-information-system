@@ -191,6 +191,12 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(26,value['definitions'][DEMO]['expected']);self.assertEqual(9,value['definitions']['runtime-persistence-it']['expected'])
             self.assertEqual(126,CONTRACT['snapshots']['combined-runtime-v1-v6']['expected'])
             self.assertEqual(24,CONTRACT['profiles'][DEMO]['expected']);self.assertEqual(8,CONTRACT['profiles']['runtime-persistence-it']['expected'])
+    def test_account_boundary_adds_one_profile_with_five_cases(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);fixture(root,'combined-s404-accounts-v1-v7');value=ci.inventory(root)
+            self.assertEqual(12,len(value['profiles']));self.assertEqual(200,value['expected'])
+            self.assertEqual(5,value['definitions']['database-accounts-persistence-it']['expected'])
+            self.assertEqual(2,len(value['definitions']['database-accounts-persistence-it']['databases']))
     def test_original_historical_inventory_bytes_remain_bound_to_source_shas(self):
         for entry in CONTRACT['historical_sources'].values():
             raw=(SCRIPTS/entry['inventory_file']).read_bytes()
@@ -341,6 +347,40 @@ class OrchestrationTests(unittest.TestCase):
                 for path in out.iterdir(): self.assertNotIn(keys[0], path.read_text())
                 for folder in ('http-contract-reports', 'http-contract-guard-reports'):
                     self.assertTrue(list(out.glob(folder + '-TEST-*.xml')))
+
+    def test_every_runner_database_gets_both_logins_and_flyway_never_uses_the_superuser(self):
+        for failing in (False, True):
+            with self.subTest(failing=failing), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir(); setups = []; builds = []
+                env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
+                definition = CONTRACT['profiles']['database-accounts-persistence-it']
+                def execute(command, **kwargs):
+                    output = ''; error = ''; code = 0
+                    if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                    if command[0] == 'psql' and command[-1] == '-':
+                        setups.append((command, kwargs))
+                        if failing: code = 3; error = 'refused ' + kwargs['env']['SIS_MIGRATION_PASSWORD']
+                    if command[0] == 'java': error = 'openjdk version "21.0.1"'
+                    if command[0] == 'bash' and 'clean' in command:
+                        builds.append(kwargs['env'])
+                        path = report(root / 'backend/target/failsafe-reports', next(iter(definition['classes'])), definition['expected'])
+                        os.utime(path, (time.time() + 1, time.time() + 1))
+                    return types.SimpleNamespace(returncode=code, stdout=output, stderr=error)
+                with patch.object(ci.subprocess, 'run', side_effect=execute):
+                    self.assertEqual(1 if failing else 0, ci.execute(root, 'database-accounts-persistence-it', definition, out, env))
+                secrets = {setups[0][1]['env'][name] for name in ('SIS_APP_RUNTIME_PASSWORD', 'SIS_MIGRATION_PASSWORD')}
+                self.assertEqual(2, len(secrets))
+                for path in out.iterdir():
+                    for secret in secrets: self.assertNotIn(secret, path.read_text())
+                if failing:
+                    self.assertEqual([], builds); continue
+                self.assertEqual(ci.ACCOUNTS.read_text(encoding='utf-8'), setups[0][1]['input'])
+                self.assertEqual(['sis_accounts_', 'sis_accounts_denied_'], [item[1]['env']['PGDATABASE'][:-12] for item in setups])
+                for command, _ in setups: self.assertFalse(secrets & set(' '.join(command).split()))
+                self.assertEqual(('dummy_user', 'sis_s404_migrator', 'SET ROLE sis_s404_schema_owner'),
+                                 tuple(builds[0][name] for name in ('SPRING_DATASOURCE_USERNAME', 'SPRING_FLYWAY_USER', 'SPRING_FLYWAY_INITSQLS_0')))
+                self.assertEqual(secrets, {builds[0]['SPRING_FLYWAY_PASSWORD'], builds[0]['SIS_APP_RUNTIME_PASSWORD']})
+                self.assertTrue(builds[0]['SIS_AUTH_JWT_SECRET_BASE64'])
 
     def test_tokens_keys_and_credentials_are_removed_from_diagnostics(self):
         token = '.'.join(('eyJhbGciOiJIUzI1NiJ9', 'eyJhIjoxfQ', 'c2ln'))

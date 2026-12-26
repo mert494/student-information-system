@@ -33,8 +33,7 @@ class GradeHttpPersistenceCheck {
         db=PostgresApplicationFixture.open("SIS_GRADE_HTTP_URL","sis_grade_http_");
         web=new SpringApplicationBuilder(SisFoundationApplication.class).run("--spring.profiles.active=postgres","--sis.auth.enabled=true",
             "--spring.datasource.url="+System.getenv("SIS_GRADE_HTTP_URL"),"--server.port=0",
-            "--spring.datasource.hikari.connection-init-sql=SET ROLE sis_grade_runtime",
-            "--spring.flyway.user="+System.getenv("SPRING_DATASOURCE_USERNAME"),"--spring.flyway.password="+System.getenv("SPRING_DATASOURCE_PASSWORD"));
+            "--spring.datasource.username=sis_app_runtime","--spring.datasource.password="+System.getenv("SIS_APP_RUNTIME_PASSWORD"));
         base="http://127.0.0.1:"+((WebServerApplicationContext)web).getWebServer().getPort();http=HttpClient.newHttpClient();hash=new PasswordHashing().hash(PASSWORD);
     }
     @AfterAll static void stop() throws Exception {
@@ -213,7 +212,8 @@ class GradeHttpPersistenceCheck {
         finally {jdbc().sql("drop trigger "+name+" on grade_audit").update();jdbc().sql("drop function public."+name+"()").update();}
     }
     @Test void runtimeAuditPrivilegesAndOwnerDefenseRejectMutation() throws Exception {
-        create();var runtime=JdbcClient.create(web.getBean(DataSource.class));assertEquals("sis_grade_runtime",runtime.sql("select current_user").query(String.class).single());
+        create();var runtime=JdbcClient.create(web.getBean(DataSource.class));assertEquals("sis_app_runtime",runtime.sql("select current_user").query(String.class).single());
+        assertEquals(List.of("sis_grade_runtime"),runtime.sql("select roleid::regrole::text from pg_auth_members where member=current_user::regrole").query(String.class).list());
         assertEquals(List.of(true,true,false,false),jdbc().sql("select has_table_privilege('sis_grade_runtime','grade_audit','SELECT'),has_table_privilege('sis_grade_runtime','grade_audit','INSERT'),has_table_privilege('sis_grade_runtime','grade_audit','UPDATE'),has_table_privilege('sis_grade_runtime','grade_audit','DELETE')").query((r,n)->List.of(r.getBoolean(1),r.getBoolean(2),r.getBoolean(3),r.getBoolean(4))).single());
         for(var client:List.of(runtime,jdbc()))for(String sql:List.of("update grade_audit set reason='tamper' where false","delete from grade_audit where false","truncate grade_audit"))assertThrows(org.springframework.dao.DataAccessException.class,()->client.sql(sql).update());assertEquals(1,audits());
     }

@@ -6,6 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as pause} from 'node:timers/promises';
 import {runtimeEnvironment} from './product_runtime_env.mjs';
+import {databaseAccounts,databaseAccountSetup} from './product_database_accounts.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const runId=process.env.SIS_PRODUCT_E2E_RUN_ID;
@@ -15,7 +16,7 @@ function command(program,args,options={}) {
   const result=spawnSync(program,args,{cwd:root,encoding:'utf8',...options});
   if(result.error||result.status!==0) {
     let detail=result.stderr||result.error?.message||'No child diagnostic';
-    for(const key of ['POSTGRES_PASSWORD','SPRING_DATASOURCE_PASSWORD','SIS_AUTH_JWT_SECRET_BASE64']) {
+    for(const key of ['POSTGRES_PASSWORD','SIS_APP_RUNTIME_PASSWORD','SIS_MIGRATION_PASSWORD','SIS_AUTH_JWT_SECRET_BASE64']) {
       const secret=options.env?.[key];if(secret)detail=detail.replaceAll(secret,'[REDACTED]');
     }
     if(directory)writeFileSync(path.join(directory,'command-error.log'),`${program} status ${result.status}: ${detail}\n`,{flag:'a'});
@@ -61,9 +62,12 @@ try {
   manifest.postgresVersion=command('docker',['exec',container,'psql','-U','postgres','-d',env.POSTGRES_DB,'-At','-c','show server_version;']);
   require(manifest.postgresVersion.split(' ')[0]==='18.7','Unexpected PostgreSQL test version');
   const address=command('docker',['port',container,'5432/tcp']);require(/^127\.0\.0\.1:[0-9]+$/.test(address),'Unexpected container port mapping');
+  delete env.POSTGRES_PASSWORD; // the bootstrap superuser never reaches the application or the browser
+  const accounts=databaseAccounts(),setup=databaseAccountSetup(container,env.POSTGRES_DB);
+  command('docker',setup.args,{env:{...env,...accounts.setup},input:setup.input});
   const backendPort=await port(),frontendPort=await port();
   Object.assign(env,{SPRING_PROFILES_ACTIVE:'postgres',SPRING_DATASOURCE_URL:`jdbc:postgresql://${address}/${env.POSTGRES_DB}`,
-    SPRING_DATASOURCE_USERNAME:'postgres',SPRING_DATASOURCE_PASSWORD:env.POSTGRES_PASSWORD,SIS_AUTH_ENABLED:'true',
+    SIS_AUTH_ENABLED:'true',
     SIS_AUTH_JWT_SECRET_BASE64:randomBytes(48).toString('base64'),SERVER_ADDRESS:'127.0.0.1',SERVER_PORT:String(backendPort),
     VITE_BACKEND_URL:`http://127.0.0.1:${backendPort}`,SIS_PRODUCT_E2E_BASE_URL:`http://127.0.0.1:${frontendPort}`,
     SIS_PRODUCT_E2E_RUN_DIR:directory,PLAYWRIGHT_JUNIT_SUITE_ID:manifest.invocationId});
@@ -71,7 +75,7 @@ try {
   const java=process.env.JAVA_HOME?path.join(process.env.JAVA_HOME,'bin',process.platform==='win32'?'java.exe':'java'):'java';
   const backend=start(java,['-jar',jar,'--spring.profiles.active=postgres',
     '--spring.config.location=classpath:/application.properties,classpath:/application-postgres.properties',
-    '--spring.datasource.url='+env.SPRING_DATASOURCE_URL],env,'backend');
+    '--spring.datasource.url='+env.SPRING_DATASOURCE_URL],{...env,...accounts.backend},'backend');
   await ready(async()=>{try{return (await fetch(env.VITE_BACKEND_URL+'/health',{signal:AbortSignal.timeout(1000)})).ok;}catch{return false;}},backend);
   function counts(){const value=command('docker',['exec',container,'psql','-U','postgres','-d',env.POSTGRES_DB,'-At','-c',
     'select (select count(*) from public.account),(select count(*) from public.session);']);require(value==='0|0','Anonymous fixture must have zero Account/Session rows');return {accountCount:0,sessionCount:0};}

@@ -35,8 +35,10 @@ class MigrationLeasePersistenceCheck {
         // The declared CI database gets V1-V7 only; cases with a probe migration use their own new database.
         if(!test.getTags().contains("declared-database")) {
             String name="sis_leasecase_"+UUID.randomUUID().toString().replace("-","");
-            try(var admin=connect();var s=admin.createStatement()) {s.execute("create database "+name);}
+            try(var admin=connect();var s=admin.createStatement()) {s.execute("create database "+name);s.execute("grant create on database "+name+" to sis_s404_schema_owner");}
             url=declared.substring(0,declared.lastIndexOf('/')+1)+name;
+            // The runner created the roles and prepared the declared database; a new one needs the same schema owner.
+            try(var admin=connect();var s=admin.createStatement()) {s.execute("alter schema public owner to sis_s404_schema_owner");}
         }
         sql=connect();
     }

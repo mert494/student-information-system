@@ -22,13 +22,15 @@ public final class DemoAdminV7Fixture {
      * trusted classpath manifest or an actual deployment/resource registry. */
     public static void main(String[] args) throws Exception {
         if(args.length!=0)throw new IllegalArgumentException("No target/enrollment arguments");
-        var fixture=new DemoAdminV7Fixture();String text=fixture.metadata();
+        var fixture=new DemoAdminV7Fixture();fixture.addApplicationLogin();String text=fixture.metadata();
         var directory=java.nio.file.Path.of("target/s404-security-source");java.nio.file.Files.createDirectories(directory);
         java.nio.file.Files.writeString(directory.resolve("security-metadata-v2.txt"),text,java.nio.charset.StandardCharsets.UTF_8,java.nio.file.StandardOpenOption.CREATE_NEW);
         java.nio.file.Files.writeString(directory.resolve("security-metadata-v2.sha256"),DemoAdminMetadata.sha256(text)+"\n",java.nio.charset.StandardCharsets.US_ASCII,java.nio.file.StandardOpenOption.CREATE_NEW);
         System.out.println("Source fixture metadata reproduced into build output only; no target enrolled");
     }
     public static final String OWNER="sis_s404_schema_owner",ROLE="sis_s404_operator",LOGIN="sis_s404_login",MIGRATOR="sis_s404_migrator";
+    /** Approved application login (#101, Arda 2026-12-26). The trusted v2 manifest does not contain it until its regeneration is approved. */
+    public static final String APPLICATION="sis_app_runtime";
     public static final String OP_PASSWORD="isolated-operator-test-only";
     public final String target;public final DriverManagerDataSource admin,operator;
     public final JdbcClient jdbc,op;public final JdbcTransactionManager manager;
@@ -58,8 +60,8 @@ public final class DemoAdminV7Fixture {
         if(applicationMigration) {
             try(var app=new org.springframework.boot.builder.SpringApplicationBuilder(com.example.sis.SisFoundationApplication.class).web(org.springframework.boot.WebApplicationType.NONE).run(
                     "--spring.profiles.active=postgres","--sis.auth.enabled=false","--spring.datasource.url="+target,
-                    "--spring.datasource.username="+MIGRATOR,"--spring.datasource.password="+OP_PASSWORD,
-                    "--spring.datasource.hikari.connection-init-sql=SET ROLE "+OWNER,"--spring.flyway.init-sqls[0]=SET ROLE "+OWNER)) {
+                    "--spring.datasource.username="+user,"--spring.datasource.password="+password,
+                    "--spring.flyway.user="+MIGRATOR,"--spring.flyway.password="+OP_PASSWORD,"--spring.flyway.init-sqls[0]=SET ROLE "+OWNER)) {
                 assertTrue(app.isActive());
             }
         } else Flyway.configure().dataSource(migration).locations("classpath:db/migration").cleanDisabled(true).load().migrate();
@@ -79,6 +81,16 @@ public final class DemoAdminV7Fixture {
         // Synthetic resource fields exist only in this fixture. No operational registry is written.
         identity=new DemoAdminResourceAttestation.Identity(target,name,system,180007,false,"synthetic-review-project","a".repeat(64),"synthetic-volume","2026-12-24T00:00:00Z","b".repeat(64),"sha256:"+"c".repeat(64),"postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328");
         payload=payload(identity);signature=sign(payload);
+    }
+    /** Roles belong to the whole test server, so a test that adds the login removes it again. */
+    public void addApplicationLogin() {
+        jdbc.sql("create role "+APPLICATION+" login inherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls password '"+OP_PASSWORD+"'").update();
+        jdbc.sql("grant sis_grade_runtime to "+APPLICATION+" with inherit true, set true, admin false").update();
+        jdbc.sql("grant connect on database \""+identity.database()+"\" to "+APPLICATION).update();
+    }
+    public void removeApplicationLogin() {
+        jdbc.sql("revoke connect on database \""+identity.database()+"\" from "+APPLICATION).update();
+        jdbc.sql("drop role "+APPLICATION).update();
     }
     /** Explicit test-only fault injection; event-trigger DDL always holds its own exclusive lease on the executing connection. */
     public void ddl(String command) {

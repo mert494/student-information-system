@@ -95,13 +95,15 @@ To override the backend port, set `SERVER_PORT` in terminal 1 and `VITE_BACKEND_
 
 ### PostgreSQL profile — Issue #55 local preparation
 
-[Arda approved D1–D4](https://github.com/mert494/student-information-system/issues/52#issuecomment-7464038276). The local preparation adds Spring Data JPA/Hibernate, Flyway and a PostgreSQL driver with Boot-managed versions. The explicit `postgres` profile requires `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`; `.env.example` contains dummy values only. Spring does not automatically load this file. Export its datasource variables into the backend process before starting it:
+[Arda approved D1–D4](https://github.com/mert494/student-information-system/issues/52#issuecomment-7464038276). The local preparation adds Spring Data JPA/Hibernate, Flyway and a PostgreSQL driver with Boot-managed versions. The explicit `postgres` profile requires `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD` and `SPRING_FLYWAY_INITSQLS_0`. The application and Flyway must use [two different logins](docs/sprint4/S4-04_Database_Accounts.md); a missing or equal login stops the start; `.env.example` contains dummy values only. Spring does not automatically load this file. Export its datasource variables into the backend process before starting it:
 
 ~~~powershell
 $env:SPRING_PROFILES_ACTIVE = 'postgres'
 $env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://127.0.0.1:5432/sis_candidate'
-$env:SPRING_DATASOURCE_USERNAME = 'sis_local'
-# Supply a local-only password through the process environment; never commit it.
+$env:SPRING_DATASOURCE_USERNAME = 'sis_app_runtime'
+$env:SPRING_FLYWAY_USER = 'sis_s404_migrator'
+$env:SPRING_FLYWAY_INITSQLS_0 = 'SET ROLE sis_s404_schema_owner'
+# Supply both local-only passwords (SPRING_DATASOURCE_PASSWORD, SPRING_FLYWAY_PASSWORD) through the process environment; never commit them.
 & "$env:JAVA_HOME\bin\java.exe" -jar .\backend\target\sis-foundation-0.0.1-SNAPSHOT.jar
 ~~~
 

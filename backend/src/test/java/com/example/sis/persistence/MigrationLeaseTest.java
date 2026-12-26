@@ -30,7 +30,7 @@ class MigrationLeaseTest {
             @Override public Connection getConnection() {throw new AssertionError("must not connect");}
             @Override public Connection getConnection(String username,String password) {throw new AssertionError("must not connect");}
         };
-        assertThrows(IllegalStateException.class,()->MigrationLease.migrate(Flyway.configure().dataSource(pooled).load()));
+        assertThrows(IllegalStateException.class,()->MigrationLease.migrate(Flyway.configure().dataSource(pooled).load(),"sis_s404_migrator"));
     }
     @Test void flywayCannotCloseReplaceOrReauthenticateTheLeaseSession() throws Exception {
         var closed=new AtomicBoolean();var session=new MigrationLease.LeaseSession(connection(closed));

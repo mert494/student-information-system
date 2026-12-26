@@ -14,9 +14,9 @@
   ],
   "classes": {
     "com.example.sis.auth.DemoAdminPersistenceCheck": 26,
-    "com.example.sis.operator.DemoAdminV7SecurityCheck": 52
+    "com.example.sis.operator.DemoAdminV7SecurityCheck": 53
   },
-  "expected": 78,
+  "expected": 79,
   "migrationRows": [
     "1:1542557277:true",
     "2:-582323256:true",
@@ -64,6 +64,7 @@
       "actualFlywayLeaseSerializesWithTwelveLockProvisioning",
       "actualRoleAndLoginAreNotSuperuserOrBypassRlsAndOwnNoObjects",
       "allV1ThroughV7RunViaApplicationWithNonSuperuserMigrator",
+      "approvedApplicationLoginAddsExactlyThreeRowsAndStaysOutsideTheTrustedManifest",
       "auditRuntimeUpdateGrantIsDenied",
       "bypassRlsAttributeIsDenied",
       "changedAttestationCannotAuthorizeSameDatabase",

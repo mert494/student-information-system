@@ -353,6 +353,13 @@
         <include>**/MigrationLeasePersistenceCheck.java</include>
       </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
     </plugin></plugins></build></profile>
+    <!-- S4-04 two-account boundary (#101): the runner creates both approved logins with the setup SQL that Compose uses. -->
+    <profile><id>database-accounts-persistence-it</id><build><plugins><plugin>
+      <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
+      <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests><includes>
+        <include>**/DatabaseAccountsPersistenceCheck.java</include>
+      </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+    </plugin></plugins></build></profile>
     <!-- S4-04: each case creates its own fresh database on a disposable server; the operator CLI stays closed. -->
     <profile><id>demo-admin-persistence-it</id><build><plugins><plugin>
       <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>

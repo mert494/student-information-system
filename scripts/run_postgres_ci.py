@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 
 NS = {'m': 'http://maven.apache.org/POM/4.0.0'}
 CONTRACT = Path(__file__).with_name('postgres_ci_inventory.json')
+ACCOUNTS = Path(__file__).with_name('sis_database_accounts.sql')
 
 def snapshot_definitions(contract, snapshot):
     selected=contract['snapshots'][snapshot]
@@ -195,6 +196,12 @@ def execute(root, profile, definition, out, env):
         if completed.returncode:
             raise RuntimeError('SQL failed: ' + sanitize(completed.stderr, sensitive, root))
         return completed.stdout
+    def provision(database, passwords):
+        """S4-04: the two approved logins, created by the SQL that Compose uses. Passwords stay in the environment."""
+        completed = subprocess.run(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '-'], input=ACCOUNTS.read_text(encoding='utf-8'),
+                                   env={**env, **passwords, 'PGDATABASE': database}, capture_output=True, text=True, timeout=30)
+        if completed.returncode:
+            raise RuntimeError('Database account setup failed: ' + sanitize(completed.stderr, sensitive, root))
     try:
         if not env.get('PGUSER') or not env.get('PGPASSWORD'):
             raise ValueError('Dedicated disposable CI PostgreSQL credentials are required')
@@ -221,6 +228,14 @@ def execute(root, profile, definition, out, env):
             env.pop('SPRING_DATASOURCE_URL', None)
         else:
             env['SPRING_DATASOURCE_URL'] = jdbc(databases[0])
+            passwords = {name: secrets.token_hex(24) for name in ('SIS_APP_RUNTIME_PASSWORD', 'SIS_MIGRATION_PASSWORD')}
+            sensitive.extend(passwords.values())
+            for database in databases:
+                provision(database, passwords)
+            # Suites seed through the disposable superuser; Flyway always uses the migration login.
+            env.update(SIS_APP_RUNTIME_PASSWORD=passwords['SIS_APP_RUNTIME_PASSWORD'], SPRING_FLYWAY_USER='sis_s404_migrator',
+                       SPRING_FLYWAY_PASSWORD=passwords['SIS_MIGRATION_PASSWORD'],
+                       SPRING_FLYWAY_INITSQLS_0='SET ROLE sis_s404_schema_owner')
         env.update(SPRING_DATASOURCE_USERNAME=env['PGUSER'], SPRING_DATASOURCE_PASSWORD=env['PGPASSWORD'],
                    SIS_STUDENT_PERSISTENCE_DISPOSABLE='yes',
                    SIS_COURSE_PERSISTENCE_DISPOSABLE='yes', SIS_APPLICATION_PERSISTENCE_DISPOSABLE='yes', SIS_AUTH_ENABLED='false')
@@ -229,7 +244,7 @@ def execute(root, profile, definition, out, env):
         for variable, database in zip(definition['url_variables'], databases):
             if variable:
                 env[variable] = jdbc(database)
-        if profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it'):
+        if profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it', 'database-accounts-persistence-it'):
             env['SIS_AUTH_JWT_SECRET_BASE64'] = base64.b64encode(secrets.token_bytes(32)).decode()
             sensitive.append(env['SIS_AUTH_JWT_SECRET_BASE64'])
         write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))
