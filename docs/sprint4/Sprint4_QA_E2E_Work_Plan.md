@@ -1,6 +1,6 @@
 # Sprint 4 QA Work Plan: Automated Integration and End-to-End Test Report
 
-**Version:** Draft 0.2, 2026-12-27 (Draft 0.1: 2026-12-15)
+**Version:** Draft 0.3, 2026-12-27 (Draft 0.2: 2026-12-27; Draft 0.1: 2026-12-15)
 **Author:** Ahmet (`ahmetserdar41`), independent QA
 **Status:** Two parts with different status. §1.1 records the product scope the PO has already approved; this plan does not change it. Everything else (QA activities, estimates, entry and exit criteria) is a proposal for team review and is not approved. Tool choice and CI changes need Arda's (architecture) and Barış's (DevOps) decisions.
 **Related Issue:** [TODO] (no Sprint 4 issue exists yet)
@@ -109,22 +109,23 @@ Each scenario lists the matrix and checklist IDs it automates. "API check" means
 | E2E-12 | Keyboard-only login and main flows; visible focus | K-01, K-02, N-17 | P1 |
 | E2E-13 | Automated axe scan of each screen (the WCAG 2.2 A/AA rules axe can check) | K-03, K-04, test strategy §11 | P1 |
 | E2E-14 | Reflow at 320 px width and 200% zoom | K-05, F-09, N-18 | P2 |
+| E2E-15 | Grade workflow (FR-06/FR-07): Instructor records, publishes and corrects a grade; Student sees only their own published grade; ADMIN denied; INACTIVE offering. Added after this plan; details in the scenario specification §5.2 and §6 | GA-01…GA-17 | P1 |
 
 Concurrent scenarios (T-05-07, T-05-08: parallel requests for the last seat) stay in the PostgreSQL integration tests, where they already run 5 parallel rounds; E2E only checks the UI result. INSTRUCTOR rows R-03 and E-06 (Sprint 3 matrix) stay at API level. The Instructor grade workflow is covered by E2E-15 in the scenario specification; this does not change the F-10 record.
 
 ## 7. Open MINOR findings and NOT RUN checks
 
-**MINOR findings** (all accepted by the PO as tracked, non-blocking, not fixed):
+**MINOR findings** (all still open, not fixed). The PO status differs per finding: only F-08 and F-11 have a recorded PO acceptance as tracked findings ([#52 comment 8046483225](https://github.com/mert494/student-information-system/issues/52#issuecomment-8046483225)). For the others this plan claims no PO acceptance beyond what the Sprint 3 QA report records.
 
-| ID | Finding | Sprint 4 QA action |
-| --- | --- | --- |
-| F-06 | Focus goes to `<body>` after an invalid submit; no field-level `aria-invalid` | E2E and axe check; becomes a regression test when fixed |
-| F-07 | Old success message stays next to a new 409; offering list not refreshed after enrolling | E2E-07/08 assert the current behaviour and flip to the fixed behaviour with the fix PR |
-| F-08 | One generic 409 text; "full" and "closed" cannot be told apart | Needs a product and API decision (Nurefşan, Arda) before a test can expect a different text |
-| F-09 | Session bar wider than the viewport at 320 px | E2E-14 |
-| F-11 | Login label says e-mail, but only the username works | E2E-02 variant; needs a PO decision (accept e-mail or change the label) |
-| F-12 | Mixed English UI text; IDs instead of course codes in offering lists | Text check in E2E; list of strings for Azra |
-| F-01 | Profiles other than `default`/`postgres` fail at startup | One unit or startup test if the team fixes it; otherwise stays a documented limitation |
+| ID | Finding | PO status | Sprint 4 QA action |
+| --- | --- | --- | --- |
+| F-06 | Focus goes to `<body>` after an invalid submit; no field-level `aria-invalid` | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | E2E and axe check; becomes a regression test when fixed |
+| F-07 | Old success message stays next to a new 409; offering list not refreshed after enrolling | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | E2E-07/08 assert the current behaviour and flip to the fixed behaviour with the fix PR |
+| F-08 | One generic 409 text; "full" and "closed" cannot be told apart | MINOR, Open; accepted by the PO as a tracked finding | Needs a product and API decision (Nurefşan, Arda) before a test can expect a different text |
+| F-09 | Session bar wider than the viewport at 320 px | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | E2E-14 |
+| F-11 | Login label says e-mail, but only the username works | MINOR, Open; accepted by the PO as a tracked finding | E2E-02 variant; needs a PO decision (accept e-mail or change the label) |
+| F-12 | Mixed English UI text; IDs instead of course codes in offering lists | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | Text check in E2E; list of strings for Azra |
+| F-01 | Profiles other than `default`/`postgres` fail at startup | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | One unit or startup test if the team fixes it; otherwise stays a documented limitation |
 
 Each finding gets its own GitHub issue (to be created with the team's approval) so fix PRs can reference it.
 
@@ -204,7 +205,7 @@ Estimates are QA person-hours and do not include waiting for decisions.
 
 **Exit (for the Sprint 4 QA report):**
 
-1. E2E-01…E2E-10, E2E-12 and E2E-13 PASS in hosted CI on the final release SHA, with the report and traces attached as artifacts.
+1. E2E-01…E2E-10, E2E-12, E2E-13 and E2E-15 (Grade workflow, all six cases) PASS in hosted CI on the final release SHA, with the evidence listed in the scenario specification §5.4 (the product suites publish no HTML report or traces, because the repository is public).
 2. The E2E job is part of the `CI result` gate, and a hosted negative run (N8) shows that a failing E2E test turns the gate red.
 3. F-04 closed: N1–N7 hosted negative runs recorded.
 4. Every MINOR finding is either fixed with a regression test or recorded again as an accepted limitation by the PO.

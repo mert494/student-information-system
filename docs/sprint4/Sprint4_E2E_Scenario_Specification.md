@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document | Browser end-to-end scenarios: test IDs, preconditions, steps and acceptance criteria |
-| Version | Draft 0.9, 2026-12-26 |
+| Version | Draft 0.10, 2026-12-27 |
 | Author | Ahmet Serdar Erünsal (QA, `ahmetserdar41`) |
 | Related issue | #64 (S3-13 continues in Sprint 4 as S4-05). A dedicated Sprint 4 E2E issue: [TODO] |
 | Source baseline | `develop` `f50d76f5a98f377ad9b59b017d9c3d3f20a5ca69` (tree `1fabfd8`); UI texts, routes and API codes below were read from this commit |
@@ -12,7 +12,7 @@
 
 ## 1. Purpose and boundaries
 
-This document fixes, for each of the 14 E2E scenarios in the work plan: stable test IDs, preconditions, steps, and the acceptance criteria that QA will apply. It is written so that the tests can be built on the existing Playwright harness without new infrastructure.
+This document fixes, for each of the 15 E2E scenarios listed in §5 (E2E-01…E2E-14 from the work plan §6, and E2E-15 for the Grade workflow, added in Draft 0.7): stable test IDs, preconditions, steps, and the acceptance criteria that QA will apply. It is written so that the tests can be built on the existing Playwright harness without new infrastructure.
 
 - The harness itself (location, config, fixtures) is not in the repository yet. It exists only on Mert's machine. Section 4 states what the harness must provide; it does not prescribe how.
 - Out of scope, as agreed: prerequisites, advisor approval and enrollment cancellation. Grades and the Instructor grade workflow were brought into scope by the #60/#64 decisions (FR-06/FR-07) and are covered by E2E-15.
@@ -21,7 +21,7 @@ This document fixes, for each of the 14 E2E scenarios in the work plan: stable t
 
 ## 2. Test ID convention
 
-- **Scenario ID:** `E2E-NN`, as in the work plan (E2E-01 … E2E-14). These IDs do not change.
+- **Scenario ID:** `E2E-NN`. E2E-01 … E2E-14 are the work-plan scenarios; E2E-15 is the Grade workflow (FR-06/FR-07). These IDs do not change; a new scenario gets the next free number.
 - **Case ID:** `E2E-NN-x`, where `x` is a lower-case letter (`E2E-03-b`). One Playwright `test()` per case. The case ID is the first token of the test title, for example `test('E2E-03-b duplicate Student Number is rejected', …)`, so that JUnit XML and the HTML report can be mapped to this document without a lookup table.
 - **Tags:** `@p1` or `@p2` in the title. CI on every PR runs `@p1`; `@p2` runs in a separate job or manually (decision with Barış).
 - **Removed cases** keep their ID and are marked "withdrawn" here; IDs are never reused.
@@ -349,7 +349,7 @@ PASS for E2E-15: all six cases in one run with `retries: 0`, no skips, the `--su
 ## 7. Exit criteria for the E2E part of the final report
 
 1. BLK-01, BLK-03, BLK-04 and BLK-05 are resolved.
-2. Every P1 case is PASS in one hosted CI run on the final head SHA, with `retries: 0` and no skipped cases.
+2. Every P1 case, including E2E-15-a…f, is PASS in one hosted CI run on the final head SHA, with `retries: 0` and no skipped cases.
 3. P2 cases are PASS, or each open one is listed with its blocker (BLK-06, F-09) and a PO decision.
 4. E2E-02-c is either PASS or formally Deferred with BLK-02 recorded. **Met:** Deferred by the PO on 2026-12-19 (Draft 0.3).
 5. The JUnit XML, `execution.json`, the job summary with the verifier result, and the run's SHA are linked in the final quality acceptance matrix. No HTML report is published for the product suites (§5.4).
@@ -367,3 +367,4 @@ PASS for E2E-15: all six cases in one run with `retries: 0`, no skips, the `--su
 | Draft 0.7 | 2026-12-26 | Requested by Mert for final FR-06/FR-07 acceptance: new §5.2 Grade acceptance matrix (GA-01…GA-17: rule, expected result, tests, local/hosted CI/QA-copy/hosted-browser status, evidence links) on #117 `84f42c6`; new case E2E-15-f (INACTIVE offering, #115); §5.1 separates local, QA-copy and hosted results; new §5.3 keeps E2E-02-c and other out-of-scope features Deferred and F-08/F-11 in their earlier state. No case is marked PASS without a hosted browser run. Active cases: 51 (P1: 48). |
 | Draft 0.8 | 2026-12-26 | E2E-02-c Deferred decision linked to the PO record on GitHub (#52 comment 8046483225), replacing [TODO]; deferred scope extended with the PO list (multiple assessment records, weighted averages, enrollment cancellation and re-enrollment); F-08/F-11 rows cite the PO rule that they keep their original description; new §5.4 lists the hosted browser evidence checks H-01…H-09 for #118; §7 item 5 and G-08 no longer expect an HTML report. |
 | Draft 0.9 | 2026-12-26 | Requested by Mert: §5.2 keeps API/DB (local), API/DB (hosted CI), Browser (QA copy), Browser (hosted) and PO acceptance in separate columns; hosted CI is labelled as the job result only; PO acceptance is "Not given" for every row; acceptance rule stated per row. |
+| Draft 0.10 | 2026-12-27 | Requested by the PO ([#119 comment 8105909585](https://github.com/mert494/student-information-system/pull/119#issuecomment-8105909585)): §1 and §2 now give 15 scenarios and the E2E-15 ID; §7 names E2E-15 in the P1 exit criterion. No result changed: hosted browser stays NOT RUN, PO acceptance stays Not given. |
