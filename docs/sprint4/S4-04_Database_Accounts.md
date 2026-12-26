@@ -1,0 +1,95 @@
+# S4-04: Uygulama ve migration hesaplarının ayrılması
+
+**Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
+**Tarih:** 26 Aralık 2026
+**Durum:** Aday. Arda'nın teknik incelemesi ve Ahmet'in bağımsız QA incelemesi bekleniyor.
+**Taban:** PR #117, `84f42c63193f6f4087d193c2f5bd6235f7d7cdd8`
+**Dayanak:** Arda'nın [hesap kararı](https://github.com/mert494/student-information-system/pull/101#issuecomment-8100309134) (26 Aralık)
+**İlgili Issue:** [#65](https://github.com/mert494/student-information-system/issues/65)
+
+Karar yalnızca hesap tasarımını onaylar. Bu değişiklik güvenilir manifesti, digest'i, #113 ve #106 pin'lerini değiştirmez; gerçek kaynak oluşturmaz, E3/E5 kaydı yapmaz ve CLI'ı açmaz.
+
+## 1. Ne değişti?
+
+| Arda'nın koşulu | Uygulama |
+| --- | --- |
+| Flyway varsayılanları kalksın | `application-postgres.properties`: `SPRING_FLYWAY_USER` ve `SPRING_FLYWAY_PASSWORD` zorunlu |
+| Eksik veya aynı hesapta sistem açılmasın | `DatabaseAccounts`: bağlantı açılmadan önce dört değeri ve iki adın farklı olduğunu denetler |
+| `SET ROLE` gerçekten uygulansın | `MigrationLease`: migration'dan önce, aynı fiziksel bağlantıda PostgreSQL'e gerçek rolü sorar |
+| İki hesabın sınırı testlerle gösterilsin | `DatabaseAccountsPersistenceCheck` (5 test) ve `DatabaseAccountsTest` |
+| Uygulama hesabı kontrollü kaynağa eklensin | `DemoAdminV7Fixture`. Asıl manifest değişmedi (bölüm 4) |
+
+Migration öncesinde şunlar da reddedilir:
+
+- Ayardaki ad doğru, ama JDBC adresi veya havuz ayarı başka bir hesapla bağlanıyor.
+- Flyway hesabı superuser, `INHERIT` veya başka bir yönetici yetkisine sahip.
+
+Hata mesajları yalnızca ayarın adını yazar, değerini yazmaz.
+
+## 2. Hesapların kurulması
+
+Hesapları tek dosya kurar: [`scripts/sis_database_accounts.sql`](../../scripts/sis_database_accounts.sql). CI, Compose ve iki Playwright betiği aynı dosyayı kullanır.
+
+- Parolaları ortam değişkeninden okur: `SIS_APP_RUNTIME_PASSWORD`, `SIS_MIGRATION_PASSWORD`. İkisi boş veya aynı olamaz.
+- Yalnızca yeni ve boş bir veritabanında çalışır. İçinde nesne varsa hiçbir şeyi değiştirmeden durur.
+- Roller önceden farklı yetkilerle kurulmuşsa işlemi geri alır.
+- `postgres` ve `template1` üzerindeki `PUBLIC` yetkilerini de kaldırır. **Bu yüzden mevcut veya paylaşılan bir sunucuda çalıştırılmaz.**
+
+## 3. Bilinmesi gerekenler
+
+- **Eski volume'lar bu sürümle açılmaz.** Compose dosyayı yalnızca yeni volume'da çalıştırır. Tek hesapla kurulmuş bir veritabanında uygulama giriş yapamaz ve durur; veriye dokunmaz. Dönüştürme ayrı bir iştir ve yapılmadı.
+- **Komut satırı aracı (operatör) da** iki hesabı ister, çünkü aynı profili kullanır.
+- **CI testleri veriyi geçici sunucunun superuser hesabıyla hazırlar.** Bu yüzden uygulama, superuser bir uygulama hesabını reddetmez. Compose, not HTTP testleri ve Playwright `sis_app_runtime` kullanır. Reddetme istenirse test düzeninin de değişmesi gerekir; karar Arda'nındır.
+- **Sunucu kimliği denetimi:** `s404_resource_witness.py` PostgreSQL'de tek mount kabul eder. Compose kurulum dosyasını ikinci bir mount olarak bağladığı için gerçek hedefte override dosyasına `configs: !reset []` ve `ports: !reset []` yazılır; hesaplar backend açılmadan önce `psql` ile elle kurulur. Bu yol geçici bir Compose projesinde denendi: tek mount, yayımlanan port yok, uygulama açıldı.
+- #118'deki hosted workflow `84f42c6`'ya sabittir. Aday SHA değişirse workflow'daki SHA ve incelemesi de yenilenir.
+
+## 4. Aday manifest
+
+Asıl `security-metadata-v2.txt` ve `.sha256` **değişmedi**; digest hâlâ `239b176d…b8e5b`.
+
+Kontrollü fixture, yalnızca derleme klasörüne bir aday yazar. Aday, boş ve geçici iki ayrı sunucuda aynı çıktı: `2bdc42717f71e611f64ea95f3c35fe344e8036f1cfb8294d043612993e55585c`. Asıl manifestten farkı tam üç satır, eksik satır yok:
+
+~~~text
+database-authority	["postgres", true, -1, false, "postgres", "sis_app_runtime", "CONNECT", false]
+role	["sis_app_runtime", false, true, false, false, true, false, false, -1, null, null]
+membership	["sis_grade_runtime", "sis_app_runtime", "postgres", false, true, true]
+~~~
+
+Bu değer onaylanmış bir digest değildir. Onay gelene kadar mevcut denetim, `sis_app_runtime` bulunan bir hedefi reddetmeye devam eder; bunun testi var.
+
+Üretme komutu, `backend` içinde ve yalnızca yeni, geçici bir PostgreSQL 18.7 ile: `DemoAdminV7Fixture.main`. Argüman kabul etmez, gerçek hedefe bağlanmaz.
+
+## 5. Test sonuçları
+
+Kod commit'i: `cef2fd6614285d9fed1353e6b16aa9155cec5838`. Hepsi yerelde, WSL2 Ubuntu 24.04, JDK 21 ve geçici PostgreSQL 18.7 ile çalıştı. Veriler sentetiktir.
+
+| Kontrol | Sonuç |
+| --- | --- |
+| Backend birim ve sözleşme testleri | 666 + 13, PASS |
+| PostgreSQL profilleri (12 profil) | 200/200, PASS |
+| Yerel güvenlik testleri (`s404_v7_review_inventory.json`) | 79/79, PASS |
+| CI betiklerinin testleri | Python 131, Node 4, PASS |
+| Playwright, not senaryoları | 6/6, PASS (`sis_app_runtime` ile) |
+| Playwright, anonim senaryolar | 2/2, PASS |
+| Compose, yeni volume | Backend `sis_app_runtime` ile açıldı, yeniden başladı; superuser parolası backend'de yok, loglarda parola yok |
+| Compose, iki hesap aynı | Backend açılmadı |
+| Compose, hesapsız veritabanı | Backend açılmadı, veritabanı boş kaldı |
+| Kurulum dosyası: boş veya aynı parola, yanlış veritabanı, dolu veritabanı, farklı yetkili rol | Hepsi reddedildi |
+
+**NOT RUN:** hosted CI, Windows, SonarQube, mevcut volume'ların dönüştürülmesi, #106 ile yedekten dönüş.
+
+Yeni PostgreSQL testlerinin kapsamı:
+
+| Test | Kanıtladığı |
+| --- | --- |
+| Uygulama iki hesapla çalışıyor | V1–V7, giriş, not girme, yayımlama ve öğrencinin okuması. Bütün nesnelerin sahibi `sis_s404_schema_owner` |
+| Onaylanan yetkiler | Rol özellikleri, üyelik seçenekleri ve veritabanı yetkileri tam eşleşiyor |
+| Uygulama hesabının sınırı | DDL, geçici tablo, migration geçmişi, not denetim kaydını değiştirme ve diğer rollere geçiş reddediliyor |
+| Migration hesabının sınırı | `SET ROLE` olmadan hiçbir işlem yapamıyor; yalnızca şema sahibi rolüne geçebiliyor |
+| Yanlış kurulum | Dokuz yanlış ayarın hepsi reddediliyor, veritabanı boş kalıyor. Doğru ayar aynı veritabanında çalışıyor |
+
+## 6. Sıradaki adımlar
+
+1. Arda'nın kaynak ve test incelemesi, Ahmet'in bağımsız QA incelemesi.
+2. Onaydan sonra #101 manifesti, #113 digest'i ve #106 pin'leri birlikte güncellenir.
+3. Kaynak değiştiği için final adayın SonarQube analizi ve Docker kontrolleri yeni SHA'da tekrarlanır.
