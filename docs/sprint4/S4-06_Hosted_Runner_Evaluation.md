@@ -1,8 +1,8 @@
 # Sprint 4: Hosted Playwright hazırlığı
 
 **Hazırlayan:** Barış (`baryyss-001`), DevOps ve CI/CD
-**Tarih:** 22 Aralık 2026, 25 Aralık'ta güncellendi
-**Durum:** Workflow Draft [#118](https://github.com/mert494/student-information-system/pull/118)'de (`43e89ef`), kaynağı [#117](https://github.com/mert494/student-information-system/pull/117) (`84f42c6`). Tam altı Grade ve iki anonim senaryo zorunlu; yerel provada 6/6 ve 2/2 geçti. **Hosted koşu: NOT RUN.** `ci.yml` değiştirilmedi. Eksik olan: Arda'nın yeni HEAD için değerlendirmesi ve Mert'in çalıştırma onayı
+**Tarih:** 22 Aralık 2026, 26 Aralık'ta güncellendi
+**Durum:** Workflow Draft [#118](https://github.com/mert494/student-information-system/pull/118)'de (`43e89ef`), kaynağı [#117](https://github.com/mert494/student-information-system/pull/117) (`84f42c6`). Tam altı Grade ve iki anonim senaryo zorunlu; yerel provada 6/6 ve 2/2 geçti. **Hosted koşu: NOT RUN.** `ci.yml` değiştirilmedi. Arda 26 Aralık'ta bu HEAD için [değişiklik istedi](https://github.com/mert494/student-information-system/pull/118#issuecomment-8099818406) (bölüm 6)
 **Kaynak:** [#95](https://github.com/mert494/student-information-system/pull/95) (#81'in yerine geçti), [#98](https://github.com/mert494/student-information-system/pull/98), [#105](https://github.com/mert494/student-information-system/pull/105), [#109](https://github.com/mert494/student-information-system/pull/109), [#115](https://github.com/mert494/student-information-system/pull/115), [#116](https://github.com/mert494/student-information-system/pull/116) ve [#117](https://github.com/mert494/student-information-system/pull/117)
 **İlgili Issue:** [#64](https://github.com/mert494/student-information-system/issues/64)
 
@@ -96,7 +96,16 @@ Draft PR: [#118](https://github.com/mert494/student-information-system/pull/118)
 - **Altıncı senaryo zorunlu.** Kaynağın listesinde [#115](https://github.com/mert494/student-information-system/pull/115)'teki INACTIVE senaryosu tam adıyla yoksa veya koşu `inactive-proof.json` bırakmadıysa, diğer beşi geçse bile Grade satırı FAIL olur. Senaryonun adı değişirse `REQUIRED_CASE` da değişmelidir.
 - **Yetki:** `contents: read`. Secret kullanmaz, deployment yapmaz, `CI result` kapısına bağlı değildir.
 
-**Arda'nın [şartları](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763)**, workflow ile karşılaştırıldı. Onay `b7ed97e` içindi; sonra üç şey değişti: kaynak SHA'sı, etiketle başlatma ve sabit senaryo sayıları. Yeni HEAD'in değerlendirilmesi bekleniyor.
+**Arda'nın [şartları](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763)**, workflow ile karşılaştırıldı. Onay `b7ed97e` içindi; sonra üç şey değişti: kaynak SHA'sı, etiketle başlatma ve sabit senaryo sayıları. Arda yeni HEAD'i 26 Aralık'ta inceledi ve [değişiklik istedi](https://github.com/mert494/student-information-system/pull/118#issuecomment-8099818406). Koşu başlatılmadı, etiket oluşturulmadı:
+
+| İstenen | Neden | Kim |
+| --- | --- | --- |
+| Yalnızca bir kez çalışma garantisi | Etiket kaldırılıp yeniden eklenirse ikinci koşu başlar; `concurrency` bunu önlemez | Mert öneri hazırlıyor, Arda karar verecek |
+| Ham test çıktısı loga yazılmamalı | Süzgeç yalnızca bilinen kalıpları yakalar; kısa veya farklı bir değer geçebilir | Mert yama hazırlıyor |
+| Yalnızca bütün gruplar geçerse artifact yüklenmeli | Bugün bir grup başarısız olsa da dosyalar yüklenebiliyor | Mert yama hazırlıyor |
+| Bu üç durum için testler | Düzeltmelerin kanıtı | Mert, Barış |
+
+Mert yamayı [göndereceğini](https://github.com/mert494/student-information-system/pull/118#issuecomment-8099932333) yazdı; aynı iş ayrıca yapılmadı. Aşağıdaki tablo `43e89ef`'i anlatır; log süzme ve artifact satırları Arda'ya göre yeterli değildir.
 
 | Şart | Workflow'daki karşılığı |
 | --- | --- |
@@ -229,8 +238,8 @@ Hosted ürün testi, normal CI'dan ayrı bir satırda yazılır: SHA, koşu bağ
 
 | No | Karar | Kim |
 | --- | --- | --- |
-| P1 | Nihai birleşik kaynağın SHA'sı: **verildi**, `84f42c6` ([#117](https://github.com/mert494/student-information-system/pull/117)). Açık olan: çalıştırma onayı | Mert |
-| P2 | Workflow yapılandırması: [onaylandı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763), `b7ed97e`. Yeni HEAD `43e89ef` bekliyor. Tarayıcı cache'i kararda ayrıca geçmiyor | Arda |
+| P1 | Nihai birleşik kaynağın SHA'sı: **verildi**, `84f42c6` ([#117](https://github.com/mert494/student-information-system/pull/117)). Mert tek pilot koşuyu, Arda'nın #118 onayı şartıyla onayladı (26 Aralık, mesaj). Şart henüz sağlanmadı | Mert |
+| P2 | Workflow yapılandırması: [onaylandı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763), `b7ed97e`. Yeni HEAD `43e89ef` için [değişiklik istendi](https://github.com/mert494/student-information-system/pull/118#issuecomment-8099818406). Tarayıcı cache'i kararda ayrıca geçmiyor | Arda |
 | P3 | Pilot sonrası job'ın kalıcı veya zorunlu olması | Mert, Arda |
 | P4 | Raporların bağımsız doğrulanması | Ahmet |
 | P5 | Teşhis koşusunda şifreli trace kullanılması | Mert, Arda |

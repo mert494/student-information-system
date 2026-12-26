@@ -5,9 +5,9 @@
 
 | Alan | Hazır olan | Eksik | Kimden bekleniyor? |
 | --- | --- | --- | --- |
-| Hosted Playwright | Workflow Draft [#118](https://github.com/mert494/student-information-system/pull/118)'de, kaynağı [#117](https://github.com/mert494/student-information-system/pull/117) (`84f42c6`). 6 Grade ve 2 anonim senaryo zorunlu, trace kapalı, artifact'te sunucu bilgisi yok. Yerelde 6/6 ve 2/2 ([rapor](S4-06_Hosted_Runner_Evaluation.md)) | Hosted koşu **NOT RUN**, F105-2 açık | Arda: #118'in yeni HEAD'i (`43e89ef`). Mert: çalıştırma onayı. Arda güvenlik yapısını `b7ed97e` için [onayladı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763) |
-| Backup/restore | Ahmet aracı `2b4022b` için [onayladı](https://github.com/mert494/student-information-system/pull/106#pullrequestreview-6510253691), F106-1 kapandı. #113'ün denetimi `restore` komutuna bağlandı: salt okunur, fail-closed (`b2ac453`). 8 ölçümde yedekten doğrulanmış servise 13–33 sn; veri ve yetkiler aynı ([plan](https://github.com/mert494/student-information-system/blob/fix/s4-14-backup-v7/docs/sprint4/S4-14_Backup_Restore_Plan.md), #106) | Bağlanan denetimin incelemesi, onunla bir Windows denemesi, zamanlanmış yedek, makine dışı kopya | Arda ve Ahmet: #106'nın yeni HEAD'i. Mert ve Nurefşan: B-K2, B-K4 |
-| RTO ≤ 4 saat | Yalnızca **teknik** süre ölçüldü: 13–33 sn | **Operasyonel kabul yok.** Fark etme, karar ve yedeği getirme süresi | Gerçek ortam |
+| Hosted Playwright | Workflow Draft [#118](https://github.com/mert494/student-information-system/pull/118)'de, kaynağı [#117](https://github.com/mert494/student-information-system/pull/117) (`84f42c6`). 6 Grade ve 2 anonim senaryo zorunlu, trace kapalı, artifact'te sunucu bilgisi yok. Yerelde 6/6 ve 2/2 ([rapor](S4-06_Hosted_Runner_Evaluation.md)) | Hosted koşu **NOT RUN**, F105-2 açık; etiket oluşturulmadı | Arda `43e89ef` için [değişiklik istedi](https://github.com/mert494/student-information-system/pull/118#issuecomment-8099818406): tek koşu garantisi, ham çıktının loga yazılmaması, eksik kanıtın yüklenmemesi. Mert tek pilot koşuyu, Arda'nın onayı şartıyla onayladı; **şart sağlanmadı** |
+| Backup/restore | 6/6 geri yükleme başarılı, her birinde 70 okuma kaynakla aynı ([kanıt](https://github.com/mert494/student-information-system/blob/2078f21255bf03b93ff2f2a0efcd314085cf201f/docs/sprint4/S4-14_Restore_Evidence.md)). Mert bunun **teknik kanıt** olarak kaydedileceğini yazdı (26 Aralık, mesaj); operasyonel kabul değildir. Ahmet `2078f21`'i kendi kapsamında onayladı ([#106](https://github.com/mert494/student-information-system/pull/106)) | F106-3: denetim dosyaları yalnızca #113'te. Komutun tamamını Docker'da bağımsız olarak henüz kimse çalıştırmadı. Zamanlanmış yedek ve makine dışı kopya yok | Arda, Mert: #101, #113 ve #106'nın birlikte güncellenmesi. Mert ve Nurefşan: kalan operasyonel gereksinimler |
+| RTO ≤ 4 saat | Yalnızca **teknik** süre ölçüldü: 6 başarılı geri yükleme, 8,6–23,7 sn ([kanıt](https://github.com/mert494/student-information-system/blob/2078f21255bf03b93ff2f2a0efcd314085cf201f/docs/sprint4/S4-14_Restore_Evidence.md)) | **Operasyonel kabul yok.** Fark etme, karar ve yedeği getirme süresi | Gerçek ortam |
 | RPO ≤ 24 saat | 12 saatlik plan [PO'ya uygun](https://github.com/mert494/student-information-system/issues/65#issuecomment-8037378822); mekanizma kısaltılmış aralıkla denendi | **Operasyonel kabul yok.** Gerçek zamanlamayla işletme kaydı | B-K4 |
 | Deployment | Ön koşullar, geri dönüş ve kontrol listeleri; geri dönüş yolları denendi ([belge](S4_Deployment_Readiness.md)) | 9 ön koşul açık. Dockerfile düzeltmesi #78'de yayımlandı (`033c404`, U1); [#112](https://github.com/mert494/student-information-system/pull/112)'ye gerek kalmadı | Mert, Arda |
 | E3 ve E5 | İhtiyaç, maliyet ve güvenlik raporu; kaynak, port, volume ve ağ planı ([envanter](S4-04_Resource_Inventory.md), bölüm 8 ve 9) | Kaynaklar ve gerçek değerler. Arda iki hesabı [onayladı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763) ve düzen yerelde çalıştı; fingerprint kaynağı uygulama hesabını tanımıyor (envanter, bölüm 10) | Mert: oluşturma izni ve fingerprint kaynağı (#101). Arda: hesap adı ve değerlerin onayı |
@@ -35,7 +35,7 @@ Her PR'ın tam HEAD'indeki son koşu, 25 Aralık'ta okundu. Bu belgeyi içeren c
 | [#109](https://github.com/mert494/student-information-system/pull/109) | `23b2690` | [51662231256](https://github.com/mert494/student-information-system/actions/runs/51662231256) | 12/12 | Test aracı düzeltmesi; Arda onayladı, F105-3 kapandı |
 | [#110](https://github.com/mert494/student-information-system/pull/110) | `9d8658b` | [51662252361](https://github.com/mert494/student-information-system/actions/runs/51662252361) | 15/15 | F110-1 açık; Arda [değişiklik istiyor](https://github.com/mert494/student-information-system/pull/110#issuecomment-8048393072) |
 | [#111](https://github.com/mert494/student-information-system/pull/111) | `0e08a78` | [51825653631](https://github.com/mert494/student-information-system/actions/runs/51825653631) | 15/15 | INACTIVE kuralı; Arda ve Ahmet onayladı |
-| [#112](https://github.com/mert494/student-information-system/pull/112) | `402994c` | [51825656169](https://github.com/mert494/student-information-system/actions/runs/51825656169) | 12/12 | #78'deki düzeltmenin alternatifi; artık gerekmiyor (U1) |
+| [#112](https://github.com/mert494/student-information-system/pull/112) | `402994c` | [51825656169](https://github.com/mert494/student-information-system/actions/runs/51825656169) | 12/12 | #78 + #83'ten tek farkı `COPY` satırının eski biçimi; kapatma onayı bekliyor |
 | [#113](https://github.com/mert494/student-information-system/pull/113) | `5d9f7dd` | [51825658840](https://github.com/mert494/student-information-system/actions/runs/51825658840) | 15/15 | F110-1 düzeltmesi; Arda ve Ahmet onayladı |
 | [#114](https://github.com/mert494/student-information-system/pull/114) | `6ab989f` | [51825660568](https://github.com/mert494/student-information-system/actions/runs/51825660568) | 15/15 | F108 belgeleri |
 | [#115](https://github.com/mert494/student-information-system/pull/115) | `366eadf` | [51825664730](https://github.com/mert494/student-information-system/actions/runs/51825664730) | 15/15 | Altıncı Grade senaryosu; Arda ve Ahmet onayladı |
@@ -78,9 +78,18 @@ Böylece #82'deki cache düzeltmesi, merge sonrası ikinci `develop` koşusunda 
 
 #78, #80, #81 ve #83 `develop`'un 8 commit gerisinde. #83'ü Ahmet ve Arda `56fd54a` için onayladı; #78'in güncel SHA'sı (`033c404`) için onay yok. Güncellenirlerse SHA değişir; SHA'ya bağlı onaylar ve runtime kanıtları yeniden değerlendirilir. U1 düzeltmesi #78'de; #83 onu #78 ile birleşince alır.
 
+## #78, #112 ve #117 karşılaştırması, 26 Aralık
+
+- `backend/Dockerfile`, `frontend/Dockerfile` ve `compose.yaml`, #78 (`033c404`) ile #117'de (`84f42c6`) **birebir aynı**.
+- #78 ile #83 birleşince `nginx.conf` da #117 ile aynı oluyor. #83 olmadan #78, #117 ile iki dosyada çakışıyor: `nginx.conf` ve `S4-03_RUNTIME.md`.
+- #78 + #83, #117'ye çakışmasız ekleniyor. Tek etkisi #117'de eksik olan belge satırları: `.env.example` 7, `README.md` 9 satır.
+- #112'nin (`402994c`) #78 + #83'ten tek farkı, `COPY` satırlarının dosyaları tek tek yazması. Backend testleri yalnızca `sis.ts` ve `gradeContract.ts` dosyalarını okuyor; `*.ts` ikisini de kopyalıyor. İmaj bu biçimle `84f42c6`'dan derlendi ve bütün testleri geçti ([rapor](S4_Final_Candidate_Quality_Report.md)).
+
+Karşılaştırma yalnızca yereldedir; hiçbir branch birleştirilmedi ve hiçbir PR kapatılmadı.
+
 ## Nihai aday `84f42c6` için adımlar
 
-1. Hosted Playwright: çalıştırma onayı bekliyor.
+1. Hosted Playwright: #118'in düzeltilmesi ve Arda'nın yeni HEAD'i onaylaması gerekiyor. Ondan sonra yalnızca bir koşu yapılır; kanıtları Ahmet inceler.
 2. Docker derleme ve çalışma kontrolü: tamam ([rapor](S4_Final_Candidate_Quality_Report.md)).
 3. SonarQube analizi: tamam, Quality Gate **FAIL** ([rapor](S4_Final_Candidate_Quality_Report.md)).
 4. Kaynak değişirse 2 ve 3 yeni SHA ile tekrarlanır.

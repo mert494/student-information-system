@@ -269,6 +269,24 @@ Tek kullanımlık PostgreSQL 18.7 ve [#116](https://github.com/mert494/student-i
 | Migration hesabı: rol değiştirmeden not okuma; runtime, coordinator ve operator rollerine geçiş; rol oluşturma; geçici tablo; kilitsiz DDL | 7 denemenin hepsi reddedildi |
 | Etkin yetki: `PUBLIC` dahil `TEMP` | Hedef veritabanında hiçbir uygulama rolünde yok |
 
+### Arda'nın onayına sunulan kesin değerler
+
+Arda [#101'de](https://github.com/mert494/student-information-system/pull/101#issuecomment-8099819288) iki hesabın kesin adını ve yetkilerini istedi. Aşağıdakiler provada denenen değerlerdir. **Öneridir; Arda onaylayana kadar manifest, digest veya kaynak değişmez.**
+
+| | Uygulama hesabı | Migration hesabı |
+| --- | --- | --- |
+| Ad | `sis_app_runtime` (yeni) | `sis_s404_migrator` (manifestteki ad korunur) |
+| Giriş ve miras | `LOGIN INHERIT` | `LOGIN NOINHERIT` |
+| Üye olduğu tek rol | `sis_grade_runtime` | `sis_s404_schema_owner` |
+| Üyelik seçenekleri | `INHERIT TRUE, SET TRUE, ADMIN FALSE` | `INHERIT FALSE, SET TRUE, ADMIN FALSE` |
+| Hedef veritabanında | Yalnızca `CONNECT` | Yalnızca `CONNECT` |
+| Rol ayarı, bağlantı sınırı | Yok | Yok |
+| Ortam değişkeni | `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD` |
+
+- `SET TRUE` gerekli: uygulama not işlemlerinde `SET LOCAL ROLE sis_grade_runtime` kullanıyor.
+- Manifeste eklenecek satırlar tam olarak üç tane: uygulama hesabının rolü, `CONNECT` yetkisi ve üyeliği. Migration hesabının satırları zaten var.
+- `application-postgres.properties`, Flyway için varsayılan olarak uygulama hesabını kullanıyor. Provada ortam değişkenleri bu varsayılanı kod değişmeden geçersiz kıldı. Değişkenler unutulursa iki hesap sessizce aynı olur; bunu engelleyen bir kontrol yok ve eklenmeli.
+
 ### Kurulumda gerekenler
 
 1. **`sis_grade_runtime` önceden oluşturulur.** V7 rol yoksa kendisi açmak ister; `NOCREATEROLE` hesapla `permission denied to create role` hatası verir. V1–V6 kalır, uygulama açılmaz.

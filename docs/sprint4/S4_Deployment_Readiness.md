@@ -13,7 +13,7 @@ Buradaki sonuçlar izole test projelerinden ve sentetik veriden geliyor. Kullan�
 | --- | --- | --- | --- |
 | D1 | Birleşik kaynak tek bir SHA olarak yayımlanır, CI'ı geçer | Nihai aday [#117](https://github.com/mert494/student-information-system/pull/117) (`84f42c6`), CI 15/15; Arda ve Ahmet kendi kapsamlarında onayladı. Draft, merge onayı yok | Mert |
 | D2 | INACTIVE derste 403 kuralı bu kaynakta olur; #110 düzeltmesi kabul edilir | Tamam: kural adayda ([#111](https://github.com/mert494/student-information-system/pull/111)), #110 düzeltmesi [#113](https://github.com/mert494/student-information-system/pull/113)'te; ikisini de Arda ve Ahmet onayladı | — |
-| D3 | Aynı SHA ile hosted Playwright koşusu geçer | NOT RUN. Workflow Draft [#118](https://github.com/mert494/student-information-system/pull/118)'de hazır | Barış; çalıştırma onayı Mert |
+| D3 | Aynı SHA ile hosted Playwright koşusu geçer | NOT RUN. Arda [#118](https://github.com/mert494/student-information-system/pull/118) `43e89ef` için [değişiklik istedi](https://github.com/mert494/student-information-system/pull/118#issuecomment-8099818406) | Mert (yama), Barış, Arda |
 | D4 | Backend imajı bu kaynaktan derlenir | `84f42c6`'dan derlendi ve çalıştı, 52/52 ([rapor](S4_Final_Candidate_Quality_Report.md)). #117'de `*.ts` düzeltmesi var. Aynı düzeltme #78'de yayımlandı (`033c404`), incelemesi bekleniyor (U1) | Arda, Ahmet |
 | D5 | Hedef kaynaklar oluşturulur ve değerleri onaylanır (E3, E5) | Onay bekliyor | Mert, Arda |
 | D6 | Uygulama superuser olmadan çalışır | Denendi, çalışıyor. İki hesaplı düzen [onaylandı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8073592763); fingerprint kaynağı uygulama hesabını henüz tanımıyor (U4) | Arda, Mert |
