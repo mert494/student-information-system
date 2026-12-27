@@ -15,6 +15,6 @@ public final class DemoAdminV7Locks {
         String operator=jdbc.sql("select current_user").query(String.class).single();
         jdbc.sql("set local role sis_s404_coordinator").update();
         for(String table:TABLES)jdbc.sql(DemoAdminStatements.lock(table)).update();
-        jdbc.sql("set local role \""+operator.replace("\"","\"\"")+"\"").update();
+        jdbc.sql("select set_config('role', :role, true)").param("role",operator).query(String.class).single();
     }
 }

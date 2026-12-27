@@ -23,7 +23,7 @@ class DemoAdminStatementsTest {
         DemoAdminV7Locks.acquire(jdbc);
         var expected=new ArrayList<String>(List.of("select current_user","set local role sis_s404_coordinator"));
         for(String table:ORDER)expected.add("lock table public.\""+table+"\" in share row exclusive mode");
-        expected.add("set local role \"sis_s404_operator\"");
+        expected.add("select set_config('role', :role, true)");
         assertEquals(ORDER,DemoAdminV7Locks.TABLES);assertEquals(expected,statements);
     }
     @ParameterizedTest @ValueSource(strings={"unknown","grade;drop table account","grade\"","public.grade",""})
@@ -31,15 +31,20 @@ class DemoAdminStatementsTest {
         assertThrows(IllegalArgumentException.class,()->DemoAdminStatements.lock(table));
         assertThrows(IllegalArgumentException.class,()->DemoAdminStatements.freshness(table));
     }
-    @ParameterizedTest @ValueSource(strings={"sis_s404_operator","sis_s404_login","sis_s404_coordinator","operator\";reset role;--"})
-    void databaseRoleRestorationRemainsOneQuotedIdentifier(String role) {
+    @ParameterizedTest @ValueSource(strings={"sis_s404_operator","sis_s404_login","sis_s404_coordinator","operator\";reset role;--","review space","İnceleme gerekçesi"})
+    void databaseRoleRestorationBindsOneTransactionLocalValue(String role) {
         var jdbc=mock(JdbcClient.class);var calls=new ArrayList<String>();
+        var restoration=mock(JdbcClient.StatementSpec.class,RETURNS_DEEP_STUBS);
         when(jdbc.sql(anyString())).thenAnswer(call->{
-            calls.add(call.getArgument(0));var statement=mock(JdbcClient.StatementSpec.class,RETURNS_DEEP_STUBS);
+            String sql=call.getArgument(0);calls.add(sql);
+            if(sql.equals("select set_config('role', :role, true)"))return restoration;
+            var statement=mock(JdbcClient.StatementSpec.class,RETURNS_DEEP_STUBS);
             when(statement.query(String.class).single()).thenReturn(role);return statement;
         });
         DemoAdminV7Locks.acquire(jdbc);
-        assertEquals("set local role \""+role.replace("\"","\"\"")+"\"",calls.getLast());
+        assertEquals("select set_config('role', :role, true)",calls.getLast());
+        verify(restoration).param("role",role);
+        verify(restoration.param("role",role).query(String.class)).single();
         assertEquals(15,calls.size());
     }
     @Test void freshnessUsesOnlyExistingProductTables() {
