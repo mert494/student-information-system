@@ -41,6 +41,7 @@ public final class PostgresApplicationFixture implements AutoCloseable {
         String password = System.getenv("SPRING_DATASOURCE_PASSWORD");
         assertNotNull(user);
         assertNotNull(password);
+        com.example.sis.persistence.PostgresTestAccounts.useOnly(url,user,password);
         // Inspect before Flyway can write. Never clean or reuse an existing schema.
         try (var connection = DriverManager.getConnection(url, user, password);
              var statement = connection.createStatement()) {

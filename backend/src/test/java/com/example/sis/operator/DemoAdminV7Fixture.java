@@ -60,6 +60,7 @@ public final class DemoAdminV7Fixture {
         var migration=new DriverManagerDataSource(target,user,password){@Override public Connection getConnection() throws SQLException {var c=super.getConnection();try(var s=c.createStatement()){s.execute("set role "+OWNER);}return c;}};
         if(applicationMigration) {
             addApplicationLogin();
+            com.example.sis.persistence.PostgresTestAccounts.useOnly(target,user,password); // the start guard refuses a second SIS database
             try(var app=new org.springframework.boot.builder.SpringApplicationBuilder(com.example.sis.SisFoundationApplication.class).web(org.springframework.boot.WebApplicationType.NONE).run(
                     "--spring.profiles.active=postgres","--sis.auth.enabled=false","--spring.datasource.url="+target,
                     "--spring.datasource.username="+APPLICATION,"--spring.datasource.password="+OP_PASSWORD,

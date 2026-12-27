@@ -35,6 +35,7 @@ class DatabaseAccountsPersistenceCheck {
         arguments.addAll(List.of(changes)); // the last value of a repeated argument does not win, so every change uses another name
         return new SpringApplicationBuilder(SisFoundationApplication.class).web(type).run(arguments.toArray(String[]::new));
     }
+    static void useOnly(String database) {PostgresTestAccounts.useOnly(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"));}
     static List<String> rows(Connection connection,String query) throws SQLException {
         var values=new ArrayList<String>();
         try(var statement=connection.createStatement();var result=statement.executeQuery(query)) {while(result.next())values.add(result.getString(1));}
@@ -54,8 +55,9 @@ class DatabaseAccountsPersistenceCheck {
         try(var statement=admin.createStatement()) { // they exist on a real target, so a refusal must not mean "unknown role"
             for(String role:List.of(COORDINATOR,OPERATOR))statement.execute("create role "+role+" nologin");
         }
-        web=start(WebApplicationType.SERVLET,url);
+        useOnly(url);web=start(WebApplicationType.SERVLET,url);
     }
+    @BeforeEach void theApplicationDatabaseIsOpen() {useOnly(url);}
     @AfterAll static void stop() throws Exception {if(web!=null)web.close();if(admin!=null)admin.close();}
 
     static JsonNode call(HttpClient http,int status,String method,String path,String body,String token) throws Exception {
@@ -77,6 +79,7 @@ class DatabaseAccountsPersistenceCheck {
         try(var connection=connect(databaseUrl,superuser,variable("SPRING_DATASOURCE_PASSWORD"));var statement=connection.createStatement()) {
             statement.execute("alter schema public owner to "+OWNER);statement.execute("revoke create on schema public from public");
         }
+        useOnly(databaseUrl);
         return databaseUrl;
     }
     static void deniedBeforeMigration(String database,String expected,String... changes) throws Exception {
@@ -292,23 +295,51 @@ class DatabaseAccountsPersistenceCheck {
         start(WebApplicationType.NONE,database).close();
         try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of("7"),rows(c,"select count(*) from public.flyway_schema_history where success"));}
     }
+    /** Arda's review of bf51ed6: a setting for every role and a second database, before the migration and after it. */
+    @Test void databaseWideSettingsAndOtherDatabasesStopTheStartUntilTheyAreRemoved() throws Exception {
+        String database=emptyGuardDatabase(),name=name(database),other="sis_probe_database";
+        String[][] drifts={
+            {"alter database "+name+" set session_replication_role=replica","alter database "+name+" reset session_replication_role","setting every-role "+name+" session_replication_role"},
+            {"alter role all set session_replication_role=replica","alter role all reset session_replication_role","setting every-role every-database session_replication_role"},
+            {"create database "+other+" template template0","drop database "+other,"other-database "+other}};
+        for(String[] drift:drifts) {
+            execute(admin,drift[0]);
+            try {deniedBeforeMigration(database,drift[2]);} finally {execute(admin,drift[1]);}
+        }
+        start(WebApplicationType.NONE,database).close(); // after RESET and DROP the same database is accepted
+        for(String[] drift:drifts) {
+            execute(admin,drift[0]);
+            try {restartDenied(database,drift[2]);} finally {execute(admin,drift[1]);}
+        }
+        // A database that accepts no connection is out of reach for both logins, and its settings do not apply here.
+        execute(admin,"create database "+other+" template template0");
+        try {
+            execute(admin,"alter database "+other+" set session_replication_role=replica");execute(admin,"alter database "+other+" allow_connections false");
+            start(WebApplicationType.NONE,database).close();
+        } finally {execute(admin,"drop database "+other);}
+        try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of("7"),rows(c,"select count(*) from public.flyway_schema_history where success"));}
+    }
+    static void restartDenied(String database,String expected) {
+        var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,database).close(),expected);
+        boolean found=false;for(Throwable cause=error;cause!=null;cause=cause.getCause())found|=String.valueOf(cause.getMessage()).contains(expected);
+        assertTrue(found,()->expected+" expected, but: "+error);
+    }
     @Test void driftAfterMigrationStopsTheRestartUntilItIsRemoved() throws Exception {
         String database=emptyGuardDatabase();start(WebApplicationType.NONE,database).close();
         try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {
             for(String[] drift:new String[][]{
                     {"grant update on public.grade_audit to "+RUNTIME,"revoke update on public.grade_audit from "+RUNTIME,"effective "+APPLICATION+" public.grade_audit UPDATE"},
                     {"grant select on public.flyway_schema_history to public","revoke select on public.flyway_schema_history from public","relation public.flyway_schema_history PUBLIC SELECT"},
-                    {"revoke insert on public.grade_audit from "+RUNTIME,"grant insert on public.grade_audit to "+RUNTIME,"missing: [effective "+APPLICATION+" public.grade_audit INSERT, relation public.grade_audit "+RUNTIME+" INSERT]"}}) {
+                    {"revoke insert on public.grade_audit from "+RUNTIME,"grant insert on public.grade_audit to "+RUNTIME,"missing: [effective "+APPLICATION+" public.grade_audit INSERT, relation public.grade_audit "+RUNTIME+" INSERT]"},
+                    {"drop trigger grade_audit_append_only on public.grade_audit","create trigger grade_audit_append_only before update or delete or truncate on public.grade_audit for each statement execute function public.reject_grade_audit_mutation()","missing: [trigger public.grade_audit grade_audit_append_only"}}) {
                 execute(c,drift[0]);
-                try {
-                    var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,database),drift[0]);
-                    boolean found=false;for(Throwable cause=error;cause!=null;cause=cause.getCause())found|=String.valueOf(cause.getMessage()).contains(drift[2]);
-                    assertTrue(found,()->drift[2]+" expected, but: "+error);
-                } finally {execute(c,drift[1]);}
+                try {restartDenied(database,drift[2]);} finally {execute(c,drift[1]);}
             }
             // The approved operator objects are not a drift: the lease guard and the coordinator's own grants (#101).
             execute(c,"grant usage on schema public to "+COORDINATOR+";grant select,maintain on all tables in schema public to "+COORDINATOR+";grant insert on public.account to "+COORDINATOR);
             execute(c,java.nio.file.Files.readString(java.nio.file.Path.of("..","scripts","require_migration_lease.sql")));
+            execute(c,"alter event trigger sis_require_migration_lease disable");restartDenied(database,"event-trigger sis_require_migration_lease D ");
+            execute(c,"alter event trigger sis_require_migration_lease enable");
             start(WebApplicationType.NONE,database).close();
             assertEquals(List.of("7"),rows(c,"select count(*) from public.flyway_schema_history"));
         }
@@ -316,6 +347,7 @@ class DatabaseAccountsPersistenceCheck {
     /** One drift, how to remove it, and the fact that has to be named. The database is migrated and every drift is removed again. */
     static List<String[]> drifts(String database) throws SQLException {
         var drifts=new ArrayList<String[]>();
+        String audit=rows(admin,"select pg_get_functiondef('public.reject_grade_audit_mutation()'::regprocedure)").getFirst();
         for(String role:List.of(RUNTIME,OWNER)) {
             for(String attribute:List.of("superuser","createdb","createrole","replication","bypassrls","login"))
                 drifts.add(new String[]{"alter role "+role+" "+attribute,"alter role "+role+" no"+attribute,"role "+role+" "});
@@ -345,6 +377,14 @@ class DatabaseAccountsPersistenceCheck {
                 {"alter database "+database+" owner to "+OWNER,"alter database "+database+" owner to \""+superuser+"\";grant create on database "+database+" to "+OWNER,"owns "+OWNER+" pg_database"},
                 {"grant connect on database postgres to public","revoke connect on database postgres from public","database postgres PUBLIC CONNECT"},
                 {"grant connect on database template1 to "+APPLICATION,"revoke connect on database template1 from "+APPLICATION,"database template1 "+APPLICATION+" CONNECT"},
+                {"grant temporary on database template1 to public","revoke temporary on database template1 from public","effective "+MIGRATOR+" database template1 TEMPORARY"},
+                {"revoke connect on database template0 from public;alter database template0 allow_connections true","alter database template0 allow_connections false;grant connect on database template0 to public","other-database template0"},
+                {"create database sis_probe_database template template0","drop database sis_probe_database","effective "+MIGRATOR+" database sis_probe_database TEMPORARY"},
+                {"create database sis_probe_database template template0 owner "+RUNTIME,"drop database sis_probe_database","effective "+APPLICATION+" database sis_probe_database CREATE"},
+                // settings that reach every login of the database or of the server
+                {"alter database "+database+" set work_mem='5MB'","alter database "+database+" reset work_mem","setting every-role "+database+" work_mem"},
+                {"alter database "+database+" set sis.probe='x=y'","alter database "+database+" reset all","setting every-role "+database+" sis.probe]"},
+                {"alter role all set search_path=public","alter role all reset search_path","setting every-role every-database search_path"},
                 // schemas and ownership
                 {"grant create on schema public to public","revoke create on schema public from public","schema public PUBLIC CREATE"},
                 {"grant create on schema public to "+RUNTIME,"revoke create on schema public from "+RUNTIME,"effective "+APPLICATION+" schema public CREATE"},
@@ -377,6 +417,17 @@ class DatabaseAccountsPersistenceCheck {
                 {"create type public.sis_probe_type as enum('x');grant usage on type public.sis_probe_type to "+RUNTIME,"drop type public.sis_probe_type","other-grant "+RUNTIME+" pg_type"},
                 {"select lo_create(990001);grant select on large object 990001 to public","select lo_unlink(990001)","large-object 990001 PUBLIC SELECT"},
                 {"create foreign data wrapper sis_probe_wrapper;grant usage on foreign data wrapper sis_probe_wrapper to public","drop foreign data wrapper sis_probe_wrapper","foreign-data-wrapper sis_probe_wrapper PUBLIC USAGE"},
+                // the append-only audit, triggers and row access
+                {"alter table public.grade_audit disable trigger grade_audit_append_only","alter table public.grade_audit enable trigger grade_audit_append_only","trigger public.grade_audit grade_audit_append_only D rejecting"},
+                {"alter table public.grade_audit enable replica trigger grade_audit_append_only","alter table public.grade_audit enable trigger grade_audit_append_only","trigger public.grade_audit grade_audit_append_only R rejecting"},
+                {"create or replace function public.reject_grade_audit_mutation() returns trigger language plpgsql set search_path=pg_catalog as 'begin return null; end'",audit,"trigger public.grade_audit grade_audit_append_only O other-body"},
+                {"create trigger sis_probe_trigger before insert on public.grade for each row execute function pg_catalog.suppress_redundant_updates_trigger()","drop trigger sis_probe_trigger on public.grade","trigger public.grade sis_probe_trigger O other-body"},
+                {"alter table public.enrollment disable trigger all","alter table public.enrollment enable trigger all","constraint-trigger public.enrollment D"},
+                {"create function public.sis_probe_event() returns event_trigger language plpgsql as 'begin end';revoke execute on function public.sis_probe_event() from public;create event trigger sis_probe_event on ddl_command_end execute function public.sis_probe_event()",
+                    "drop event trigger sis_probe_event;drop function public.sis_probe_event()","event-trigger sis_probe_event O ddl_command_end public.sis_probe_event()"},
+                {"alter table public.grade enable row level security","alter table public.grade disable row level security","row-security public.grade enabled"},
+                {"alter table public.grade_audit force row level security","alter table public.grade_audit no force row level security","row-security public.grade_audit forced"},
+                {"create policy sis_probe_policy on public.grade using (true)","drop policy sis_probe_policy on public.grade","policy public.grade sis_probe_policy"},
                 // default privileges
                 {"alter default privileges for role "+OWNER+" in schema public grant select on tables to "+APPLICATION,"alter default privileges for role "+OWNER+" in schema public revoke select on tables from "+APPLICATION,"default-privileges "+OWNER},
                 {"alter default privileges for role "+OWNER+" grant insert on tables to public","alter default privileges for role "+OWNER+" revoke insert on tables from public","default-privileges "+OWNER}})
@@ -387,7 +438,7 @@ class DatabaseAccountsPersistenceCheck {
         execute(admin,"create role sis_probe nologin");
         try(var application=application();var migrator=migrator();var a=application.createStatement();var m=migrator.createStatement()) {
             DatabaseAuthority.require(a,true);DatabaseAuthority.require(m,true);
-            var drifts=drifts(name(url));assertTrue(drifts.size()>90,"system roles included");
+            var drifts=drifts(name(url));assertTrue(drifts.size()>105,"system roles included");
             for(String[] drift:drifts) {
                 execute(admin,drift[0]);
                 try {
@@ -429,6 +480,7 @@ class DatabaseAccountsPersistenceCheck {
         // The configured names differ, but the pool or the URL connects as somebody else.
         wrong.put("approved application login",new String[]{"--spring.datasource.hikari.username="+MIGRATOR,"--spring.datasource.hikari.password="+variable("SPRING_FLYWAY_PASSWORD")});
         wrong.put("The approved migration login attributes and memberships are required",new String[]{"--spring.flyway.url="+denied+"?user="+superuser+"&password="+superuserPassword});
+        useOnly(denied);
         try(var c=connect(denied,superuser,superuserPassword)) {
             for(var attempt:wrong.entrySet()) {
                 var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,denied,attempt.getValue()).close(),attempt.getKey());

@@ -9,6 +9,7 @@ class RoleMigrationPersistenceCheck {
         assertEquals("yes",System.getenv("SIS_APPLICATION_PERSISTENCE_DISPOSABLE"));
         String url=System.getenv("SIS_ROLE_MIGRATION_URL");assertNotNull(url);assertTrue(url.startsWith("jdbc:postgresql://"));
         String user=System.getenv("SPRING_DATASOURCE_USERNAME"),password=System.getenv("SPRING_DATASOURCE_PASSWORD");
+        com.example.sis.persistence.PostgresTestAccounts.useOnly(url,user,password);
         try(var c=DriverManager.getConnection(url,user,password);var sql=c.createStatement()) {
             try(var r=sql.executeQuery("select current_database(),current_setting('server_version')")) {
                 assertTrue(r.next());assertTrue(r.getString(1).startsWith("sis_role_migration_"));assertEquals("18.7",r.getString(2).split(" ")[0]);

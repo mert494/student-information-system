@@ -191,11 +191,11 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(26,value['definitions'][DEMO]['expected']);self.assertEqual(9,value['definitions']['runtime-persistence-it']['expected'])
             self.assertEqual(126,CONTRACT['snapshots']['combined-runtime-v1-v6']['expected'])
             self.assertEqual(24,CONTRACT['profiles'][DEMO]['expected']);self.assertEqual(8,CONTRACT['profiles']['runtime-persistence-it']['expected'])
-    def test_account_boundary_adds_one_profile_with_eight_cases(self):
+    def test_account_boundary_adds_one_profile_with_nine_cases(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);fixture(root,'combined-s404-accounts-v1-v7');value=ci.inventory(root)
-            self.assertEqual(12,len(value['profiles']));self.assertEqual(203,value['expected'])
-            self.assertEqual(8,value['definitions']['database-accounts-persistence-it']['expected'])
+            self.assertEqual(12,len(value['profiles']));self.assertEqual(204,value['expected'])
+            self.assertEqual(9,value['definitions']['database-accounts-persistence-it']['expected'])
             self.assertEqual(2,len(value['definitions']['database-accounts-persistence-it']['databases']))
     def test_original_historical_inventory_bytes_remain_bound_to_source_shas(self):
         for entry in CONTRACT['historical_sources'].values():
@@ -351,12 +351,14 @@ class OrchestrationTests(unittest.TestCase):
     def test_every_runner_database_gets_both_logins_and_flyway_never_uses_the_superuser(self):
         for failing in (False, True):
             with self.subTest(failing=failing), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir(); setups = []; builds = []
+                root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir(); setups = []; builds = []; reads = []
                 env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
                 definition = CONTRACT['profiles']['database-accounts-persistence-it']
                 def execute(command, **kwargs):
                     output = ''; error = ''; code = 0
                     if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                    if command[0] == 'psql' and ('ALLOW_CONNECTIONS' in command[-1] or 'flyway_schema_history' in command[-1]):
+                        reads.append((kwargs['env']['PGDATABASE'], command[-1].split(' order by ')[0]))
                     if command[0] == 'psql' and command[-1] == '-':
                         setups.append((command, kwargs))
                         if failing: code = 3; error = 'refused ' + kwargs['env']['SIS_MIGRATION_PASSWORD']
@@ -373,7 +375,10 @@ class OrchestrationTests(unittest.TestCase):
                 for path in out.iterdir():
                     for secret in secrets: self.assertNotIn(secret, path.read_text())
                 if failing:
-                    self.assertEqual([], builds); continue
+                    self.assertEqual([], builds); self.assertEqual([], reads); continue
+                self.assertEqual([read for item in setups for read in (
+                    ('postgres', 'ALTER DATABASE ' + item[1]['env']['PGDATABASE'] + ' ALLOW_CONNECTIONS true'),
+                    (item[1]['env']['PGDATABASE'], 'select version,script,checksum,success from flyway_schema_history'))], reads)
                 self.assertEqual(ci.ACCOUNTS.read_text(encoding='utf-8'), setups[0][1]['input'])
                 self.assertEqual(['sis_accounts_', 'sis_accounts_denied_'], [item[1]['env']['PGDATABASE'][:-12] for item in setups])
                 for command, _ in setups: self.assertFalse(secrets & set(' '.join(command).split()))

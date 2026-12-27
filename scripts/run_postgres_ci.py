@@ -271,6 +271,8 @@ def execute(root, profile, definition, out, env):
                 raise ValueError('Every suite case must create exactly one fresh database')
             write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))
         for database in databases:
+            # The start guard accepts one SIS database per server, so a suite leaves its other databases closed for connections.
+            sql('ALTER DATABASE ' + database + ' ALLOW_CONNECTIONS true')
             env['PGDATABASE'] = database
             try:
                 write(database + '-migrations.log', sql('select version,script,checksum,success from flyway_schema_history order by installed_rank'))

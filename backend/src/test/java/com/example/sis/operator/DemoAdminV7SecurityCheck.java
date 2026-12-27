@@ -257,6 +257,7 @@ class DemoAdminV7SecurityCheck {
     @Test void actualFlywayLeaseSerializesWithTwelveLockProvisioning() throws Exception {
         try(var gate=f.admin.getConnection();var statement=gate.createStatement();var pool=Executors.newFixedThreadPool(2)) {
             statement.execute("select pg_advisory_lock(5458259,77)");
+            com.example.sis.persistence.PostgresTestAccounts.useOnly(f.target,f.admin.getUsername(),f.admin.getPassword());
             var migration=pool.submit(()->new org.springframework.boot.builder.SpringApplicationBuilder(com.example.sis.SisFoundationApplication.class).web(org.springframework.boot.WebApplicationType.NONE).run(
                 "--spring.profiles.active=postgres","--sis.auth.enabled=false","--spring.datasource.url="+f.target,
                 "--spring.datasource.username="+f.admin.getUsername(),"--spring.datasource.password="+f.admin.getPassword(),
