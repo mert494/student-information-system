@@ -21,7 +21,7 @@ import org.springframework.core.env.Environment;
 @Profile("postgres")
 public class DatabaseAccounts {
     static final String APPLICATION="sis_app_runtime",MIGRATOR="sis_s404_migrator";
-    static final String SCHEMA_OWNER="sis_s404_schema_owner";
+    static final String SCHEMA_OWNER="sis_s404_schema_owner",RUNTIME="sis_grade_runtime";
 
     /** Runs before any bean that could open a connection. */
     @Bean static BeanFactoryPostProcessor separateDatabaseAccounts(Environment environment) {
@@ -37,6 +37,8 @@ public class DatabaseAccounts {
             throw new IllegalStateException("spring.datasource.username and spring.flyway.user must be two different PostgreSQL logins");
         if(!APPLICATION.equals(application))throw new IllegalStateException("The approved application login is required");
         if(!MIGRATOR.equals(migration))throw new IllegalStateException("The approved migration login is required");
+        // The checks inside PostgreSQL run with the migration, so switching Flyway off would skip them.
+        if(!environment.getProperty("spring.flyway.enabled",Boolean.class,true))throw new IllegalStateException("spring.flyway.enabled must stay true");
     }
 
     private static String required(Environment environment,String name) {
@@ -50,10 +52,11 @@ public class DatabaseAccounts {
     /** The configured name can be overridden by the JDBC URL or by pool settings, so PostgreSQL is asked who is really connected.
      * One unpooled connection: the pool must not hold sessions while the migration runs.
      */
-    static void requireApplicationLogin(DataSource source,String expected) {
+    static void requireApplicationLogin(DataSource source,String expected,boolean migrated) {
         if(!APPLICATION.equals(expected))throw new IllegalStateException("The approved application login is required");
         try(var connection=unpooled(source);var statement=connection.createStatement()) {
-            requireLogin(statement,APPLICATION,"sis_grade_runtime",true,"application");
+            requireLogin(statement,APPLICATION,RUNTIME,true,"application");
+            if(migrated)DatabaseAuthority.require(statement,true);
         } catch(SQLException error) {
             throw new IllegalStateException("The application login could not be verified",error);
         }
@@ -62,7 +65,7 @@ public class DatabaseAccounts {
     /** Read actual PostgreSQL metadata before any migration. No target manifest or caller-supplied role is a trust source. */
     private static void requireLogin(Statement session,String login,String parent,boolean inherit,String kind) throws SQLException {
         String denied="The approved "+kind+" login attributes and memberships are required";
-        try(var result=session.executeQuery("select session_user,rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolconnlimit,rolconfig is null from pg_catalog.pg_roles where rolname=session_user")) {
+        try(var result=session.executeQuery("select session_user,rolcanlogin,rolinherit,rolsuper,rolcreatedb,rolcreaterole,rolreplication,rolbypassrls,rolconnlimit,rolconfig is null from pg_catalog.pg_roles where rolname=session_user and current_user=session_user")) {
             if(!result.next()||!login.equals(result.getString(1))||!result.getBoolean(2)||result.getBoolean(3)!=inherit
                     ||result.getBoolean(4)||result.getBoolean(5)||result.getBoolean(6)||result.getBoolean(7)||result.getBoolean(8)
                     ||result.getInt(9)!=-1||!result.getBoolean(10))throw new IllegalStateException(denied);
@@ -89,6 +92,7 @@ public class DatabaseAccounts {
         if(!MIGRATOR.equals(expected))throw new IllegalStateException("The approved migration login is required");
         try {
             requireLogin(session,MIGRATOR,SCHEMA_OWNER,false,"migration");
+            DatabaseAuthority.require(session,false); // all four roles, so nothing indirect reaches the migration either
             session.execute(initSql);
             try(var result=session.executeQuery("select current_user,session_user")) {
                 if(!result.next()||!SCHEMA_OWNER.equals(result.getString(1)))

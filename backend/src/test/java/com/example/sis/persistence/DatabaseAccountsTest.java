@@ -6,8 +6,7 @@ import static org.mockito.Mockito.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -74,7 +73,43 @@ class DatabaseAccountsTest {
         when(attributes.getBoolean(4)).thenReturn(administrative);when(attributes.getInt(9)).thenReturn(-1);when(attributes.getBoolean(10)).thenReturn(true);
         when(statement.executeQuery(contains("pg_auth_members"))).thenReturn(membership);when(membership.next()).thenReturn(true,false);
         when(membership.getString(1)).thenReturn("sis_s404_schema_owner");when(membership.getBoolean(3)).thenReturn(true);
+        authority(statement,DatabaseAuthority.PREPARED);
         return statement;
+    }
+    /** The catalog query answers with exactly these facts; null stands for one that PostgreSQL could not resolve. */
+    static Statement authority(Statement statement,Collection<String> facts) throws SQLException {
+        var rows=mock(ResultSet.class);var left=new ArrayList<>(facts).iterator();
+        when(rows.next()).thenAnswer(call->left.hasNext());when(rows.getString(1)).thenAnswer(call->left.next());
+        doReturn(rows).when(statement).executeQuery(DatabaseAuthority.FACTS);
+        return statement;
+    }
+    static void authorityDenied(Collection<String> facts,boolean migrated,String detail) throws SQLException {
+        var statement=authority(mock(Statement.class),facts);
+        var error=assertThrows(IllegalStateException.class,()->DatabaseAuthority.require(statement,migrated));
+        assertTrue(error.getMessage().contains(detail),error.getMessage());
+    }
+    @Test void onlyTheCompleteApprovedAuthorityIsAccepted() throws Exception {
+        var complete=new HashSet<>(DatabaseAuthority.PREPARED);complete.addAll(DatabaseAuthority.MIGRATED);
+        DatabaseAuthority.require(authority(mock(Statement.class),DatabaseAuthority.PREPARED),false);
+        DatabaseAuthority.require(authority(mock(Statement.class),complete),false);
+        DatabaseAuthority.require(authority(mock(Statement.class),complete),true);
+        authorityDenied(DatabaseAuthority.PREPARED,true,"missing: [effective sis_app_runtime public.academic_term DELETE, effective sis_app_runtime public.academic_term INSERT");
+        authorityDenied(List.of(),false,"Unexpected: [], missing: [database");
+        for(String fact:complete) {var less=new HashSet<>(complete);less.remove(fact);authorityDenied(less,true,"Unexpected: [], missing: ["+fact+"]");}
+        for(String fact:Arrays.asList("member sis_grade_runtime pg_read_all_data t t f",null)) {
+            var more=new ArrayList<>(complete);more.add(fact);
+            for(boolean migrated:new boolean[]{false,true})authorityDenied(more,migrated,"Unexpected: ["+fact+"], missing: []");
+        }
+    }
+    @Test void unreadableAuthorityStopsTheMigrationBeforeTheRoleChange() throws Exception {
+        var session=session("sis_s404_schema_owner","sis_s404_migrator",false);
+        doThrow(new SQLException("denied","42501")).when(session).executeQuery(DatabaseAuthority.FACTS);
+        assertThrows(IllegalStateException.class,()->DatabaseAccounts.requireSchemaOwner(session,INIT,"sis_s404_migrator"));verify(session,never()).execute(INIT);
+        var fresh=authority(session("sis_s404_schema_owner","sis_s404_migrator",false),List.of());
+        assertThrows(IllegalStateException.class,()->DatabaseAccounts.requireSchemaOwner(fresh,INIT,"sis_s404_migrator"));verify(fresh,never()).execute(INIT);
+    }
+    @Test void switchingFlywayOffCannotSkipTheChecks() {
+        var variables=complete();variables.put("SPRING_FLYWAY_ENABLED","false");denied(variables,"spring.flyway.enabled must stay true");
     }
     static final String INIT="SET ROLE sis_s404_schema_owner";
     @Test void onlyTheSchemaOwnerRoleOfTheConfiguredLoginMayMigrate() throws Exception {

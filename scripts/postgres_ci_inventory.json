@@ -443,7 +443,7 @@
           }
         }
       },
-      "expected": 200,
+      "expected": 203,
       "testcases": {
         "com.example.sis.persistence.PostgresPersistenceIT": [
           "hibernateRejectsAMappingWithAMissingColumnWithoutCreatingIt",
@@ -678,7 +678,10 @@
           "applicationLoginHasOnlyTheGradeRuntimePrivileges",
           "applicationWorksWithItsOwnLoginOnASchemaMigratedByTheOwner",
           "bothLoginsHaveExactlyTheApprovedAttributesMembershipsAndDatabaseAuthority",
+          "driftAfterMigrationStopsTheRestartUntilItIsRemoved",
+          "everyUnapprovedAuthorityIsRefusedInTheSessionOfEachLogin",
           "everyWrongIdentityOrRoleLeavesTheDatabaseEmptyAndTheApprovedSetupMigrates",
+          "indirectRoleAndPublicPrivilegesStopTheStartBeforeMigration",
           "migrationLoginCanWorkOnlyAsTheSchemaOwner"
         ]
       }
@@ -872,9 +875,9 @@
       ]
     },
     "database-accounts-persistence-it": {
-      "expected": 5,
+      "expected": 8,
       "classes": {
-        "com.example.sis.persistence.DatabaseAccountsPersistenceCheck": 5
+        "com.example.sis.persistence.DatabaseAccountsPersistenceCheck": 8
       },
       "databases": [
         "sis_accounts_",

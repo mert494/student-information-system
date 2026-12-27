@@ -49,6 +49,7 @@ public final class DemoAdminV7Fixture {
             s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+LOGIN+"') THEN CREATE ROLE "+LOGIN+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+OP_PASSWORD+"'; END IF; END $$");
             s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+MIGRATOR+"') THEN CREATE ROLE "+MIGRATOR+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+OP_PASSWORD+"'; END IF; END $$");
             s.execute("GRANT "+OWNER+" TO "+MIGRATOR+" WITH INHERIT FALSE, SET TRUE");
+            s.execute("REVOKE ALL ON DATABASE postgres,template1 FROM PUBLIC"); // as in scripts/sis_database_accounts.sql
             s.execute("GRANT "+ROLE+","+DemoAdminV7Locks.COORDINATOR+" TO "+LOGIN+" WITH INHERIT FALSE, SET TRUE");s.execute("CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0");
         }
         admin=new DriverManagerDataSource(target,user,password);jdbc=JdbcClient.create(admin);

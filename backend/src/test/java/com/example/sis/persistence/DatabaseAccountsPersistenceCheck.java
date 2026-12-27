@@ -275,6 +275,143 @@ class DatabaseAccountsPersistenceCheck {
             finally {if(opened[0]!=null)opened[0].close();}
         }
     }
+    static String name(String database) {return database.substring(database.lastIndexOf('/')+1);}
+    static void execute(Connection connection,String commands) throws SQLException {try(var statement=connection.createStatement()) {statement.execute(commands);}}
+
+    /** F120-2: I1, I2 and other indirect paths, with the real application start. The logins themselves stay exactly as approved. */
+    @Test void indirectRoleAndPublicPrivilegesStopTheStartBeforeMigration() throws Exception {
+        String database=emptyGuardDatabase();
+        for(String[] drift:new String[][]{
+                {"grant pg_read_all_data to "+RUNTIME,"revoke pg_read_all_data from "+RUNTIME,"reach "+APPLICATION+" pg_read_all_data"}, // I1
+                {"alter role "+OWNER+" superuser","alter role "+OWNER+" nosuperuser","role "+OWNER+" f t t"}, // I2
+                {"create role sis_start_probe nologin;grant pg_write_all_data to sis_start_probe;grant sis_start_probe to "+OWNER,"drop role sis_start_probe","reach "+MIGRATOR+" pg_write_all_data"},
+                {"grant temporary on database "+name(database)+" to public","revoke temporary on database "+name(database)+" from public","database PUBLIC TEMPORARY"}}) {
+            execute(admin,drift[0]);
+            try {deniedBeforeMigration(database,drift[2]);} finally {execute(admin,drift[1]);}
+        }
+        start(WebApplicationType.NONE,database).close();
+        try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of("7"),rows(c,"select count(*) from public.flyway_schema_history where success"));}
+    }
+    @Test void driftAfterMigrationStopsTheRestartUntilItIsRemoved() throws Exception {
+        String database=emptyGuardDatabase();start(WebApplicationType.NONE,database).close();
+        try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {
+            for(String[] drift:new String[][]{
+                    {"grant update on public.grade_audit to "+RUNTIME,"revoke update on public.grade_audit from "+RUNTIME,"effective "+APPLICATION+" public.grade_audit UPDATE"},
+                    {"grant select on public.flyway_schema_history to public","revoke select on public.flyway_schema_history from public","relation public.flyway_schema_history PUBLIC SELECT"},
+                    {"revoke insert on public.grade_audit from "+RUNTIME,"grant insert on public.grade_audit to "+RUNTIME,"missing: [effective "+APPLICATION+" public.grade_audit INSERT, relation public.grade_audit "+RUNTIME+" INSERT]"}}) {
+                execute(c,drift[0]);
+                try {
+                    var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,database),drift[0]);
+                    boolean found=false;for(Throwable cause=error;cause!=null;cause=cause.getCause())found|=String.valueOf(cause.getMessage()).contains(drift[2]);
+                    assertTrue(found,()->drift[2]+" expected, but: "+error);
+                } finally {execute(c,drift[1]);}
+            }
+            // The approved operator objects are not a drift: the lease guard and the coordinator's own grants (#101).
+            execute(c,"grant usage on schema public to "+COORDINATOR+";grant select,maintain on all tables in schema public to "+COORDINATOR+";grant insert on public.account to "+COORDINATOR);
+            execute(c,java.nio.file.Files.readString(java.nio.file.Path.of("..","scripts","require_migration_lease.sql")));
+            start(WebApplicationType.NONE,database).close();
+            assertEquals(List.of("7"),rows(c,"select count(*) from public.flyway_schema_history"));
+        }
+    }
+    /** One drift, how to remove it, and the fact that has to be named. The database is migrated and every drift is removed again. */
+    static List<String[]> drifts(String database) throws SQLException {
+        var drifts=new ArrayList<String[]>();
+        for(String role:List.of(RUNTIME,OWNER)) {
+            for(String attribute:List.of("superuser","createdb","createrole","replication","bypassrls","login"))
+                drifts.add(new String[]{"alter role "+role+" "+attribute,"alter role "+role+" no"+attribute,"role "+role+" "});
+            drifts.add(new String[]{"alter role "+role+" noinherit","alter role "+role+" inherit","role "+role+" f f"});
+            drifts.add(new String[]{"alter role "+role+" connection limit 5","alter role "+role+" connection limit -1","role "+role+" f t f f f f f 5 -"});
+            drifts.add(new String[]{"alter role "+role+" set work_mem='5MB'","alter role "+role+" reset work_mem","role "+role+" f t f f f f f -1 configured"});
+            for(String system:rows(admin,"select rolname from pg_roles where rolname like 'pg\\_%' and rolname<>'pg_database_owner' order by 1"))
+                drifts.add(new String[]{"grant "+system+" to "+role,"revoke "+system+" from "+role,"member "+role+" "+system+" t t f"});
+        }
+        for(String role:List.of(APPLICATION,MIGRATOR,RUNTIME,OWNER)) {
+            drifts.add(new String[]{"grant "+role+" to sis_probe","revoke "+role+" from sis_probe","member sis_probe "+role+" "});
+            drifts.add(new String[]{"alter role "+role+" in database "+database+" set work_mem='5MB'","alter role "+role+" in database "+database+" reset work_mem","setting "+role+" "});
+        }
+        for(String[] drift:new String[][]{
+                // membership chains and unused options
+                {"grant pg_write_all_data to sis_probe;grant sis_probe to "+RUNTIME,"revoke sis_probe from "+RUNTIME+";revoke pg_write_all_data from sis_probe","reach "+APPLICATION+" pg_write_all_data"},
+                {"grant sis_probe to "+RUNTIME+" with inherit false,set false","revoke sis_probe from "+RUNTIME,"member "+RUNTIME+" sis_probe f f f"},
+                {"grant "+OWNER+" to "+RUNTIME,"revoke "+OWNER+" from "+RUNTIME,"reach "+APPLICATION+" "+OWNER},
+                {"grant "+RUNTIME+" to "+OWNER,"revoke "+RUNTIME+" from "+OWNER,"reach "+MIGRATOR+" "+RUNTIME},
+                {"grant "+COORDINATOR+" to "+OWNER,"revoke "+COORDINATOR+" from "+OWNER,"reach "+MIGRATOR+" "+COORDINATOR},
+                // databases
+                {"grant connect on database "+database+" to public","revoke connect on database "+database+" from public","database PUBLIC CONNECT"},
+                {"grant temporary on database "+database+" to public","revoke temporary on database "+database+" from public","effective "+APPLICATION+" database TEMPORARY"},
+                {"grant create on database "+database+" to "+RUNTIME,"revoke create on database "+database+" from "+RUNTIME,"effective "+APPLICATION+" database CREATE"},
+                {"grant temporary on database "+database+" to "+MIGRATOR,"revoke temporary on database "+database+" from "+MIGRATOR,"database "+MIGRATOR+" TEMPORARY"},
+                {"grant connect on database "+database+" to "+APPLICATION+" with grant option","revoke grant option for connect on database "+database+" from "+APPLICATION,"database "+APPLICATION+" CONNECT WITH GRANT OPTION"},
+                {"alter database "+database+" owner to "+OWNER,"alter database "+database+" owner to \""+superuser+"\";grant create on database "+database+" to "+OWNER,"owns "+OWNER+" pg_database"},
+                {"grant connect on database postgres to public","revoke connect on database postgres from public","database postgres PUBLIC CONNECT"},
+                {"grant connect on database template1 to "+APPLICATION,"revoke connect on database template1 from "+APPLICATION,"database template1 "+APPLICATION+" CONNECT"},
+                // schemas and ownership
+                {"grant create on schema public to public","revoke create on schema public from public","schema public PUBLIC CREATE"},
+                {"grant create on schema public to "+RUNTIME,"revoke create on schema public from "+RUNTIME,"effective "+APPLICATION+" schema public CREATE"},
+                {"grant usage on schema sis_technical to "+RUNTIME,"revoke usage on schema sis_technical from "+RUNTIME,"schema sis_technical "+RUNTIME+" USAGE"},
+                {"create schema sis_probe_space authorization "+APPLICATION,"drop schema sis_probe_space","owns "+APPLICATION+" pg_namespace"},
+                {"create schema sis_probe_space","drop schema sis_probe_space","foreign-owner schema sis_probe_space"},
+                {"create table public.sis_probe_table(id int)","drop table public.sis_probe_table","foreign-owner relation public.sis_probe_table"},
+                {"alter table public.grade owner to "+APPLICATION,"alter table public.grade owner to "+OWNER,"owns "+APPLICATION+" pg_class"},
+                // tables, columns and sequences
+                {"grant insert on public.flyway_schema_history to "+RUNTIME,"revoke insert on public.flyway_schema_history from "+RUNTIME,"effective "+APPLICATION+" public.flyway_schema_history INSERT"},
+                {"grant delete on public.grade_audit to public","revoke delete on public.grade_audit from public","relation public.grade_audit PUBLIC DELETE"},
+                {"grant select on public.grade to public","revoke select on public.grade from public","effective "+MIGRATOR+" public.grade SELECT"},
+                {"grant select on public.grade to "+APPLICATION,"revoke select on public.grade from "+APPLICATION,"relation public.grade "+APPLICATION+" SELECT"},
+                {"grant select on public.grade to "+RUNTIME+" with grant option","revoke grant option for select on public.grade from "+RUNTIME,"relation public.grade "+RUNTIME+" SELECT WITH GRANT OPTION"},
+                {"grant update(action) on public.grade_audit to "+RUNTIME,"revoke update(action) on public.grade_audit from "+RUNTIME,"column public.grade_audit.action "+RUNTIME+" UPDATE"},
+                {"grant select(script) on public.flyway_schema_history to public","revoke select(script) on public.flyway_schema_history from public","column public.flyway_schema_history.script PUBLIC SELECT"},
+                {"grant update on sequence public.grade_id_seq to "+RUNTIME,"revoke update on sequence public.grade_id_seq from "+RUNTIME,"effective "+APPLICATION+" public.grade_id_seq UPDATE"},
+                {"create view public.sis_probe_view as select * from public.flyway_schema_history;grant select on public.sis_probe_view to "+RUNTIME,"drop view public.sis_probe_view","relation public.sis_probe_view "+RUNTIME+" SELECT"},
+                // functions, PostgreSQL's own objects, parameters and the remaining object types
+                {"create function public.sis_probe_definer() returns int language sql security definer as 'select 1'","drop function public.sis_probe_definer()","function public.sis_probe_definer() SECURITY DEFINER PUBLIC EXECUTE"},
+                {"alter function public.reject_grade_audit_mutation() security definer","alter function public.reject_grade_audit_mutation() security invoker","function public.reject_grade_audit_mutation() SECURITY DEFINER PUBLIC EXECUTE"},
+                {"grant execute on function pg_catalog.pg_read_file(text) to "+RUNTIME,"revoke execute on function pg_catalog.pg_read_file(text) from "+RUNTIME,"function pg_read_file(text) "+RUNTIME+" EXECUTE"},
+                {"grant execute on function pg_catalog.pg_read_file(text) to public","revoke execute on function pg_catalog.pg_read_file(text) from public","system function pg_read_file(text) PUBLIC EXECUTE"},
+                {"grant select on pg_catalog.pg_authid to "+RUNTIME,"revoke select on pg_catalog.pg_authid from "+RUNTIME,"relation pg_authid "+RUNTIME+" SELECT"},
+                {"grant select on pg_catalog.pg_authid to public","revoke select on pg_catalog.pg_authid from public","system relation pg_authid PUBLIC SELECT"},
+                {"grant select(rolpassword) on pg_catalog.pg_authid to public","revoke select(rolpassword) on pg_catalog.pg_authid from public","system column pg_authid.rolpassword PUBLIC SELECT"},
+                {"grant set on parameter session_replication_role to "+RUNTIME,"revoke set on parameter session_replication_role from "+RUNTIME,"parameter session_replication_role "+RUNTIME+" SET"},
+                {"grant set on parameter session_replication_role to public","revoke set on parameter session_replication_role from public","parameter session_replication_role PUBLIC SET"},
+                {"grant create on tablespace pg_default to public","revoke create on tablespace pg_default from public","tablespace pg_default PUBLIC CREATE"},
+                {"create type public.sis_probe_type as enum('x');grant usage on type public.sis_probe_type to "+RUNTIME,"drop type public.sis_probe_type","other-grant "+RUNTIME+" pg_type"},
+                {"select lo_create(990001);grant select on large object 990001 to public","select lo_unlink(990001)","large-object 990001 PUBLIC SELECT"},
+                {"create foreign data wrapper sis_probe_wrapper;grant usage on foreign data wrapper sis_probe_wrapper to public","drop foreign data wrapper sis_probe_wrapper","foreign-data-wrapper sis_probe_wrapper PUBLIC USAGE"},
+                // default privileges
+                {"alter default privileges for role "+OWNER+" in schema public grant select on tables to "+APPLICATION,"alter default privileges for role "+OWNER+" in schema public revoke select on tables from "+APPLICATION,"default-privileges "+OWNER},
+                {"alter default privileges for role "+OWNER+" grant insert on tables to public","alter default privileges for role "+OWNER+" revoke insert on tables from public","default-privileges "+OWNER}})
+            drifts.add(drift);
+        return drifts;
+    }
+    @Test void everyUnapprovedAuthorityIsRefusedInTheSessionOfEachLogin() throws Exception {
+        execute(admin,"create role sis_probe nologin");
+        try(var application=application();var migrator=migrator();var a=application.createStatement();var m=migrator.createStatement()) {
+            DatabaseAuthority.require(a,true);DatabaseAuthority.require(m,true);
+            var drifts=drifts(name(url));assertTrue(drifts.size()>90,"system roles included");
+            for(String[] drift:drifts) {
+                execute(admin,drift[0]);
+                try {
+                    var error=assertThrows(IllegalStateException.class,()->DatabaseAuthority.require(a,true),drift[0]);
+                    assertTrue(error.getMessage().contains(drift[2]),()->drift[0]+": "+error.getMessage());
+                    assertThrows(IllegalStateException.class,()->DatabaseAccounts.requireSchemaOwner(m,"SET ROLE "+OWNER,MIGRATOR),drift[0]);
+                    assertEquals(List.of(MIGRATOR),rows(migrator,"select current_user"),"refused before SET ROLE: "+drift[0]);
+                } finally {execute(admin,drift[1]);}
+                DatabaseAuthority.require(a,true); // the refusal came from this drift alone, and it is gone
+            }
+            for(String[] missing:new String[][]{ // V7 grants may be missing before the migration, never after it
+                    {"revoke delete on public.enrollment from "+RUNTIME,"grant delete on public.enrollment to "+RUNTIME,"relation public.enrollment "+RUNTIME+" DELETE"},
+                    {"revoke usage on schema public from "+RUNTIME,"grant usage on schema public to "+RUNTIME,"schema public "+RUNTIME+" USAGE"}}) {
+                execute(admin,missing[0]);
+                try {
+                    var error=assertThrows(IllegalStateException.class,()->DatabaseAuthority.require(a,true),missing[0]);
+                    assertTrue(error.getMessage().contains(missing[2]),()->missing[0]+": "+error.getMessage());
+                    DatabaseAuthority.require(m,false);
+                } finally {execute(admin,missing[1]);}
+            }
+            DatabaseAuthority.require(a,true);
+            DatabaseAccounts.requireSchemaOwner(m,"SET ROLE "+OWNER,MIGRATOR);assertEquals(List.of(OWNER),rows(migrator,"select current_user"));
+        } finally {execute(admin,"drop role sis_probe");}
+    }
     @Test void everyWrongIdentityOrRoleLeavesTheDatabaseEmptyAndTheApprovedSetupMigrates() throws Exception {
         substituteApplicationLoginIsRejectedBeforeMigration();
         substituteMigrationLoginIsRejectedBeforeMigration();

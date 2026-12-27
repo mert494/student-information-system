@@ -16,8 +16,9 @@ Karar yalnızca hesap tasarımını onaylar. Bu değişiklik güvenilir manifest
 | Flyway varsayılanları kalksın | `application-postgres.properties`: `SPRING_FLYWAY_USER` ve `SPRING_FLYWAY_PASSWORD` zorunlu |
 | Eksik veya aynı hesapta sistem açılmasın | `DatabaseAccounts`: bağlantı açılmadan önce dört değeri, iki adın farklı ve tam olarak `sis_app_runtime` ile `sis_s404_migrator` olduğunu denetler |
 | Hesapların özellikleri ve üyelikleri tam olsun | `DatabaseAccounts`: migration'dan önce iki hesabı da PostgreSQL'e sorar ([Arda'nın #120 incelemesi](https://github.com/mert494/student-information-system/pull/120#issuecomment-8103633420)) |
+| Grup rolleri, dolaylı üyelikler ve etkin yetkiler de denetlensin | `DatabaseAuthority`: dört rolün ve `PUBLIC`'in bütün yetkilerini onaylanan listeyle karşılaştırır ([Arda'nın F120-2 kararı](https://github.com/mert494/student-information-system/pull/120#issuecomment-8124078965), bölüm 1.1) |
 | `SET ROLE` gerçekten uygulansın | `MigrationLease`: migration'dan önce, aynı fiziksel bağlantıda PostgreSQL'e gerçek rolü sorar |
-| İki hesabın sınırı testlerle gösterilsin | `DatabaseAccountsPersistenceCheck` (5 test) ve `DatabaseAccountsTest` |
+| İki hesabın sınırı testlerle gösterilsin | `DatabaseAccountsPersistenceCheck` (8 test) ve `DatabaseAccountsTest` |
 | Uygulama hesabı kontrollü kaynağa eklensin | `DemoAdminV7Fixture`. Asıl manifest değişmedi (bölüm 4) |
 
 Migration öncesinde şunlar da reddedilir:
@@ -26,7 +27,30 @@ Migration öncesinde şunlar da reddedilir:
 - İki hesaptan biri superuser veya başka bir yönetici yetkisine sahip, `INHERIT` durumu yanlış ya da kendine özel rol ayarı veya bağlantı sınırı var.
 - İki hesaptan birinin onaylanan tek üyeliği eksik, fazladan bir üyeliği var ya da `INHERIT`, `SET`, `ADMIN` seçenekleri farklı.
 
-Hata mesajları yalnızca ayarın adını yazar, değerini yazmaz.
+- `spring.flyway.enabled=false`. PostgreSQL içindeki denetimler migration ile birlikte çalıştığı için Flyway kapatılırsa atlanırdı.
+
+Hata mesajları ayarın, rolün, nesnenin ve yetkinin adını yazar; ayar değerlerini ve parolaları yazmaz.
+
+### 1.1 Etkin yetki denetimi (F120-2)
+
+`DatabaseAuthority`, PostgreSQL kataloglarını tek sorguyla okur ve sonucu koddaki onaylı listeyle karşılaştırır. Listede olmayan veya çözülemeyen her satır ve eksik olan her zorunlu satır başlangıcı durdurur.
+
+| Alan | Neye bakılıyor? |
+| --- | --- |
+| Rol özellikleri | İki hesap ve iki grup rolü: `LOGIN`, `INHERIT`, `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION`, `BYPASSRLS`, bağlantı sınırı, role özel ayarlar |
+| Üyelikler | Bu dört rolün üye veya üst rol olduğu bütün satırlar, `INHERIT`, `SET` ve `ADMIN` ile birlikte. Zincirle ulaşılan roller ve `pg_read_all_data` gibi sistem rolleri de dahil |
+| Yetkiler | Veritabanı, şema, tablo, sütun, sequence, fonksiyon, parametre, tablespace, foreign server ve large object. Dört rol ve `PUBLIC` için, `GRANT OPTION` ile birlikte |
+| Etkin yetki | İki hesabın veritabanı, şema, tablo ve sequence üzerinde gerçekten yapabildikleri; cevabı PostgreSQL verir |
+| Sahiplik | Uygulama tablolarının ve şemalarının sahibi yalnızca `sis_s404_schema_owner`; diğer üç rol hiçbir şeyin sahibi olamaz |
+| Varsayılan yetkiler | `ALTER DEFAULT PRIVILEGES` kaydı olmamalı |
+| PostgreSQL'in kendi nesneleri | `PUBLIC`'e kurulumdan sonra verilen yetkiler, örneğin `pg_read_file` veya `pg_authid` |
+
+Denetim iki kez yapılır:
+
+1. **Migration'dan önce:** lease alındıktan sonra, `SET ROLE` çalışmadan, migration oturumunda. V1–V7'nin yetkileri henüz olmayabilir; fazlası reddedilir.
+2. **Migration'dan sonra:** uygulama hesabıyla, bağlantı havuzu açılmadan. Liste tam eşleşmelidir.
+
+Bu katalogları her hesap okuyabildiği için ek yetki verilmedi.
 
 ## 2. Hesapların kurulması
 
@@ -34,7 +58,7 @@ Hesapları tek dosya kurar: [`scripts/sis_database_accounts.sql`](../../scripts/
 
 - Parolaları ortam değişkeninden okur: `SIS_APP_RUNTIME_PASSWORD`, `SIS_MIGRATION_PASSWORD`. İkisi boş veya aynı olamaz.
 - Yalnızca yeni ve boş bir veritabanında çalışır. İçinde nesne varsa hiçbir şeyi değiştirmeden durur.
-- Roller önceden farklı yetkilerle kurulmuşsa işlemi geri alır.
+- Roller önceden farklı yetkilerle kurulmuşsa veya başka bir rol bu dört rolden birine üyeyse işlemi geri alır.
 - `postgres` ve `template1` üzerindeki `PUBLIC` yetkilerini de kaldırır. **Bu yüzden mevcut veya paylaşılan bir sunucuda çalıştırılmaz.**
 
 ## 3. Bilinmesi gerekenler
@@ -42,13 +66,18 @@ Hesapları tek dosya kurar: [`scripts/sis_database_accounts.sql`](../../scripts/
 - **Eski volume'lar bu sürümle açılmaz.** Compose dosyayı yalnızca yeni volume'da çalıştırır. Tek hesapla kurulmuş bir veritabanında uygulama giriş yapamaz ve durur; veriye dokunmaz. Dönüştürme ayrı bir iştir ve yapılmadı.
 - **Komut satırı aracı (operatör) da** iki hesabı ister, çünkü aynı profili kullanır.
 - **Testler iki ayrı bağlantı kullanır.** Uygulama CI testlerinde `sis_app_runtime` ile açılır. Geçici sunucunun superuser hesabı yalnızca test verisini, test trigger'larını ve migration geçmişini okumak içindir.
-- **Açılış denetimi yalnızca iki hesabın doğrudan üyeliklerine bakar.** Grup rollerinin (`sis_grade_runtime`, `sis_s404_schema_owner`) kendi özelliklerini ve üyeliklerini kurulum dosyası denetler.
+- **Yeni bir migration yetki verirse** `DatabaseAuthority` içindeki liste de aynı değişiklikte güncellenir. Güncellenmezse uygulama migration'dan sonra açılmaz.
+- **Elle verilen her yetki yeniden başlatmayı durdurur.** Dört rol dışındaki rollere verilen yetkiler, örneğin `sis_s404_coordinator`, bu denetimin dışındadır; onları #101 manifesti denetler.
+- **Denetim yalnızca başlangıçta çalışır.** Uygulama açıkken yapılan bir değişiklik bir sonraki başlatmada yakalanır.
+- **Aynı sunucudaki başka veritabanlarına bakılmaz;** yalnızca `postgres`, `template0` ve `template1` denetlenir. Sunucuyu yalnızca SIS kullanır (bölüm 2). Veritabanının tamamına konan ayarlar da (`ALTER DATABASE … SET`) kapsam dışıdır.
 - **Sunucu kimliği denetimi:** `s404_resource_witness.py` PostgreSQL'de tek mount kabul eder. Compose kurulum dosyasını ikinci bir mount olarak bağladığı için gerçek hedefte override dosyasına `configs: !reset []` ve `ports: !reset []` yazılır; hesaplar backend açılmadan önce `psql` ile elle kurulur. Bu yol geçici bir Compose projesinde denendi: tek mount, yayımlanan port yok, uygulama açıldı.
 - #118'deki hosted workflow `84f42c6`'ya sabittir. Aday SHA değişirse workflow'daki SHA ve incelemesi de yenilenir.
 
 ## 4. Aday manifest
 
 Asıl `security-metadata-v2.txt` ve `.sha256` **değişmedi**; digest hâlâ `239b176d…b8e5b`.
+
+Kontrollü fixture artık kurulum dosyası gibi `postgres` ve `template1` üzerindeki `PUBLIC` yetkilerini de kaldırır. Bu değişiklik ne asıl manifesti ne de aşağıdaki adayı etkiler.
 
 Kontrollü fixture, yalnızca derleme klasörüne bir aday yazar. Aday, boş ve geçici iki ayrı sunucuda aynı çıktı: `2bdc42717f71e611f64ea95f3c35fe344e8036f1cfb8294d043612993e55585c`. Asıl manifestten farkı tam üç satır, eksik satır yok:
 
@@ -64,7 +93,7 @@ Bu değer onaylanmış bir digest değildir. Onay gelene kadar mevcut denetim, `
 
 ## 5. Test sonuçları
 
-Bu bölüm ilk adayın sonuçlarıdır; kod commit'i `cef2fd6614285d9fed1353e6b16aa9155cec5838`. Tam ad, özellik ve üyelik denetimini Mert/Codex hazırladı ([yama](https://github.com/mert494/student-information-system/pull/120#issuecomment-8104410569)); o sürümün sonuçları [PR #120](https://github.com/mert494/student-information-system/pull/120)'dedir. Hepsi yerelde, WSL2 Ubuntu 24.04, JDK 21 ve geçici PostgreSQL 18.7 ile çalıştı. Veriler sentetiktir.
+Bu bölüm ilk adayın sonuçlarıdır; kod commit'i `cef2fd6614285d9fed1353e6b16aa9155cec5838`. Tam ad, özellik ve üyelik denetimini Mert/Codex hazırladı ([yama](https://github.com/mert494/student-information-system/pull/120#issuecomment-8104410569)); o sürümün ve F120-2 denetiminin sonuçları [PR #120](https://github.com/mert494/student-information-system/pull/120)'dedir. Hepsi yerelde, WSL2 Ubuntu 24.04, JDK 21 ve geçici PostgreSQL 18.7 ile çalıştı. Veriler sentetiktir.
 
 | Kontrol | Sonuç |
 | --- | --- |
@@ -89,6 +118,9 @@ Yeni PostgreSQL testlerinin kapsamı:
 | Onaylanan yetkiler | Rol özellikleri, üyelik seçenekleri ve veritabanı yetkileri tam eşleşiyor |
 | Uygulama hesabının sınırı | DDL, geçici tablo, migration geçmişi, not denetim kaydını değiştirme ve diğer rollere geçiş reddediliyor |
 | Migration hesabının sınırı | `SET ROLE` olmadan hiçbir işlem yapamıyor; yalnızca şema sahibi rolüne geçebiliyor |
+| Dolaylı yetkiyle başlangıç (F120-2) | `sis_grade_runtime` için `pg_read_all_data`, superuser yapılan `sis_s404_schema_owner`, zincirle gelen `pg_write_all_data` ve `PUBLIC` için `TEMP`: uygulama açılmıyor, veritabanı boş kalıyor. Hepsi geri alınınca V1–V7 çalışıyor |
+| Migration'dan sonra değişen yetki (F120-2) | Fazla veya eksik yetkiyle yeniden başlatma reddediliyor. `sis_s404_coordinator` yetkileri ve lease koruması varken uygulama açılıyor |
+| Onaylı listenin dışındaki yetkiler (F120-2) | 90'dan fazla değişikliğin her biri iki hesabın oturumunda da reddediliyor; migration tarafında `SET ROLE` çalışmadan |
 | Yanlış kurulum | Dokuz yanlış ayarın hepsi reddediliyor, veritabanı boş kalıyor. Doğru ayar aynı veritabanında çalışıyor |
 
 ## 6. Sıradaki adımlar

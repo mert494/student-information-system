@@ -49,7 +49,8 @@ DO $$ BEGIN
         FROM pg_roles WHERE rolname IN ('sis_app_runtime','sis_grade_runtime','sis_s404_migrator','sis_s404_schema_owner'))
         IS DISTINCT FROM ARRAY['sis_app_runtime t t f f f f f -1 -','sis_grade_runtime f t f f f f f -1 -','sis_s404_migrator t f f f f f f -1 -','sis_s404_schema_owner f t f f f f f -1 -']
     OR (SELECT array_agg(concat_ws(' ',member::regrole,roleid::regrole,inherit_option,set_option,admin_option) ORDER BY member::regrole::text COLLATE "C",roleid)
-        FROM pg_auth_members WHERE member IN ('sis_app_runtime'::regrole,'sis_grade_runtime'::regrole,'sis_s404_migrator'::regrole,'sis_s404_schema_owner'::regrole))
+        FROM pg_auth_members WHERE member IN ('sis_app_runtime'::regrole,'sis_grade_runtime'::regrole,'sis_s404_migrator'::regrole,'sis_s404_schema_owner'::regrole)
+            OR roleid IN ('sis_app_runtime'::regrole,'sis_grade_runtime'::regrole,'sis_s404_migrator'::regrole,'sis_s404_schema_owner'::regrole))
         IS DISTINCT FROM ARRAY['sis_app_runtime sis_grade_runtime t t f','sis_s404_migrator sis_s404_schema_owner f t f'] THEN
         RAISE EXCEPTION 'The SIS roles differ from the approved attributes or memberships';
     END IF;

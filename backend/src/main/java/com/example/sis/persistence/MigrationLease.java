@@ -30,8 +30,10 @@ public class MigrationLease {
 
     @Bean FlywayMigrationStrategy migrationLeaseStrategy(ObjectProvider<DataSource> application,Environment environment) {
         return flyway->{
-            DatabaseAccounts.requireApplicationLogin(application.getObject(),environment.getRequiredProperty("spring.datasource.username"));
+            String login=environment.getRequiredProperty("spring.datasource.username");
+            DatabaseAccounts.requireApplicationLogin(application.getObject(),login,false);
             migrate(flyway,environment.getRequiredProperty("spring.flyway.user"));
+            DatabaseAccounts.requireApplicationLogin(application.getObject(),login,true); // the pool opens only after this
         };
     }
 
