@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document | Browser end-to-end scenarios: test IDs, preconditions, steps and acceptance criteria |
-| Version | Draft 0.10, 2026-12-27 |
+| Version | Draft 0.11, 2026-12-27 |
 | Author | Ahmet Serdar Erünsal (QA, `ahmetserdar41`) |
 | Related issue | #64 (S3-13 continues in Sprint 4 as S4-05). A dedicated Sprint 4 E2E issue: [TODO] |
 | Source baseline | `develop` `f50d76f5a98f377ad9b59b017d9c3d3f20a5ca69` (tree `1fabfd8`); UI texts, routes and API codes below were read from this commit |
@@ -32,7 +32,7 @@ This document fixes, for each of the 15 E2E scenarios listed in §5 (E2E-01…E2
 | --- | --- |
 | G-01 Final SHA | Acceptance evidence comes from a hosted CI run on the final head SHA (and its tested merge SHA). Local runs are diagnostic only. |
 | G-02 No skips | The accepted suite contains no `test.skip`, `test.fixme`, `test.fail` or conditional skip. A skipped case counts as NOT RUN, never as PASS. (Related: the partial-skip CI gap found in the #77 review.) |
-| G-03 No retry passes | `retries: 0` for acceptance runs. A case that passes only on retry is reported as FLAKY and is not PASS. |
+| G-03 No retry passes | `retries: 0` for acceptance runs. A case that passes only on retry is reported as FLAKY and is not PASS. Retries may be used only in diagnostic (non-acceptance) runs; those runs are never acceptance evidence. |
 | G-04 Independent proof | Every case that changes data also checks the result outside the UI, through the API with the session's own token (captured from the login response, never from web storage). Every negative case checks both the UI message **and** that nothing was stored. |
 | G-05 Isolation | Each case creates its own data with a unique per-run suffix (for example the run ID). No case depends on another case's data or order. |
 | G-06 No fixed sleeps | Waits only on visible UI state, network responses or role/text locators. No `waitForTimeout`. |
@@ -368,3 +368,4 @@ PASS for E2E-15: all six cases in one run with `retries: 0`, no skips, the `--su
 | Draft 0.8 | 2026-12-26 | E2E-02-c Deferred decision linked to the PO record on GitHub (#52 comment 8046483225), replacing [TODO]; deferred scope extended with the PO list (multiple assessment records, weighted averages, enrollment cancellation and re-enrollment); F-08/F-11 rows cite the PO rule that they keep their original description; new §5.4 lists the hosted browser evidence checks H-01…H-09 for #118; §7 item 5 and G-08 no longer expect an HTML report. |
 | Draft 0.9 | 2026-12-26 | Requested by Mert: §5.2 keeps API/DB (local), API/DB (hosted CI), Browser (QA copy), Browser (hosted) and PO acceptance in separate columns; hosted CI is labelled as the job result only; PO acceptance is "Not given" for every row; acceptance rule stated per row. |
 | Draft 0.10 | 2026-12-27 | Requested by the PO ([#119 comment 8105909585](https://github.com/mert494/student-information-system/pull/119#issuecomment-8105909585)): §1 and §2 now give 15 scenarios and the E2E-15 ID; §7 names E2E-15 in the P1 exit criterion. No result changed: hosted browser stays NOT RUN, PO acceptance stays Not given. |
+| Draft 0.11 | 2026-12-27 | Requested by the PO ([#119 comment 8121405434](https://github.com/mert494/student-information-system/pull/119#issuecomment-8121405434)): G-03 now says that retries are allowed only in diagnostic runs and are never acceptance evidence; the work plan §13 says the same. No result changed: hosted browser stays NOT RUN and final PO acceptance stays Not given. |

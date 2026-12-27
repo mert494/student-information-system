@@ -1,6 +1,6 @@
 # Sprint 4 QA Work Plan: Automated Integration and End-to-End Test Report
 
-**Version:** Draft 0.3, 2026-12-27 (Draft 0.2: 2026-12-27; Draft 0.1: 2026-12-15)
+**Version:** Draft 0.4, 2026-12-27 (Draft 0.3 and 0.2: 2026-12-27; Draft 0.1: 2026-12-15)
 **Author:** Ahmet (`ahmetserdar41`), independent QA
 **Status:** Two parts with different status. §1.1 records the product scope the PO has already approved; this plan does not change it. Everything else (QA activities, estimates, entry and exit criteria) is a proposal for team review and is not approved. Tool choice and CI changes need Arda's (architecture) and Barış's (DevOps) decisions.
 **Related Issue:** [TODO] (no Sprint 4 issue exists yet)
@@ -121,9 +121,9 @@ Concurrent scenarios (T-05-07, T-05-08: parallel requests for the last seat) sta
 | --- | --- | --- | --- |
 | F-06 | Focus goes to `<body>` after an invalid submit; no field-level `aria-invalid` | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | E2E and axe check; becomes a regression test when fixed |
 | F-07 | Old success message stays next to a new 409; offering list not refreshed after enrolling | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | E2E-07/08 assert the current behaviour and flip to the fixed behaviour with the fix PR |
-| F-08 | One generic 409 text; "full" and "closed" cannot be told apart | MINOR, Open; accepted by the PO as a tracked finding | Needs a product and API decision (Nurefşan, Arda) before a test can expect a different text |
+| F-08 | One generic 409 text; "full" and "closed" cannot be told apart | MINOR, Open; accepted by the PO as a tracked finding | Stays a tracked finding; no new PO decision is needed for this documentation delivery. E2E asserts the current single 409 text. |
 | F-09 | Session bar wider than the viewport at 320 px | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | E2E-14 |
-| F-11 | Login label says e-mail, but only the username works | MINOR, Open; accepted by the PO as a tracked finding | E2E-02 variant; needs a PO decision (accept e-mail or change the label) |
+| F-11 | Login label says e-mail, but only the username works | MINOR, Open; accepted by the PO as a tracked finding | Stays a tracked finding; no new PO decision is needed for this documentation delivery. An E2E-02 variant asserts the current behaviour (username only). |
 | F-12 | Mixed English UI text; IDs instead of course codes in offering lists | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | Text check in E2E; list of strings for Azra |
 | F-01 | Profiles other than `default`/`postgres` fail at startup | MINOR, Open; as recorded in the Sprint 3 QA report (no separate PO acceptance cited here) | One unit or startup test if the team fixes it; otherwise stays a documented limitation |
 
@@ -176,7 +176,7 @@ Estimates are QA person-hours and do not include waiting for decisions.
 | W3 | E2E harness: local stack script, data setup, first green test | 10 h | W2; operator CLI usable in CI |
 | W4 | CI job proposal and review with Barış | 4 h (QA side) | W3; Barış implements |
 | W5 | E2E scenarios E2E-01…E2E-14 | 16 h | W3 |
-| W6 | MINOR findings and NOT RUN checks | 10 h | W3; PO and Arda decisions for F-08 and F-11 |
+| W6 | MINOR findings and NOT RUN checks | 10 h | W3 (F-08 and F-11 are tracked findings; no new decision needed) |
 | W7 | Accessibility: axe in E2E, manual NVDA run | 6 h | W5 |
 | W8 | F-04 hosted negative runs | 5 h | Mert's authorization |
 | W9 | Final matrix and E2E test report | 8 h | All above |
@@ -195,7 +195,7 @@ Estimates are QA person-hours and do not include waiting for decisions.
 | Non-interactive operator CLI mode for CI (passwords from environment, not echoed) | Mert or backend owner, approved by Arda | W3 data setup |
 | Whether `vite preview` carries the `/api/v1` proxy, or a reverse proxy is needed | Arda, Barış | W3 |
 | Throwaway PRs for F-04 | Mert | W8 |
-| Product decisions on F-08 and F-11 | Nurefşan | W6 |
+| F-08 and F-11 tracked-finding status, already recorded ([#52 comment 8046483225](https://github.com/mert494/student-information-system/issues/52#issuecomment-8046483225)); no new decision needed | Nurefşan | W6 |
 | Windows machine with NVDA | Ahmet | W7 |
 | Sprint 4 issue(s) for this work | Mert | Traceability |
 
@@ -221,7 +221,7 @@ Estimates are QA person-hours and do not include waiting for decisions.
 | Risk | Effect | Mitigation |
 | --- | --- | --- |
 | Maven Central or npm rate limits (HTTP 429) | Red CI without a code failure; delays | Dependency cache; record infrastructure failures separately from test failures |
-| Flaky E2E tests (timing) | False failures; lost trust | Web-first assertions, no fixed sleeps, one retry in CI only with the retry reported |
+| Flaky E2E tests (timing) | False failures; lost trust | Web-first assertions, no fixed sleeps. Retries only in diagnostic (non-acceptance) runs, always reported. Acceptance runs use `retries: 0` (scenario specification G-03); a case that passes only on retry is FLAKY and never counted as PASS. |
 | CI time grows | Slower PR feedback | Chromium only on PRs; restart and Firefox runs nightly or manual |
 | Late tool or CI decisions | W3–W5 move to the end of the sprint | Decisions requested on day 1; spike results attached |
 | Sprint 4 product changes touch the same screens | Scenarios need rework | Stable selectors (roles and labels, which also checks accessibility) |
