@@ -127,7 +127,7 @@ Bu 12 bulgu içinde acil güvenlik düzeltmesi veya ciddi ürün hatası bulmad�
 
 ### Hazırlanan düzeltmeler (27 Aralık)
 
-Mert/Codex altı yama grubu [paylaştı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8107967354). Yamalar henüz hiçbir PR'da değil; Arda ve Ahmet'in incelemesi bekleniyor. **Sonar'da kapanan bulgu yok:** 21 bulgu OPEN, Quality Gate **FAIL**.
+Mert/Codex altı yama grubu [paylaştı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8107967354). Bu bölümdeki tablo o devir anını gösterir; bugünkü durum aşağıda, "`148f648` ara analizi ve `02d3a9fc` kararı" başlığında. **`84f42c6` için sonuç değişmedi:** 21 bulgu, Quality Gate **FAIL**.
 
 | Grup | İçerik | Kapatması beklenen bulgu | İnceleyen |
 | --- | --- | --- | --- |
@@ -138,13 +138,49 @@ Mert/Codex altı yama grubu [paylaştı](https://github.com/mert494/student-info
 | 05 | `type="submit"` | 3 eski | Ahmet |
 | 06 | Çerez ve bearer sınırı testi | Yok; `java:S4502` açık kalır | Arda, Ahmet |
 
-**Barış'ın denetimi:** Altı yamanın SHA-256 değeri yorumdakiyle aynı. Hepsi #120'nin `405a49de31ef53df4eb2eca3df31e90a1ed39d96` HEAD'ine tek tek ve birlikte çakışmadan uygulanıyor. Bulgu kimlikleri dökümle eşleşiyor: 17 bulgu için yama var, 4 bulgu açık. Yamalı kaynakta test ve Sonar analizi **NOT RUN**; Mert'in test sonuçları kendi yorumunda.
+**Barış'ın denetimi:** Altı yamanın SHA-256 değeri yorumdakiyle aynı. Hepsi #120'nin `405a49de31ef53df4eb2eca3df31e90a1ed39d96` HEAD'ine tek tek ve birlikte çakışmadan uygulanıyor. Bulgu kimlikleri dökümle eşleşiyor: 17 bulgu için yama var, 4 bulgu açık. Devir anında yamalı kaynakta test ve Sonar analizi çalıştırılmamıştı; sonradan `148f648` üzerinde yapıldı.
 
-**Yaması olmayan 4 bulgu:**
+**Devir anında yaması olmayan 4 bulgu:**
 
-- `java:S2077`, `DemoAdminV7Locks.java:18` (`02d3a9fc…`): **yeni kod sayıldığı için, açık kaldıkça coverage %80'e çıksa da backend Quality Gate FAIL kalır.** Karar Arda'nın. Denenebilecek bir yol: rol adını SQL metnine eklemek yerine `set_config('role', ?, true)` ile parametre olarak vermek. PostgreSQL 18.7'de `psql` ile denendi; Java kodunda ve Sonar'da denenmedi.
+- `java:S2077`, `DemoAdminV7Locks.java:18` (`02d3a9fc…`): **yeni kod sayıldığı için, açık kaldıkça coverage %80'e çıksa da backend Quality Gate FAIL kalır.** Düzeltmesi sonradan #121 olarak açıldı; ayrıntı aşağıda.
 - `java:S4502`, `AuthenticationSecurity.java:32`: eski kod, Arda'nın kararı.
 - `css:S4656`, `auth.css:70,71`: eski kod. Düzeltmesi #84'te, o PR bu kapanışın dışında.
+
+### `148f648` ara analizi ve `02d3a9fc` kararı (27 Aralık)
+
+**Ara analiz.** Yamaları içeren inceleme adayı `148f6487ac01c039df4509a630385977ea53448f` [ölçüldü](https://github.com/mert494/student-information-system/pull/91#issuecomment-8119691230): önceki 21 bulgunun 17'si giderildi, #120'nin testinde 2 yeni bulgu çıktı. Frontend kapısı PASS, backend kapısı **FAIL**; tek neden 3 yeni bulgu. Bu aday nihai sürüm değildir.
+
+**Karar.** Arda, rolü `select set_config('role', :role, true)` ile geri yüklemeyi [mimari yön olarak kabul etti](https://github.com/mert494/student-information-system/pull/91#issuecomment-8124080587) ve altı doğrulama istedi. Bu, exact-HEAD onayı veya bulgunun kapandığı beyanı değildir. Düzeltme Mert/Codex'in [#121](https://github.com/mert494/student-information-system/pull/121) PR'ında: `ee57ba1ab4ead4ca8705ce7b47a6fa146ce4e449`, ürün kodunda tek satır. Aşağıdaki durumlar Barış'ın değerlendirmesidir; kabul kararı Arda'nındır.
+
+| Arda'nın istediği | Durum | Dayanak |
+| --- | --- | --- |
+| 1. Java/JDBC ile gerçek PostgreSQL 18.7 | Karşılandı | `DemoAdminV7RoleRestoreCheck` 8/8: Mert, Ahmet (Windows) ve Barış (Linux) ayrı ayrı çalıştırdı |
+| 2. Normal, tırnaklı, boşluklu, SQL'e benzeyen ve üyelik dışı rol | Karşılandı | Aynı test; üyelik dışı rol `42501` ile reddediliyor |
+| 3. Önceki rolün kaydı, COMMIT ve ROLLBACK | Karşılandı | Aynı test |
+| 4. Yetkisiz geçişin reddi, yeni üyelik olmaması | Karşılandı | Aynı test; Barış'ın yerel denemesinde provisioning öncesi ve sonrası üyelikler aynı |
+| 5. E6 lease, 12 kilit, provisioning ve hata yolları | **Kısmen** | Kilitler, provisioning ve rollback geçti. Yeni iki hesapla lease ve provisioning birlikte kanıtlanmadı: güvenlik testleri 78/79 **FAIL** (F120-1) |
+| 6. Tam kaynakta Sonar analizi | **Deneme yapıldı** | Bulgu `ee57ba1` üzerinde kapandı; resmî projede nihai SHA ile tekrarlanacak |
+
+**Onaylı rol şartı.** `DemoAdminV7Locks.acquire` rol adını kendisi denetlemiyor; denetimi aynı transaction içinde `DemoAdminV7Guard` yapıyor, hem kilitlerden önce hem de rol geri yüklendikten sonra. #121'de bunu provisioning yolunda gösteren test yok. Barış geçici bir kopyada denedi, 13/13 PASS:
+
+| Deneme | Sonuç |
+| --- | --- |
+| Provisioning onaysız bir rolle başlıyor | Kilitlerden önce reddedildi, kayıt yazılmadı |
+| Rol ilk denetimden sonra değişiyor, `acquire` onaysız rolü geri yüklüyor (iki farklı rol) | İkinci denetim reddetti, kayıt yazılmadı |
+| Boş değer, var olmayan rol, sonuna SQL eklenmiş ad | PostgreSQL reddetti (`22023`) |
+| Üyesi olunmayan rol | PostgreSQL reddetti (`42501`) |
+| `none` | **Kabul edildi**, oturum hesabına döndü. Bu ad PostgreSQL'de ayrılmış olduğundan `current_user` değeri olamaz; yani `acquire` bunu üretemez |
+
+Arda'dan beklenen: denetimin yalnızca `DemoAdminV7Guard` içinde olması yeterli mi, yoksa `acquire` da onaylı rolü ayrıca denetlesin mi? İlk iki denemenin #121'e test olarak eklenmesi önerilir.
+
+**Sonar denemesi.** Resmî `sis-backend` projesine değil, ayrı kontrol projesine yazıldı. Kontrol projesinde `02d3a9fc` bulgusunun karşılığı `591ee12d-9f9e-431a-8e55-2a90de52f67c`.
+
+| Kaynak | `DemoAdminV7Locks.java` | Yeni bulgu | Kontrol projesinde kapı |
+| --- | --- | --- | --- |
+| `ee57ba1` (tam SHA) | Bulgu CLOSED/FIXED | 2 (`java:S5783`, #120'nin testi) | FAIL |
+| `ee57ba1` + #120'deki `0f9bde6` test düzeltmesi (yayımlanmamış birleşim) | CLOSED/FIXED | 0 | OK |
+
+İkinci satır **nihai PASS değildir**: kaynak yayımlanmış bir SHA değil, coverage verisi `148f648` analizinden geliyor ve 78/79 FAIL olan güvenlik testlerini içeriyor, kontrol projesinin yeni kod başlangıcı da farklı. Yalnızca, bu iki düzeltme birleşince backend'de yeni bulgu kalmadığını gösterir. Resmî kayıtta `02d3a9fc` hâlâ OPEN.
 
 ### Teknik borç: coverage
 
@@ -162,7 +198,7 @@ Mert'in kararıyla teknik borç olarak kaydedildi. Güvenlik düzeltmelerinden s
 ### Sınıflandırmanın sınırları
 
 - Kod okunarak yapıldı; sızma testi yapılmadı. "Düşük" demek, bulgunun kapatıldığı anlamına gelmez.
-- Sonar'da hiçbir bulgu kapatılmadı veya "kabul edildi" olarak işaretlenmedi. Uygulama kodu değişmedi.
+- Sonar'da hiçbir bulgu elle kapatılmadı veya "kabul edildi" olarak işaretlenmedi. Bu PR uygulama kodunu değiştirmez.
 - Sonuçlar yalnızca `84f42c6` için geçerlidir. Aday SHA değişirse SonarQube analizi ve etkilenen Docker kontrolleri yeni kaynakta tekrarlanır. Yeni nihai SHA henüz seçilmedi. [Daha önce bildirilen](https://github.com/mert494/student-information-system/pull/91#issuecomment-8100740920) yerel aday `66c2965` yayımlanmadı ve ölçülmedi; içerdiği #84, #85 ve #97 [bu kapanışın dışında](https://github.com/mert494/student-information-system/pull/117#issuecomment-8103566036).
 
 ## 6. Docker derlemesi
