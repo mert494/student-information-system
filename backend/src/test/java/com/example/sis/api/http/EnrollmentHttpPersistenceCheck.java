@@ -44,7 +44,7 @@ class EnrollmentHttpPersistenceCheck {
     @BeforeAll static void start() throws Exception {
         assertNotNull(System.getenv("SIS_AUTH_JWT_SECRET_BASE64"));
         db=PostgresApplicationFixture.open("SIS_ENROLLMENT_HTTP_URL","sis_enrollment_http_");
-        web=new SpringApplicationBuilder(SisFoundationApplication.class).run("--spring.profiles.active=postgres",
+        web=com.example.sis.persistence.PostgresTestAccounts.application(SisFoundationApplication.class).run("--spring.profiles.active=postgres",
                 "--sis.auth.enabled=true","--spring.datasource.url="+System.getenv("SIS_ENROLLMENT_HTTP_URL"),"--server.port=0");
         base="http://127.0.0.1:"+((WebServerApplicationContext)web).getWebServer().getPort();
         client=HttpClient.newHttpClient();
@@ -216,15 +216,15 @@ class EnrollmentHttpPersistenceCheck {
     @Test void deferredCommitFailureNeverReturns201AndLeavesNoEnrollment() throws Exception {
         Actor admin=account(AccountRole.ADMIN,null);Actor actor=account(AccountRole.STUDENT,student());Long offering=offering(admin,1);
         String name="reject_enrollment_http_"+token();
-        db.jdbc().sql("create function public."+name+"() returns trigger language plpgsql as $$ begin if NEW.course_offering_id="+offering+
+        com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_ENROLLMENT_HTTP_URL")).sql("create function public."+name+"() returns trigger language plpgsql as $$ begin if NEW.course_offering_id="+offering+
                 " then raise exception 'synthetic commit failure' using errcode='23514'; end if; return NEW; end; $$").update();
         try {
-            db.jdbc().sql("create constraint trigger "+name+" after insert on public.enrollment deferrable initially deferred for each row execute function public."+name+"()").update();
+            com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_ENROLLMENT_HTTP_URL")).sql("create constraint trigger "+name+" after insert on public.enrollment deferrable initially deferred for each row execute function public."+name+"()").update();
             try {
                 var response=request("POST","/api/v1/enrollments",body(offering),actor);assertEquals(500,response.statusCode());
                 assertFalse(response.body().contains("synthetic commit failure"));assertFalse(response.body().contains("jdbc:"));
                 assertEquals(0,count(offering),"Real commit failure must roll back, not become a successful HTTP response");
-            } finally {db.jdbc().sql("drop trigger "+name+" on public.enrollment").update();}
-        } finally {db.jdbc().sql("drop function public."+name+"()").update();}
+            } finally {com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_ENROLLMENT_HTTP_URL")).sql("drop trigger "+name+" on public.enrollment").update();}
+        } finally {com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_ENROLLMENT_HTTP_URL")).sql("drop function public."+name+"()").update();}
     }
 }

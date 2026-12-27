@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 
 NS = {'m': 'http://maven.apache.org/POM/4.0.0'}
 CONTRACT = Path(__file__).with_name('postgres_ci_inventory.json')
+ACCOUNTS = Path(__file__).with_name('sis_database_accounts.sql')
 
 def snapshot_definitions(contract, snapshot):
     selected=contract['snapshots'][snapshot]
@@ -189,12 +190,19 @@ def execute(root, profile, definition, out, env):
     sensitive = [env.get(name, '') for name in ('PGPASSWORD', 'PGUSER', 'SPRING_DATASOURCE_PASSWORD', 'SIS_AUTH_JWT_SECRET_BASE64')]
     def write(name, value):
         (out / name).write_text(sanitize(value, sensitive, root), encoding='utf-8')
-    def sql(query, timeout=10):
+    def sql(query, timeout=10, port=None, database=None):
         completed = subprocess.run(['psql', '-X', '-v', 'ON_ERROR_STOP=1', '-At', '-c', query],
-                                   env=env, capture_output=True, text=True, timeout=timeout)
+                                   env={**env, 'PGPORT': port or env['PGPORT'], 'PGDATABASE': database or env['PGDATABASE']},
+                                   capture_output=True, text=True, timeout=timeout)
         if completed.returncode:
             raise RuntimeError('SQL failed: ' + sanitize(completed.stderr, sensitive, root))
         return completed.stdout
+    def provision(database, port, passwords):
+        """S4-04: the two approved logins, created by the SQL that Compose uses. Passwords stay in the environment."""
+        completed = subprocess.run(['psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-f', '-'], input=ACCOUNTS.read_text(encoding='utf-8'),
+                                   env={**env, **passwords, 'PGPORT': port, 'PGDATABASE': database}, capture_output=True, text=True, timeout=30)
+        if completed.returncode:
+            raise RuntimeError('Database account setup failed: ' + sanitize(completed.stderr, sensitive, root))
     try:
         if not env.get('PGUSER') or not env.get('PGPASSWORD'):
             raise ValueError('Dedicated disposable CI PostgreSQL credentials are required')
@@ -202,25 +210,52 @@ def execute(root, profile, definition, out, env):
             raise ValueError('Only the isolated loopback CI service is allowed')
         if not env.get('PGPORT', '').isdigit() or not 1 <= int(env['PGPORT']) <= 65535:
             raise ValueError('Explicit valid PostgreSQL TCP port is required')
-        write('readiness.log', wait_ready(sql))
-        write('postgres-version.log', sql('select version(); show server_encoding; show timezone;'))
         databases = [prefix + secrets.token_hex(6) for prefix in definition['databases']]
-        for database in databases:
-            sql("CREATE DATABASE " + database + " ENCODING 'UTF8' TEMPLATE template0")
+        # The start guard accepts one SIS database per server, so every declared database gets a disposable server of its own.
+        ports = (env.get('SIS_CI_POSTGRES_PORTS') or env['PGPORT']).split(',')
+        if ports[0] != env['PGPORT'] or len(set(ports)) != len(ports) or not all(re.fullmatch('[1-9][0-9]{0,4}', port) and int(port) <= 65535 for port in ports):
+            raise ValueError('SIS_CI_POSTGRES_PORTS must name different valid ports, PGPORT first')
+        if len(ports) < len(databases):
+            raise ValueError('Every declared database needs its own disposable server: SIS_CI_POSTGRES_PORTS names %d of %d' % (len(ports), len(databases)))
+        ports = ports[:max(1, len(databases))]
+        write('readiness.log', ''.join(wait_ready(lambda query, timeout, port=port: sql(query, timeout, port)) for port in ports))
+        write('postgres-version.log', ''.join(sql('select version(); show server_encoding; show timezone;', port=port) for port in ports))
+        names = lambda port: sql('select datname from pg_database order by datname', port=port).split()
+        for port in ports:
+            unknown = set(names(port)) - {'postgres', 'template0', 'template1'}
+            if unknown:
+                raise ValueError('A new disposable server is required; nothing was changed. Port ' + port + ' already has: ' + ', '.join(sorted(unknown)))
+        # initdb gives every cluster its own identifier. Two ports of one cluster would not isolate anything.
+        clusters = {port: sql('select system_identifier from pg_control_system()', port=port).strip() for port in ports}
+        if not all(re.fullmatch('[0-9]+', identifier) for identifier in clusters.values()) or len(set(clusters.values())) != len(ports):
+            raise ValueError('Every port must be a cluster of its own; nothing was changed. Identifiers: ' + json.dumps(clusters))
+        # The mark (run, cluster, OID) proves which databases this run created; PostgresTestAccounts.java removes no database without it.
+        env['SIS_TEST_RUN_ID'] = secrets.token_hex(16)
+        env['SIS_TEST_CLUSTERS'] = ','.join(port + '=' + identifier for port, identifier in clusters.items())
+        env['SIS_TEST_DATABASES'] = ','.join(databases)
+        for database, port in zip(databases, ports):
+            sql("CREATE DATABASE " + database + " ENCODING 'UTF8' TEMPLATE template0", port=port)
+            oid = sql("select oid from pg_database where datname='" + database + "'", port=port).strip()
+            sql("COMMENT ON DATABASE " + database + " IS 'sis-test-run " + ' '.join((env['SIS_TEST_RUN_ID'], clusters[port], oid)) + "'", port=port)
         server = 'jdbc:postgresql://127.0.0.1:' + env['PGPORT']
-        jdbc = lambda database: server + '/' + database
+        jdbc = lambda database: 'jdbc:postgresql://127.0.0.1:' + ports[databases.index(database)] + '/' + database
         suite_prefix = definition.get('suite_database_prefix')
         def suite_databases():
-            names = sql('select datname from pg_database order by datname').split()
-            return [name for name in names if re.fullmatch(re.escape(suite_prefix) + '[0-9a-f]{32}', name)]
+            return [name for name in names(env['PGPORT']) if re.fullmatch(re.escape(suite_prefix) + '[0-9a-f]{32}', name)]
         if suite_prefix:
-            if suite_databases():
-                raise ValueError('A new disposable server without earlier suite databases is required')
             env.update(SIS_DEMO_TEST_DISPOSABLE='yes', SIS_DEMO_TEST_SERVER=server,
                        SIS_DEMO_TEST_USER=env['PGUSER'], SIS_DEMO_TEST_PASSWORD=env['PGPASSWORD'])
             env.pop('SPRING_DATASOURCE_URL', None)
         else:
             env['SPRING_DATASOURCE_URL'] = jdbc(databases[0])
+            passwords = {name: secrets.token_hex(24) for name in ('SIS_APP_RUNTIME_PASSWORD', 'SIS_MIGRATION_PASSWORD')}
+            sensitive.extend(passwords.values())
+            for database, port in zip(databases, ports):
+                provision(database, port, passwords)
+            # Suites seed through the disposable superuser; Flyway always uses the migration login.
+            env.update(SIS_APP_RUNTIME_PASSWORD=passwords['SIS_APP_RUNTIME_PASSWORD'], SPRING_FLYWAY_USER='sis_s404_migrator',
+                       SPRING_FLYWAY_PASSWORD=passwords['SIS_MIGRATION_PASSWORD'],
+                       SPRING_FLYWAY_INITSQLS_0='SET ROLE sis_s404_schema_owner')
         env.update(SPRING_DATASOURCE_USERNAME=env['PGUSER'], SPRING_DATASOURCE_PASSWORD=env['PGPASSWORD'],
                    SIS_STUDENT_PERSISTENCE_DISPOSABLE='yes',
                    SIS_COURSE_PERSISTENCE_DISPOSABLE='yes', SIS_APPLICATION_PERSISTENCE_DISPOSABLE='yes', SIS_AUTH_ENABLED='false')
@@ -229,10 +264,11 @@ def execute(root, profile, definition, out, env):
         for variable, database in zip(definition['url_variables'], databases):
             if variable:
                 env[variable] = jdbc(database)
-        if profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it'):
+        if profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it', 'database-accounts-persistence-it'):
             env['SIS_AUTH_JWT_SECRET_BASE64'] = base64.b64encode(secrets.token_bytes(32)).decode()
             sensitive.append(env['SIS_AUTH_JWT_SECRET_BASE64'])
-        write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))
+        servers = {database: port for database, port in zip(databases, ports)}
+        write('database-inventory.json', json.dumps({'databases': databases, 'server_ports': servers, 'clusters': clusters}, indent=2))
         java = subprocess.run(['java', '-version'], capture_output=True, text=True)
         write('java-version.log', java.stdout + java.stderr)
         if java.returncode or not re.search(r'version "21(?:[.\"])', java.stdout + java.stderr):
@@ -254,13 +290,19 @@ def execute(root, profile, definition, out, env):
             databases = suite_databases()
             if len(databases) != definition['expected']:
                 raise ValueError('Every suite case must create exactly one fresh database')
-            write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))
+        # Cases that need a new database each remove the earlier ones of this run and leave the Flyway history of each in a file.
+        remaining = {name for port in ports for name in names(port)}
+        kept = {path.stem: path.read_text(encoding='utf-8') for path in sorted((root / 'backend/target/database-history').glob('*.log'))}
+        removed = {name: history for name, history in kept.items() if name not in remaining}
+        write('database-inventory.json', json.dumps({'databases': databases, 'server_ports': servers, 'clusters': clusters, 'removed_by_this_run': sorted(removed)}, indent=2))
         for database in databases:
-            env['PGDATABASE'] = database
-            try:
-                write(database + '-migrations.log', sql('select version,script,checksum,success from flyway_schema_history order by installed_rank'))
-            finally:
-                env['PGDATABASE'] = 'postgres'
+            history = removed.get(database)
+            if history is None:
+                history = sql('select version,script,checksum,success from flyway_schema_history order by installed_rank',
+                              port=servers.get(database), database=database)
+            if database in removed and not history.strip():
+                raise ValueError('No Flyway history was kept for the removed database ' + database)
+            write(database + '-migrations.log', history)
         result['status'] = 'PASS'
     except Exception as error:
         result['error'] = sanitize(str(error), sensitive, root)

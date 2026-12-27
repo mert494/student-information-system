@@ -191,6 +191,12 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(26,value['definitions'][DEMO]['expected']);self.assertEqual(9,value['definitions']['runtime-persistence-it']['expected'])
             self.assertEqual(126,CONTRACT['snapshots']['combined-runtime-v1-v6']['expected'])
             self.assertEqual(24,CONTRACT['profiles'][DEMO]['expected']);self.assertEqual(8,CONTRACT['profiles']['runtime-persistence-it']['expected'])
+    def test_account_boundary_adds_one_profile_with_nine_cases(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);fixture(root,'combined-s404-accounts-v1-v7');value=ci.inventory(root)
+            self.assertEqual(12,len(value['profiles']));self.assertEqual(205,value['expected'])
+            self.assertEqual(10,value['definitions']['database-accounts-persistence-it']['expected'])
+            self.assertEqual(2,len(value['definitions']['database-accounts-persistence-it']['databases']))
     def test_original_historical_inventory_bytes_remain_bound_to_source_shas(self):
         for entry in CONTRACT['historical_sources'].values():
             raw=(SCRIPTS/entry['inventory_file']).read_bytes()
@@ -288,6 +294,7 @@ class OrchestrationTests(unittest.TestCase):
             def execute(command, **kwargs):
                 commands.append(command); output = ''; error = ''; code = 0
                 if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                if command[0] == 'psql' and 'pg_control_system' in command[-1]: output = '70000' + kwargs['env']['PGPORT'] + '\n'
                 if command[0] == 'java': error = 'openjdk version "21.0.1"'
                 if command[0] == 'bash' and 'clean' in command:
                     if mode != 'missing':
@@ -319,11 +326,12 @@ class OrchestrationTests(unittest.TestCase):
         for profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it'):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir()
-                env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
+                env = dict(PGHOST='127.0.0.1', PGPORT='5432', SIS_CI_POSTGRES_PORTS='5432,5433,5434', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
                 definition = CONTRACT['profiles'][profile]; keys = []
                 def execute(command, **kwargs):
                     output = ''; error = ''
                     if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                    if command[0] == 'psql' and 'pg_control_system' in command[-1]: output = '70000' + kwargs['env']['PGPORT'] + '\n'
                     if command[0] == 'java': error = 'openjdk version "21.0.1"'
                     if command[0] == 'bash' and 'clean' in command:
                         key = kwargs['env'].get('SIS_AUTH_JWT_SECRET_BASE64')
@@ -342,6 +350,98 @@ class OrchestrationTests(unittest.TestCase):
                 for folder in ('http-contract-reports', 'http-contract-guard-reports'):
                     self.assertTrue(list(out.glob(folder + '-TEST-*.xml')))
 
+    def test_a_declared_database_without_any_kept_history_is_not_reported_as_removed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir()
+            env = dict(PGHOST='127.0.0.1', PGPORT='5432', SIS_CI_POSTGRES_PORTS='5432,5433', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
+            definition = CONTRACT['profiles']['database-accounts-persistence-it']
+            def execute(command, **kwargs):
+                output = ''; error = ''; code = 0
+                if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                if command[0] == 'psql' and 'pg_control_system' in command[-1]: output = '70000' + kwargs['env']['PGPORT'] + '\n'
+                if command[0] == 'psql' and 'flyway_schema_history' in command[-1]: code = 2; error = 'database does not exist'
+                if command[0] == 'java': error = 'openjdk version "21.0.1"'
+                if command[0] == 'bash' and 'clean' in command:
+                    path = report(root / 'backend/target/failsafe-reports', next(iter(definition['classes'])), definition['expected'])
+                    os.utime(path, (time.time() + 1, time.time() + 1))
+                return types.SimpleNamespace(returncode=code, stdout=output, stderr=error)
+            with patch.object(ci.subprocess, 'run', side_effect=execute):
+                self.assertEqual(1, ci.execute(root, 'database-accounts-persistence-it', definition, out, env))
+            self.assertEqual([], json.loads((out / 'database-inventory.json').read_text())['removed_by_this_run'])
+
+    def test_every_run_gets_both_logins_and_flyway_never_uses_the_superuser(self):
+        declared = lambda env: env['SIS_TEST_DATABASES'].split(',')
+        for failing in (False, True):
+            with self.subTest(failing=failing), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir(); setups = []; builds = []; reads = []
+                env = dict(PGHOST='127.0.0.1', PGPORT='5432', SIS_CI_POSTGRES_PORTS='5432,5433,5434', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
+                definition = CONTRACT['profiles']['database-accounts-persistence-it']; guard = 'sis_accounts_guard_' + '0' * 32
+                def execute(command, **kwargs):
+                    output = ''; error = ''; code = 0
+                    if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                    if command[0] == 'psql' and 'pg_control_system' in command[-1]: output = '70000' + kwargs['env']['PGPORT'] + '\n'
+                    if command[0] == 'psql' and ('CREATE DATABASE' in command[-1] or 'COMMENT ON DATABASE' in command[-1] or 'flyway_schema_history' in command[-1]):
+                        reads.append((kwargs['env']['PGPORT'], kwargs['env']['PGDATABASE'], command[-1].split(' order by ')[0].split(' ENCODING ')[0]))
+                    if command[0] == 'psql' and command[-1].startswith('select oid from pg_database'): output = '16384\n'
+                    if command[0] == 'psql' and command[-1].startswith('select datname from pg_database'):
+                        output = 'postgres\ntemplate0\ntemplate1\n' + (declared(kwargs['env'])[0] + '\n' if builds and kwargs['env']['PGPORT'] == '5432' else '')
+                    if command[0] == 'psql' and command[-1] == '-':
+                        setups.append((command, kwargs))
+                        if failing: code = 3; error = 'refused ' + kwargs['env']['SIS_MIGRATION_PASSWORD']
+                    if command[0] == 'java': error = 'openjdk version "21.0.1"'
+                    if command[0] == 'bash' and 'clean' in command:
+                        builds.append(kwargs['env'])
+                        history = root / 'backend/target/database-history'; history.mkdir(parents=True)
+                        (history / (declared(kwargs['env'])[1] + '.log')).write_text('1|V1__technical_baseline.sql|1|t\n')
+                        (history / (guard + '.log')).write_text('')
+                        path = report(root / 'backend/target/failsafe-reports', next(iter(definition['classes'])), definition['expected'])
+                        os.utime(path, (time.time() + 1, time.time() + 1))
+                    return types.SimpleNamespace(returncode=code, stdout=output, stderr=error)
+                with patch.object(ci.subprocess, 'run', side_effect=execute):
+                    self.assertEqual(1 if failing else 0, ci.execute(root, 'database-accounts-persistence-it', definition, out, env))
+                secrets = {setups[0][1]['env'][name] for name in ('SIS_APP_RUNTIME_PASSWORD', 'SIS_MIGRATION_PASSWORD')}
+                self.assertEqual(2, len(secrets))
+                for path in out.iterdir():
+                    for secret in secrets: self.assertNotIn(secret, path.read_text())
+                if failing:
+                    self.assertEqual([], builds); self.assertEqual(4, len(reads)); continue
+                # Every declared database has a cluster of its own and the mark of this run. The history of a removed one comes from the file that the suite kept.
+                first, second = declared(builds[0]); run = builds[0]['SIS_TEST_RUN_ID']; self.assertRegex(run, '^[0-9a-f]{32}$')
+                self.assertEqual([('5432', 'postgres', 'CREATE DATABASE ' + first), ('5432', 'postgres', 'COMMENT ON DATABASE ' + first + " IS 'sis-test-run " + run + " 700005432 16384'"),
+                                  ('5433', 'postgres', 'CREATE DATABASE ' + second), ('5433', 'postgres', 'COMMENT ON DATABASE ' + second + " IS 'sis-test-run " + run + " 700005433 16384'"),
+                                  ('5432', first, 'select version,script,checksum,success from flyway_schema_history')], reads)
+                self.assertEqual('5432=700005432,5433=700005433', builds[0]['SIS_TEST_CLUSTERS'])
+                self.assertEqual({'databases': [first, second], 'server_ports': {first: '5432', second: '5433'}, 'clusters': {'5432': '700005432', '5433': '700005433'},
+                                  'removed_by_this_run': sorted([second, guard])}, json.loads((out / 'database-inventory.json').read_text()))
+                self.assertEqual('1|V1__technical_baseline.sql|1|t\n', (out / (second + '-migrations.log')).read_text())
+                self.assertEqual(['jdbc:postgresql://127.0.0.1:5432/' + first, 'jdbc:postgresql://127.0.0.1:5433/' + second], [builds[0][name] for name in ('SIS_ACCOUNTS_URL', 'SIS_ACCOUNTS_DENIED_URL')])
+                self.assertEqual([ci.ACCOUNTS.read_text(encoding='utf-8')] * 2, [item[1]['input'] for item in setups])
+                self.assertEqual([('5432', first), ('5433', second)], [(item[1]['env']['PGPORT'], item[1]['env']['PGDATABASE']) for item in setups])
+                self.assertEqual(['sis_accounts_', 'sis_accounts_denied_'], [name[:-12] for name in (first, second)])
+                for command, _ in setups: self.assertFalse(secrets & set(' '.join(command).split()))
+                self.assertEqual(('dummy_user', 'sis_s404_migrator', 'SET ROLE sis_s404_schema_owner'),
+                                 tuple(builds[0][name] for name in ('SPRING_DATASOURCE_USERNAME', 'SPRING_FLYWAY_USER', 'SPRING_FLYWAY_INITSQLS_0')))
+                self.assertEqual(secrets, {builds[0]['SPRING_FLYWAY_PASSWORD'], builds[0]['SIS_APP_RUNTIME_PASSWORD']})
+                self.assertTrue(builds[0]['SIS_AUTH_JWT_SECRET_BASE64'])
+
+    def test_a_used_shared_or_missing_cluster_stops_the_run_before_anything_is_changed(self):
+        definition = CONTRACT['profiles']['http-persistence-it']; self.assertEqual(3, len(definition['databases']))
+        for mode, ports, message in (('too-few', '5432,5433', 'needs its own disposable server'), ('not-first', '5433,5432,5434', 'PGPORT first'), ('twice', '5432,5433,5433', 'different valid ports'),
+                                     ('used', '5432,5433,5434', 'Port 5434 already has: production_copy'), ('shared', '5432,5433,5434', 'cluster of its own'), ('no-identity', '5432,5433,5434', 'cluster of its own')):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir(); commands = []
+                env = dict(PGHOST='127.0.0.1', PGPORT='5432', SIS_CI_POSTGRES_PORTS=ports, PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
+                def execute(command, **kwargs):
+                    output = ''; port = kwargs['env']['PGPORT']; commands.append(command[-1])
+                    if 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                    if 'pg_control_system' in command[-1]: output = {'shared': '7000\n', 'no-identity': '\n'}.get(mode, '7000' + port + '\n')
+                    if 'pg_database' in command[-1]: output = 'postgres\ntemplate0\ntemplate1\n' + ('production_copy\n' if mode == 'used' and port == '5434' else '')
+                    return types.SimpleNamespace(returncode=0, stdout=output, stderr='')
+                with patch.object(ci.subprocess, 'run', side_effect=execute):
+                    self.assertEqual(1, ci.execute(root, 'http-persistence-it', definition, out, env))
+                self.assertIn(message, json.loads((out / 'result.json').read_text())['error'])
+                self.assertTrue(all(command.startswith(('select ', 'SELECT ')) for command in commands), commands)
+
     def test_tokens_keys_and_credentials_are_removed_from_diagnostics(self):
         token = '.'.join(('eyJhbGciOiJIUzI1NiJ9', 'eyJhIjoxfQ', 'c2ln'))
         value = ci.sanitize('secret-password secret-signing-key ' + token, ['secret-password', 'secret-signing-key'], Path('/source'))
@@ -349,7 +449,7 @@ class OrchestrationTests(unittest.TestCase):
 
     def test_demo_admin_profile_needs_a_fresh_server_and_one_database_per_case(self):
         definition = CONTRACT['profiles'][DEMO]
-        for mode, before, after, expected in (('success', 0, 24, 0), ('used-server', 1, 24, 1), ('missing', 0, 23, 1), ('extra', 0, 25, 1)):
+        for mode, before, after, expected in (('success', 0, 24, 0), ('used-server', 1, 24, 1), ('foreign', 0, 24, 1), ('missing', 0, 23, 1), ('extra', 0, 25, 1)):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir()
                 env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='dummy_user',
@@ -358,9 +458,10 @@ class OrchestrationTests(unittest.TestCase):
                 def execute(command, **kwargs):
                     output = ''; error = ''
                     if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                    if command[0] == 'psql' and 'pg_control_system' in command[-1]: output = '70000' + kwargs['env']['PGPORT'] + '\n'
                     if command[0] == 'psql' and 'pg_database' in command[-1]:
                         count = after if maven else before
-                        output = 'postgres\nsis_demo_admin_foreign\n' + ''.join('sis_demo_admin_%032x\n' % n for n in range(count))
+                        output = 'postgres\n' + ('sis_demo_admin_foreign\n' if maven or mode == 'foreign' else '') + ''.join('sis_demo_admin_%032x\n' % n for n in range(count))
                     if command[0] == 'java': error = 'openjdk version "21.0.1"'
                     if command[0] == 'bash' and 'clean' in command:
                         maven.append(dict(kwargs['env']))
@@ -370,7 +471,7 @@ class OrchestrationTests(unittest.TestCase):
                     return types.SimpleNamespace(returncode=0, stdout=output, stderr=error)
                 with patch.object(ci.subprocess, 'run', side_effect=execute):
                     self.assertEqual(expected, ci.execute(root, DEMO, definition, out, env))
-                self.assertEqual(0 if mode == 'used-server' else 1, len(maven))
+                self.assertEqual(0 if mode in ('used-server', 'foreign') else 1, len(maven))
                 for given in maven:
                     self.assertEqual('jdbc:postgresql://127.0.0.1:5432', given['SIS_DEMO_TEST_SERVER'])
                     self.assertEqual(('yes', 'dummy_user', 'dummy_password'),

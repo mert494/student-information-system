@@ -10,10 +10,17 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-sis_candidate}
       POSTGRES_USER: ${POSTGRES_USER:-sis_local}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a private local PostgreSQL password}
+      # Only for the two logins that the setup SQL creates in a new volume.
+      SIS_APP_RUNTIME_PASSWORD: ${SIS_APP_RUNTIME_PASSWORD:?Set a private password for the application login}
+      SIS_MIGRATION_PASSWORD: ${SIS_MIGRATION_PASSWORD:?Set a different private password for the migration login}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - candidate_postgres:/var/lib/postgresql
+    configs:
+      # PostgreSQL runs this once, when the data volume is new. An existing volume is not changed.
+      - source: database_accounts
+        target: /docker-entrypoint-initdb.d/10-sis-database-accounts.sql
     healthcheck:
       test:
         - CMD-SHELL
@@ -38,8 +45,12 @@ services:
       SIS_AUTH_ENABLED: "true"
       SIS_AUTH_JWT_SECRET_BASE64: ${SIS_AUTH_JWT_SECRET_BASE64:?Supply private base64 signing material of at least 32 random bytes}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-sis_candidate}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-sis_local}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set a private local PostgreSQL password}
+      # S4-04: two logins; the bootstrap superuser above never reaches the backend.
+      SPRING_DATASOURCE_USERNAME: sis_app_runtime
+      SPRING_DATASOURCE_PASSWORD: ${SIS_APP_RUNTIME_PASSWORD:?Set a private password for the application login}
+      SPRING_FLYWAY_USER: sis_s404_migrator
+      SPRING_FLYWAY_PASSWORD: ${SIS_MIGRATION_PASSWORD:?Set a different private password for the migration login}
+      SPRING_FLYWAY_INITSQLS_0: SET ROLE sis_s404_schema_owner
       SERVER_ADDRESS: 0.0.0.0
       SERVER_PORT: "8080"
     depends_on:
@@ -67,6 +78,10 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
+
+configs:
+  database_accounts:
+    file: ./scripts/sis_database_accounts.sql
 
 volumes:
   candidate_postgres:

@@ -28,7 +28,7 @@ class CourseOfferingHttpPersistenceCheck {
     @BeforeAll static void start() throws Exception {
         assertNotNull(System.getenv("SIS_AUTH_JWT_SECRET_BASE64"));
         db=PostgresApplicationFixture.open("SIS_OFFERING_HTTP_URL","sis_offering_http_");
-        web=new SpringApplicationBuilder(SisFoundationApplication.class).run("--spring.profiles.active=postgres","--sis.auth.enabled=true",
+        web=com.example.sis.persistence.PostgresTestAccounts.application(SisFoundationApplication.class).run("--spring.profiles.active=postgres","--sis.auth.enabled=true",
                 "--spring.datasource.url="+System.getenv("SIS_OFFERING_HTTP_URL"),"--server.port=0");
         base="http://127.0.0.1:"+((WebServerApplicationContext)web).getWebServer().getPort();
         client=HttpClient.newHttpClient();passwords=new PasswordHashing();
@@ -114,15 +114,15 @@ class CourseOfferingHttpPersistenceCheck {
         String admin=account(AccountRole.ADMIN);var refs=references(admin);
         String name="reject_offering_"+token();
         // Test-only deferred constraint, restricted to this case's Course, in this fresh owned database.
-        db.jdbc().sql("create function public."+name+"() returns trigger language plpgsql as $$ begin if NEW.course_id="+refs.course()+
+        com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_OFFERING_HTTP_URL")).sql("create function public."+name+"() returns trigger language plpgsql as $$ begin if NEW.course_id="+refs.course()+
                 " then raise exception 'synthetic commit failure' using errcode='23514'; end if; return NEW; end; $$").update();
         try {
-            db.jdbc().sql("create constraint trigger "+name+" after insert on public.course_offering deferrable initially deferred for each row execute function public."+name+"()").update();
+            com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_OFFERING_HTTP_URL")).sql("create constraint trigger "+name+" after insert on public.course_offering deferrable initially deferred for each row execute function public."+name+"()").update();
             try {
                 var response=request("POST","/api/v1/course-offerings",body(refs),admin);
                 assertEquals(500,response.statusCode());assertFalse(response.body().contains("synthetic commit failure"));assertFalse(response.body().contains("jdbc:"));
                 assertEquals(0,count(refs.course()),"Failed outer commit must roll the persisted Offering back");
-            } finally {db.jdbc().sql("drop trigger "+name+" on public.course_offering").update();}
-        } finally {db.jdbc().sql("drop function public."+name+"()").update();}
+            } finally {com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_OFFERING_HTTP_URL")).sql("drop trigger "+name+" on public.course_offering").update();}
+        } finally {com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_OFFERING_HTTP_URL")).sql("drop function public."+name+"()").update();}
     }
 }

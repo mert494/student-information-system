@@ -22,11 +22,14 @@ class PostgresConfigurationTest {
     void postgresProfileBindsEnvironmentAndLeavesSchemaOwnershipWithFlyway() {
         new ApplicationContextRunner()
                 .withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(
-                        new SystemEnvironmentPropertySource("fixture-environment", Map.of(
+                        new SystemEnvironmentPropertySource("fixture-systemEnvironment", Map.of(
                                 "SPRING_PROFILES_ACTIVE", "postgres",
                                 "SPRING_DATASOURCE_URL", "jdbc:postgresql://127.0.0.1:65432/fixture",
                                 "SPRING_DATASOURCE_USERNAME", "fixture-user",
-                                "SPRING_DATASOURCE_PASSWORD", "fixture-dummy-password"))))
+                                "SPRING_DATASOURCE_PASSWORD", "fixture-dummy-password",
+                                "SPRING_FLYWAY_USER", "fixture-migrator",
+                                "SPRING_FLYWAY_PASSWORD", "fixture-dummy-migration-password",
+                                "SPRING_FLYWAY_INITSQLS_0", "SET ROLE sis_s404_schema_owner"))))
                 .withInitializer(new ConfigDataApplicationContextInitializer())
                 .withUserConfiguration(PropertiesBinding.class)
                 .run(context -> {
@@ -38,6 +41,10 @@ class PostgresConfigurationTest {
                     assertEquals("validate", context.getBean(HibernateProperties.class).getDdlAuto());
                     var flyway = context.getBean(FlywayProperties.class);
                     assertTrue(flyway.isEnabled());
+                    assertEquals(datasource.getUrl(), flyway.getUrl());
+                    assertEquals("fixture-migrator", flyway.getUser());
+                    assertEquals("fixture-dummy-migration-password", flyway.getPassword());
+                    assertEquals(java.util.List.of("SET ROLE sis_s404_schema_owner"), flyway.getInitSqls());
                     assertTrue(flyway.isValidateOnMigrate());
                     assertTrue(flyway.isCleanDisabled());
                     assertFalse(flyway.isBaselineOnMigrate());

@@ -31,13 +31,9 @@ class MigrationLeasePersistenceCheck {
 
     @BeforeEach void database(TestInfo test) throws Exception {
         assertTrue(declared!=null&&declared.matches("jdbc:postgresql://127\\.0\\.0\\.1:\\d+/sis_lease_[0-9a-f]+"),"only a new disposable loopback database is allowed");
-        url=declared;
         // The declared CI database gets V1-V7 only; cases with a probe migration use their own new database.
-        if(!test.getTags().contains("declared-database")) {
-            String name="sis_leasecase_"+UUID.randomUUID().toString().replace("-","");
-            try(var admin=connect();var s=admin.createStatement()) {s.execute("create database "+name);}
-            url=declared.substring(0,declared.lastIndexOf('/')+1)+name;
-        }
+        if(test.getTags().contains("declared-database")) {url=declared;com.example.sis.persistence.PostgresTestAccounts.useOnly(url,user,password);}
+        else url=com.example.sis.persistence.PostgresTestAccounts.newDatabase(declared,"sis_leasecase_",user,password);
         sql=connect();
     }
     @AfterEach void close() throws Exception {if(sql!=null)sql.close();}
@@ -58,7 +54,7 @@ class MigrationLeasePersistenceCheck {
                 "--spring.datasource.url="+url,"--spring.flyway.locations=classpath:db/migration,filesystem:"+extra.toAbsolutePath()};
     }
     CompletableFuture<ConfigurableApplicationContext> application() {
-        return background(()->new SpringApplicationBuilder(SisFoundationApplication.class).web(WebApplicationType.NONE).run(arguments()));
+        return background(()->com.example.sis.persistence.PostgresTestAccounts.application(SisFoundationApplication.class).web(WebApplicationType.NONE).run(arguments()));
     }
     static <T> CompletableFuture<T> background(Callable<T> work) {
         var result=new CompletableFuture<T>();
@@ -69,7 +65,10 @@ class MigrationLeasePersistenceCheck {
     Process process() throws Exception {
         var command=new ArrayList<>(List.of(Path.of(System.getProperty("java.home"),"bin","java").toString(),"-cp",System.getProperty("java.class.path"),SisFoundationApplication.class.getName()));
         command.addAll(List.of(arguments()));
-        return new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+        var process=new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        process.environment().put("SPRING_DATASOURCE_USERNAME","sis_app_runtime");
+        process.environment().put("SPRING_DATASOURCE_PASSWORD",System.getenv("SIS_APP_RUNTIME_PASSWORD"));
+        return process.start();
     }
     /** The exact lock of InitialAdminBootstrap. */
     boolean provisioningCanLock(String timeout) throws SQLException {

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { runtimeEnvironment } from './product_runtime_env.mjs';
+import { databaseAccounts, databaseAccountSetup } from './product_database_accounts.mjs';
 import { alignFixtureSequences, readFixtureSequences, requireConsistentFixtureSequences } from './grade_fixture_sequences.mjs';
 
 // #60/#64. New tmpfs container only. No target URL, account provisioning CLI or existing SIS resource is accepted.
@@ -67,15 +68,18 @@ try {
   await ready(() => spawnSync('docker', ['exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', manifest.database], { stdio: 'ignore', windowsHide: true }).status === 0);
   const address = command('docker', ['port', container, '5432/tcp']); check(/^127\.0\.0\.1:[0-9]+$/.test(address), 'Unexpected mapping');
   check(sql('show server_version;').startsWith('18.7 '), 'PostgreSQL 18.7 required');
+  delete env.POSTGRES_PASSWORD; // the bootstrap superuser never reaches the application or the browser
+  const accounts = databaseAccounts(), setup = databaseAccountSetup(container, manifest.database);
+  command('docker', setup.args, { env: { ...env, ...accounts.setup }, input: setup.input });
   const backendPort = await port(), frontendPort = await port();
   Object.assign(env, { SPRING_PROFILES_ACTIVE: 'postgres', SPRING_DATASOURCE_URL: `jdbc:postgresql://${address}/${manifest.database}`,
-    SPRING_DATASOURCE_USERNAME: 'postgres', SPRING_DATASOURCE_PASSWORD: env.POSTGRES_PASSWORD, SIS_AUTH_ENABLED: 'true',
+    SIS_AUTH_ENABLED: 'true',
     SIS_AUTH_JWT_SECRET_BASE64: randomBytes(48).toString('base64'), SERVER_ADDRESS: '127.0.0.1', SERVER_PORT: String(backendPort),
     VITE_BACKEND_URL: `http://127.0.0.1:${backendPort}`, SIS_GRADE_E2E_BASE_URL: `http://127.0.0.1:${frontendPort}`,
     SIS_PRODUCT_E2E_RUN_DIR: directory, PLAYWRIGHT_JUNIT_SUITE_ID: manifest.invocationId, SIS_GRADE_E2E_DISPOSABLE: 'CREATE_NEW_ONLY', SIS_GRADE_E2E_PASSWORD: randomBytes(24).toString('base64url') });
   const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin/java') : 'java';
-  const backend = start(java, ['-jar', jar, '--spring.profiles.active=postgres', '--spring.config.location=classpath:/application.properties,classpath:/application-postgres.properties',
-    '--spring.datasource.hikari.connection-init-sql=SET ROLE sis_grade_runtime'], env, 'backend');
+  const backend = start(java, ['-jar', jar, '--spring.profiles.active=postgres', '--spring.config.location=classpath:/application.properties,classpath:/application-postgres.properties'],
+    { ...env, ...accounts.backend }, 'backend');
   await ready(async () => { try { return (await fetch(env.VITE_BACKEND_URL + '/health', { signal: AbortSignal.timeout(1000) })).ok; } catch { return false; } }, backend);
   check(sql('select (select count(*) from account), (select count(*) from session), (select count(*) from student), (select count(*) from course);') === '0|0|0|0', 'Fresh migration must have no product rows');
   const report = readFileSync(path.join(root, 'backend/target/surefire-reports/TEST-com.example.sis.grade.domain.GradeTest.xml'), 'utf8');

@@ -29,12 +29,12 @@ class GradeHttpPersistenceCheck {
     String instructor,student,otherStudent,admin,unassigned,unbound;
     static String token(){return PostgresApplicationFixture.token();}
     static JdbcClient jdbc(){return db.jdbc();}
+    static JdbcClient bootstrap(){return com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SIS_GRADE_HTTP_URL"));}
     @BeforeAll static void start() throws Exception {
         db=PostgresApplicationFixture.open("SIS_GRADE_HTTP_URL","sis_grade_http_");
         web=new SpringApplicationBuilder(SisFoundationApplication.class).run("--spring.profiles.active=postgres","--sis.auth.enabled=true",
             "--spring.datasource.url="+System.getenv("SIS_GRADE_HTTP_URL"),"--server.port=0",
-            "--spring.datasource.hikari.connection-init-sql=SET ROLE sis_grade_runtime",
-            "--spring.flyway.user="+System.getenv("SPRING_DATASOURCE_USERNAME"),"--spring.flyway.password="+System.getenv("SPRING_DATASOURCE_PASSWORD"));
+            "--spring.datasource.username=sis_app_runtime","--spring.datasource.password="+System.getenv("SIS_APP_RUNTIME_PASSWORD"));
         base="http://127.0.0.1:"+((WebServerApplicationContext)web).getWebServer().getPort();http=HttpClient.newHttpClient();hash=new PasswordHashing().hash(PASSWORD);
     }
     @AfterAll static void stop() throws Exception {
@@ -204,18 +204,19 @@ class GradeHttpPersistenceCheck {
     @Test void auditInsertFailureRollsBackCreateUpdateAndPublication() throws Exception {
         String name="grade_fault_"+token();
         // Fault injection is scoped to this test's registration and removed in finally.
-        jdbc().sql("create function public."+name+"() returns trigger language plpgsql as $$ begin if exists(select 1 from grade where id=NEW.grade_id and registration_id="+registration+") then raise exception 'test audit fault'; end if; return NEW; end $$").update();
-        jdbc().sql("create trigger "+name+" before insert on grade_audit for each row execute function public."+name+"()").update();
+        bootstrap().sql("create function public."+name+"() returns trigger language plpgsql as $$ begin if exists(select 1 from grade where id=NEW.grade_id and registration_id="+registration+") then raise exception 'test audit fault'; end if; return NEW; end $$").update();
+        bootstrap().sql("create trigger "+name+" before insert on grade_audit for each row execute function public."+name+"()").update();
         try {json(put("{\"value\":70}"),500);assertEquals(0,audits());json(request("GET",path(),null,instructor),404);}
-        finally {jdbc().sql("drop trigger "+name+" on grade_audit").update();}
-        create();var before=get();jdbc().sql("create trigger "+name+" before insert on grade_audit for each row execute function public."+name+"()").update();
+        finally {bootstrap().sql("drop trigger "+name+" on grade_audit").update();}
+        create();var before=get();bootstrap().sql("create trigger "+name+" before insert on grade_audit for each row execute function public."+name+"()").update();
         try {json(put("{\"value\":80,\"version\":0}"),500);json(publish(0),500);assertEquals(before,get());assertEquals(1,audits());}
-        finally {jdbc().sql("drop trigger "+name+" on grade_audit").update();jdbc().sql("drop function public."+name+"()").update();}
+        finally {bootstrap().sql("drop trigger "+name+" on grade_audit").update();bootstrap().sql("drop function public."+name+"()").update();}
     }
     @Test void runtimeAuditPrivilegesAndOwnerDefenseRejectMutation() throws Exception {
-        create();var runtime=JdbcClient.create(web.getBean(DataSource.class));assertEquals("sis_grade_runtime",runtime.sql("select current_user").query(String.class).single());
+        create();var runtime=JdbcClient.create(web.getBean(DataSource.class));assertEquals("sis_app_runtime",runtime.sql("select current_user").query(String.class).single());
+        assertEquals(List.of("sis_grade_runtime"),runtime.sql("select roleid::regrole::text from pg_auth_members where member=current_user::regrole").query(String.class).list());
         assertEquals(List.of(true,true,false,false),jdbc().sql("select has_table_privilege('sis_grade_runtime','grade_audit','SELECT'),has_table_privilege('sis_grade_runtime','grade_audit','INSERT'),has_table_privilege('sis_grade_runtime','grade_audit','UPDATE'),has_table_privilege('sis_grade_runtime','grade_audit','DELETE')").query((r,n)->List.of(r.getBoolean(1),r.getBoolean(2),r.getBoolean(3),r.getBoolean(4))).single());
-        for(var client:List.of(runtime,jdbc()))for(String sql:List.of("update grade_audit set reason='tamper' where false","delete from grade_audit where false","truncate grade_audit"))assertThrows(org.springframework.dao.DataAccessException.class,()->client.sql(sql).update());assertEquals(1,audits());
+        for(var client:List.of(runtime,bootstrap()))for(String sql:List.of("update grade_audit set reason='tamper' where false","delete from grade_audit where false","truncate grade_audit"))assertThrows(org.springframework.dao.DataAccessException.class,()->client.sql(sql).update());assertEquals(1,audits());
     }
     @Test void auditValueChecksRejectExcessScale() throws Exception {
         create();long id=get().get("id").longValue();for(String column:List.of("old_draft_value","new_draft_value","old_published_value","new_published_value"))assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->jdbc().sql("insert into grade_audit(grade_id,actor_account_id,action,new_status,occurred_at,"+column+") values (:g,:a,'UPDATE','DRAFT',now(),1.001)").param("g",id).param("a",actorAccount).update());

@@ -33,7 +33,7 @@ class CourseDepartmentPersistenceCheck {
     private static JdbcClient jdbc;
 
     private static ConfigurableApplicationContext start() {
-        return new SpringApplicationBuilder(SisFoundationApplication.class)
+        return com.example.sis.persistence.PostgresTestAccounts.application(SisFoundationApplication.class)
                 .web(WebApplicationType.NONE).profiles("postgres").run();
     }
 
@@ -97,7 +97,7 @@ class CourseDepartmentPersistenceCheck {
                 and column_name in ('local_credit','ects_credit') and data_type='numeric'
                 and numeric_precision is null and numeric_scale is null
                 """).query(Long.class).single());
-        assertEquals(2L, jdbc.sql("select count(*) from flyway_schema_history where version in ('1','2') and success")
+        assertEquals(2L, com.example.sis.persistence.PostgresTestAccounts.bootstrapJdbc(System.getenv("SPRING_DATASOURCE_URL")).sql("select count(*) from flyway_schema_history where version in ('1','2') and success")
                 .query(Long.class).single());
     }
 

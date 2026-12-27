@@ -26,7 +26,7 @@ class StudentCourseHttpPersistenceCheck {
     @BeforeAll static void start() throws Exception {
         assertNotNull(System.getenv("SIS_AUTH_JWT_SECRET_BASE64"),"Provide random CI/test signing material through environment");
         db=PostgresApplicationFixture.open("SIS_CRUD_HTTP_URL","sis_crud_http_");
-        web=new SpringApplicationBuilder(SisFoundationApplication.class).run("--spring.profiles.active=postgres","--sis.auth.enabled=true",
+        web=com.example.sis.persistence.PostgresTestAccounts.application(SisFoundationApplication.class).run("--spring.profiles.active=postgres","--sis.auth.enabled=true",
                 "--spring.datasource.url="+System.getenv("SIS_CRUD_HTTP_URL"),"--server.port=0");
         base="http://127.0.0.1:"+((WebServerApplicationContext)web).getWebServer().getPort();
         client=HttpClient.newHttpClient();passwords=new PasswordHashing();

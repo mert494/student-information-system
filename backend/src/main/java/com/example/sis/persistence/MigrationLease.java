@@ -9,10 +9,12 @@ import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
 import org.springframework.jdbc.datasource.AbstractDataSource;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 
@@ -26,9 +28,16 @@ public class MigrationLease {
     static final String ACQUIRE="select pg_advisory_lock("+0x534953+",1)";
     private static final Logger LOG=LoggerFactory.getLogger(MigrationLease.class);
 
-    @Bean FlywayMigrationStrategy migrationLeaseStrategy() {return MigrationLease::migrate;}
+    @Bean FlywayMigrationStrategy migrationLeaseStrategy(ObjectProvider<DataSource> application,Environment environment) {
+        return flyway->{
+            String login=environment.getRequiredProperty("spring.datasource.username");
+            DatabaseAccounts.requireApplicationLogin(application.getObject(),login,false);
+            migrate(flyway,environment.getRequiredProperty("spring.flyway.user"));
+            DatabaseAccounts.requireApplicationLogin(application.getObject(),login,true); // the pool opens only after this
+        };
+    }
 
-    static void migrate(Flyway flyway) {
+    static void migrate(Flyway flyway,String login) {
         var configuration=flyway.getConfiguration();
         // A pooled session would go back to the pool with the lease still held.
         if(!(configuration.getDataSource() instanceof SimpleDriverDataSource source))
@@ -42,6 +51,7 @@ public class MigrationLease {
                 statement.execute("set tcp_keepalives_idle=10");
                 statement.execute("set tcp_keepalives_interval=5");
                 statement.execute("set tcp_keepalives_count=3");
+                DatabaseAccounts.requireSchemaOwner(statement,configuration.getInitSql(),login);
             }
             Flyway.configure(configuration.getClassLoader()).configuration(configuration).dataSource(new LeaseSession(session)).load().migrate();
         } catch(SQLException error) {

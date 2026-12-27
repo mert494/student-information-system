@@ -34,14 +34,14 @@ class PostgresPersistenceIT {
     static class InvalidMapping { }
 
     private SpringApplicationBuilder application(Class<?> mapping) {
-        return new SpringApplicationBuilder(SisFoundationApplication.class, mapping)
+        return com.example.sis.persistence.PostgresTestAccounts.application(SisFoundationApplication.class, mapping)
                 .web(WebApplicationType.NONE).profiles("postgres");
     }
 
     private void assertMigrated(ConfigurableApplicationContext context) {
         assertEquals("validate", context.getEnvironment().getProperty("spring.jpa.hibernate.ddl-auto"));
         assertEquals("7", context.getBean(Flyway.class).info().current().getVersion().getVersion());
-        var jdbc = JdbcClient.create(context.getBean(DataSource.class));
+        var jdbc = PostgresTestAccounts.bootstrapJdbc(context.getEnvironment().getRequiredProperty("spring.datasource.url"));
         assertEquals(1L, jdbc.sql("select count(*) from flyway_schema_history where success and version = '1'")
                 .query(Long.class).single());
         assertEquals("PostgreSQL", jdbc.sql("select split_part(version(), ' ', 1)").query(String.class).single());
@@ -51,25 +51,24 @@ class PostgresPersistenceIT {
     @Test
     void jpaWritesCommitAndSurviveACompleteApplicationRestart() {
         String marker = "jpa-" + UUID.randomUUID();
-        Instant createdAt;
+        Long departmentId;
         try (var context = application(FixtureMapping.class).run()) {
             assertMigrated(context);
             try (var entityManager = context.getBean(EntityManagerFactory.class).createEntityManager()) {
                 entityManager.getTransaction().begin();
-                var row = entityManager.find(SchemaInfo.class, 1L);
-                assertNotNull(row);
-                createdAt = row.createdAt();
-                row.marker(marker);
+                var row = Department.create(marker);
+                entityManager.persist(row);
                 entityManager.getTransaction().commit();
+                departmentId=row.getId();
             }
         }
         try (var context = application(FixtureMapping.class).run()) {
             assertMigrated(context);
             assertEquals(0, context.getBean(Flyway.class).migrate().migrationsExecuted);
             try (var entityManager = context.getBean(EntityManagerFactory.class).createEntityManager()) {
-                var row = entityManager.find(SchemaInfo.class, 1L);
-                assertEquals(marker, row.marker());
-                assertEquals(createdAt, row.createdAt());
+                var row = entityManager.find(Department.class, departmentId);
+                assertNotNull(row);
+                assertEquals(marker, row.getName());
             }
         }
     }

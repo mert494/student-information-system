@@ -234,7 +234,9 @@ docker compose -p $s4Project --env-file $s4PrivateEnv stop
 ```
 
 Private env requires POSTGRES_DB=sis_candidate, POSTGRES_USER=sis_local,
-POSTGRES_PORT=15432, SIS_HTTP_PORT=18080, a unique private POSTGRES_PASSWORD and
+POSTGRES_PORT=15432, SIS_HTTP_PORT=18080, a unique private POSTGRES_PASSWORD,
+two further different passwords SIS_APP_RUNTIME_PASSWORD and SIS_MIGRATION_PASSWORD
+([two-account boundary](S4-04_Database_Accounts.md); new volumes only) and
 SIS_AUTH_JWT_SECRET_BASE64 encoding >=32 random bytes. Keep it outside Git/build
 contexts with operator-only access. Never upload resolved config/inspect/env.
 Privately verify a wrong password fails TCP psql on this fresh cluster and the

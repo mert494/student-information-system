@@ -239,13 +239,29 @@ class DemoAdminV7SecurityCheck {
         assertNotNull(migrated.bootstrap.createFreshDemoV7ReviewCandidate("non-super-migration",password,migrated.guard()));assertEquals(0,migrated.sessions());
     }
 
+    /** The successor manifest for #101 differs from the trusted one by exactly these rows. Until it is approved, the trusted manifest must
+     * keep refusing a target that already has the application login. */
+    @Test void approvedApplicationLoginAddsExactlyThreeRowsAndStaysOutsideTheTrustedManifest() {
+        var trusted=List.of(f.metadata().split("\n"));
+        f.addApplicationLogin();
+        try {
+            var candidate=new ArrayList<>(List.of(f.metadata().split("\n")));assertTrue(candidate.containsAll(trusted));
+            for(String row:trusted)assertTrue(candidate.remove(row));
+            assertEquals(List.of("database-authority\t[\"postgres\", true, -1, false, \"postgres\", \"sis_app_runtime\", \"CONNECT\", false]",
+                "role\t[\"sis_app_runtime\", false, true, false, false, true, false, false, -1, null, null]",
+                "membership\t[\"sis_grade_runtime\", \"sis_app_runtime\", \"postgres\", false, true, true]"),candidate);
+            deny();
+        } finally {f.removeApplicationLogin();}
+        assertEquals(trusted,List.of(f.metadata().split("\n")));
+    }
     @Test void actualFlywayLeaseSerializesWithTwelveLockProvisioning() throws Exception {
         try(var gate=f.admin.getConnection();var statement=gate.createStatement();var pool=Executors.newFixedThreadPool(2)) {
             statement.execute("select pg_advisory_lock(5458259,77)");
+            com.example.sis.persistence.PostgresTestAccounts.useOnly(f.target,f.admin.getUsername(),f.admin.getPassword());
             var migration=pool.submit(()->new org.springframework.boot.builder.SpringApplicationBuilder(com.example.sis.SisFoundationApplication.class).web(org.springframework.boot.WebApplicationType.NONE).run(
                 "--spring.profiles.active=postgres","--sis.auth.enabled=false","--spring.datasource.url="+f.target,
-                "--spring.datasource.username="+DemoAdminV7Fixture.MIGRATOR,"--spring.datasource.password="+DemoAdminV7Fixture.OP_PASSWORD,
-                "--spring.datasource.hikari.connection-init-sql=SET ROLE "+DemoAdminV7Fixture.OWNER,
+                "--spring.datasource.username="+f.admin.getUsername(),"--spring.datasource.password="+f.admin.getPassword(),
+                "--spring.flyway.user="+DemoAdminV7Fixture.MIGRATOR,"--spring.flyway.password="+DemoAdminV7Fixture.OP_PASSWORD,
                 "--spring.flyway.init-sqls[0]=SET ROLE "+DemoAdminV7Fixture.OWNER+";",
                 "--spring.flyway.init-sqls[1]=select pg_advisory_lock(5458259,77);","--spring.flyway.init-sqls[2]=select pg_advisory_unlock(5458259,77);"));
             try {
