@@ -40,9 +40,9 @@ class DatabaseAccountsPersistenceCheck {
         try(var statement=connection.createStatement();var result=statement.executeQuery(query)) {while(result.next())values.add(result.getString(1));}
         return values;
     }
-    static void refused(Connection connection,String... statements) {
+    static void refused(Connection connection,String... statements) throws SQLException {
         for(String sql:statements)
-            assertEquals("42501",assertThrows(SQLException.class,()->{try(var statement=connection.createStatement()) {statement.execute(sql);}},sql).getSQLState(),sql);
+            try(var statement=connection.createStatement()) {assertEquals("42501",assertThrows(SQLException.class,()->statement.execute(sql),sql).getSQLState(),sql);}
     }
 
     @BeforeAll static void start() throws Exception {
@@ -267,9 +267,13 @@ class DatabaseAccountsPersistenceCheck {
         assertEquals(List.of(),rows(admin,"select relname from pg_class where relname in ('owner_probe','intruder')"));
         otherDatabasesAreClosed(MIGRATOR,variable("SPRING_FLYWAY_PASSWORD"));
     }
-    static void otherDatabasesAreClosed(String login,String password) {
-        for(String database:List.of("postgres","template1"))
-            assertEquals("42501",assertThrows(SQLException.class,()->connect(url.substring(0,url.lastIndexOf('/')+1)+database,login,password).close()).getSQLState(),database);
+    static void otherDatabasesAreClosed(String login,String password) throws SQLException {
+        for(String database:List.of("postgres","template1")) {
+            String target=url.substring(0,url.lastIndexOf('/')+1)+database;
+            var opened=new Connection[1]; // only set, and then closed, when the server wrongly accepts the login
+            try {assertEquals("42501",assertThrows(SQLException.class,()->opened[0]=connect(target,login,password)).getSQLState(),database);}
+            finally {if(opened[0]!=null)opened[0].close();}
+        }
     }
     @Test void everyWrongIdentityOrRoleLeavesTheDatabaseEmptyAndTheApprovedSetupMigrates() throws Exception {
         substituteApplicationLoginIsRejectedBeforeMigration();
