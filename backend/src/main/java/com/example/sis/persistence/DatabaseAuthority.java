@@ -21,14 +21,18 @@ final class DatabaseAuthority {
         "role "+RUNTIME+" f t f f f f f -1 -","role "+OWNER+" f t f f f f f -1 -",
         "member "+APPLICATION+" "+RUNTIME+" t t f","member "+MIGRATOR+" "+OWNER+" f t f",
         "reach "+APPLICATION+" "+RUNTIME,"reach "+MIGRATOR+" "+OWNER,
+        "server-database postgres","server-database template0 closed","server-database template1",
         "database "+APPLICATION+" CONNECT","database "+MIGRATOR+" CONNECT","database "+OWNER+" CREATE",
         "schema pg_catalog PUBLIC USAGE","schema information_schema PUBLIC USAGE","schema public PUBLIC USAGE",
         "effective "+APPLICATION+" database CONNECT","effective "+MIGRATOR+" database CONNECT",
         "effective "+APPLICATION+" schema public USAGE","effective "+MIGRATOR+" schema public USAGE");
     /** Added by V1-V7. A later migration that grants anything has to change this list too. */
     static final Set<String> MIGRATED=migrated();
-    /** The lease guard of scripts/require_migration_lease.sql (#65). A superuser adds it later, so it may be absent, but not disabled or changed. */
-    private static final String LEASE_GUARD="event-trigger sis_require_migration_lease O ddl_command_start public.require_migration_lease()";
+    /** May be there or not. The lease guard of scripts/require_migration_lease.sql (#65) is added later by a superuser; disabled or changed it is refused.
+     * PostgreSQL grants PUBLIC the CONNECT on template0, which has no effect because template0 has to be closed.
+     */
+    private static final Set<String> OPTIONAL=Set.of("event-trigger sis_require_migration_lease O ddl_command_start public.require_migration_lease()",
+        "database template0 PUBLIC CONNECT","effective "+APPLICATION+" database template0 CONNECT","effective "+MIGRATOR+" database template0 CONNECT");
 
     private static Set<String> migrated() {
         var facts=new TreeSet<>(Set.of("schema public "+RUNTIME+" USAGE","function public.reject_grade_audit_mutation() PUBLIC EXECUTE"));
@@ -50,7 +54,7 @@ final class DatabaseAuthority {
     /** One row per fact. PUBLIC privileges on PostgreSQL's own objects count only when initdb did not grant them (pg_init_privs).
      * Objects from OID 16384 on were created after initdb, also inside pg_catalog.
      * "effective" is PostgreSQL's own answer for a login, over every path; the other rows show where a privilege comes from.
-     * The server belongs to SIS alone: next to the current database only "postgres" and "template1" may accept connections. A setting without
+     * The server belongs to SIS alone: next to the current database it has "postgres", "template0" and "template1" and no other, also none that is closed for connections. A setting without
      * a role (ALTER DATABASE ... SET, ALTER ROLE ALL SET) reaches every login, so none is allowed; only its name is reported.
      */
     static final String FACTS="""
@@ -62,7 +66,7 @@ final class DatabaseAuthority {
         granted as (
             select 'database' as object,a.*,h.datdba as holder from here h cross join lateral aclexplode(coalesce(h.datacl,acldefault('d',h.datdba))) a
             union all select 'database '||quote_ident(d.datname),a.*,d.datdba from here,pg_database d cross join lateral aclexplode(coalesce(d.datacl,acldefault('d',d.datdba))) a
-                where d.datallowconn and d.oid<>here.oid
+                where d.oid<>here.oid
             union all select 'schema '||s.name,a.*,s.nspowner from space s cross join lateral aclexplode(coalesce(s.nspacl,acldefault('n',s.nspowner))) a
             union all select 'relation '||c.oid::regclass,a.*,c.relowner from pg_class c join space s on s.oid=c.relnamespace cross join lateral aclexplode(c.relacl) a
                 where not (s.system and a.grantee=0)
@@ -86,7 +90,8 @@ final class DatabaseAuthority {
             from pg_roles r where r.oid in (select oid from sis)
         union all select concat_ws(' ','setting',coalesce(sis.name,'every-role'),case s.setdatabase when 0 then 'every-database' else (select quote_ident(d.datname) from pg_database d where d.oid=s.setdatabase) end,split_part(c,'=',1))
             from here cross join pg_db_role_setting s cross join unnest(s.setconfig) c left join sis on sis.oid=s.setrole where sis.oid is not null or s.setrole=0 and s.setdatabase in (0,here.oid)
-        union all select 'other-database '||quote_ident(d.datname) from pg_database d,here where d.datallowconn and d.oid<>here.oid and d.datname not in ('postgres','template1')
+        union all select concat_ws(' ',case when d.datname in ('postgres','template0','template1') then 'server-database' else 'other-database' end,quote_ident(d.datname),
+                case when d.datname='template0' then case when d.datallowconn then 'open' else 'closed' end end) from pg_database d,here where d.oid<>here.oid
         union all select concat_ws(' ','member',m.member::regrole,m.roleid::regrole,m.inherit_option,m.set_option,m.admin_option)
             from pg_auth_members m where m.member in (select oid from sis) or m.roleid in (select oid from sis)
         union all select concat_ws(' ','reach',sis.name,quote_ident(r.rolname)) from sis join pg_roles r on r.oid<>sis.oid where pg_has_role(sis.oid,r.oid,'MEMBER')
@@ -115,7 +120,7 @@ final class DatabaseAuthority {
         union all select concat_ws(' ','policy',p.polrelid::regclass,quote_ident(p.polname)) from pg_policy p
         union all select concat_ws(' ','effective',sis.name,e.object,e.privilege) from sis cross join lateral (
             select concat_ws(' ','database',case when d.oid<>here.oid then quote_ident(d.datname) end) as object,p as privilege from pg_database d,here,unnest(array['CONNECT','CREATE','TEMPORARY']) p
-                where (d.oid=here.oid or d.datallowconn) and has_database_privilege(sis.oid,d.oid,p)
+                where has_database_privilege(sis.oid,d.oid,p)
             union all select 'schema '||s.name,p from space s,unnest(array['CREATE','USAGE']) p where not s.system and has_schema_privilege(sis.oid,s.oid,p)
             union all select c.oid::regclass::text,p from pg_class c join space s on s.oid=c.relnamespace,unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) p
                 where not s.system and c.relkind in ('r','p','v','m','f') and has_table_privilege(sis.oid,c.oid,p)
@@ -132,7 +137,7 @@ final class DatabaseAuthority {
             while(facts.next()) {
                 String fact=String.valueOf(facts.getString(1));
                 missing.remove(fact);
-                if(!PREPARED.contains(fact)&&!MIGRATED.contains(fact)&&!LEASE_GUARD.equals(fact))unexpected.add(fact);
+                if(!PREPARED.contains(fact)&&!MIGRATED.contains(fact)&&!OPTIONAL.contains(fact))unexpected.add(fact);
             }
         }
         session.execute("reset search_path");

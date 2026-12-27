@@ -348,7 +348,26 @@ class OrchestrationTests(unittest.TestCase):
                 for folder in ('http-contract-reports', 'http-contract-guard-reports'):
                     self.assertTrue(list(out.glob(folder + '-TEST-*.xml')))
 
-    def test_every_runner_database_gets_both_logins_and_flyway_never_uses_the_superuser(self):
+    def test_a_declared_database_without_any_kept_history_is_not_reported_as_removed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir()
+            env = dict(PGHOST='127.0.0.1', PGPORT='5432', PGDATABASE='postgres', PGUSER='dummy_user', PGPASSWORD='dummy_password')
+            definition = CONTRACT['profiles']['database-accounts-persistence-it']
+            def execute(command, **kwargs):
+                output = ''; error = ''; code = 0
+                if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
+                if command[0] == 'psql' and 'flyway_schema_history' in command[-1]: code = 2; error = 'database does not exist'
+                if command[0] == 'java': error = 'openjdk version "21.0.1"'
+                if command[0] == 'bash' and 'clean' in command:
+                    path = report(root / 'backend/target/failsafe-reports', next(iter(definition['classes'])), definition['expected'])
+                    os.utime(path, (time.time() + 1, time.time() + 1))
+                return types.SimpleNamespace(returncode=code, stdout=output, stderr=error)
+            with patch.object(ci.subprocess, 'run', side_effect=execute):
+                self.assertEqual(1, ci.execute(root, 'database-accounts-persistence-it', definition, out, env))
+            self.assertEqual([], json.loads((out / 'database-inventory.json').read_text())['removed_by_this_run'])
+
+    def test_every_run_gets_both_logins_and_flyway_never_uses_the_superuser(self):
+        declared = lambda env: env['SIS_TEST_OWNED_DATABASES'].split(',')
         for failing in (False, True):
             with self.subTest(failing=failing), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary); out = root / 'evidence'; out.mkdir(); (root / 'backend').mkdir(); setups = []; builds = []; reads = []
@@ -357,14 +376,18 @@ class OrchestrationTests(unittest.TestCase):
                 def execute(command, **kwargs):
                     output = ''; error = ''; code = 0
                     if command[0] == 'psql' and 'server_version' in command[-1]: output = '18.7|f|UTF8\n'
-                    if command[0] == 'psql' and ('ALLOW_CONNECTIONS' in command[-1] or 'flyway_schema_history' in command[-1]):
-                        reads.append((kwargs['env']['PGDATABASE'], command[-1].split(' order by ')[0]))
+                    if command[0] == 'psql' and ('CREATE DATABASE' in command[-1] or 'flyway_schema_history' in command[-1]):
+                        reads.append((kwargs['env']['PGDATABASE'], command[-1].split(' order by ')[0].split(' ENCODING ')[0]))
+                    if command[0] == 'psql' and command[-1] == 'select datname from pg_database':
+                        output = 'postgres\n' + declared(kwargs['env'])[1] + '\n'
                     if command[0] == 'psql' and command[-1] == '-':
                         setups.append((command, kwargs))
                         if failing: code = 3; error = 'refused ' + kwargs['env']['SIS_MIGRATION_PASSWORD']
                     if command[0] == 'java': error = 'openjdk version "21.0.1"'
                     if command[0] == 'bash' and 'clean' in command:
                         builds.append(kwargs['env'])
+                        history = root / 'backend/target/database-history'; history.mkdir(parents=True)
+                        (history / (declared(kwargs['env'])[0] + '.log')).write_text('1|V1__technical_baseline.sql|1|t\n')
                         path = report(root / 'backend/target/failsafe-reports', next(iter(definition['classes'])), definition['expected'])
                         os.utime(path, (time.time() + 1, time.time() + 1))
                     return types.SimpleNamespace(returncode=code, stdout=output, stderr=error)
@@ -375,12 +398,15 @@ class OrchestrationTests(unittest.TestCase):
                 for path in out.iterdir():
                     for secret in secrets: self.assertNotIn(secret, path.read_text())
                 if failing:
-                    self.assertEqual([], builds); self.assertEqual([], reads); continue
-                self.assertEqual([read for item in setups for read in (
-                    ('postgres', 'ALTER DATABASE ' + item[1]['env']['PGDATABASE'] + ' ALLOW_CONNECTIONS true'),
-                    (item[1]['env']['PGDATABASE'], 'select version,script,checksum,success from flyway_schema_history'))], reads)
+                    self.assertEqual([], builds); self.assertEqual(1, len(reads)); continue
+                # One SIS database at a time: only the first is created here. The history of a removed one comes from the file that the suite kept.
+                first, second = declared(builds[0])
+                self.assertEqual([('postgres', 'CREATE DATABASE ' + first), (second, 'select version,script,checksum,success from flyway_schema_history')], reads)
+                self.assertEqual({'databases': [first, second], 'removed_by_this_run': [first]}, json.loads((out / 'database-inventory.json').read_text()))
+                self.assertEqual('1|V1__technical_baseline.sql|1|t\n', (out / (first + '-migrations.log')).read_text())
                 self.assertEqual(ci.ACCOUNTS.read_text(encoding='utf-8'), setups[0][1]['input'])
-                self.assertEqual(['sis_accounts_', 'sis_accounts_denied_'], [item[1]['env']['PGDATABASE'][:-12] for item in setups])
+                self.assertEqual([first], [item[1]['env']['PGDATABASE'] for item in setups])
+                self.assertEqual(['sis_accounts_', 'sis_accounts_denied_'], [name[:-12] for name in (first, second)])
                 for command, _ in setups: self.assertFalse(secrets & set(' '.join(command).split()))
                 self.assertEqual(('dummy_user', 'sis_s404_migrator', 'SET ROLE sis_s404_schema_owner'),
                                  tuple(builds[0][name] for name in ('SPRING_DATASOURCE_USERNAME', 'SPRING_FLYWAY_USER', 'SPRING_FLYWAY_INITSQLS_0')))

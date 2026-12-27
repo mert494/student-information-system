@@ -212,8 +212,10 @@ def execute(root, profile, definition, out, env):
         write('readiness.log', wait_ready(sql))
         write('postgres-version.log', sql('select version(); show server_encoding; show timezone;'))
         databases = [prefix + secrets.token_hex(6) for prefix in definition['databases']]
-        for database in databases:
+        # The start guard accepts one SIS database per server. The suites create the next declared one when they need it and remove the one before.
+        for database in databases[:1]:
             sql("CREATE DATABASE " + database + " ENCODING 'UTF8' TEMPLATE template0")
+        env['SIS_TEST_OWNED_DATABASES'] = ','.join(databases)
         server = 'jdbc:postgresql://127.0.0.1:' + env['PGPORT']
         jdbc = lambda database: server + '/' + database
         suite_prefix = definition.get('suite_database_prefix')
@@ -230,8 +232,7 @@ def execute(root, profile, definition, out, env):
             env['SPRING_DATASOURCE_URL'] = jdbc(databases[0])
             passwords = {name: secrets.token_hex(24) for name in ('SIS_APP_RUNTIME_PASSWORD', 'SIS_MIGRATION_PASSWORD')}
             sensitive.extend(passwords.values())
-            for database in databases:
-                provision(database, passwords)
+            provision(databases[0], passwords)
             # Suites seed through the disposable superuser; Flyway always uses the migration login.
             env.update(SIS_APP_RUNTIME_PASSWORD=passwords['SIS_APP_RUNTIME_PASSWORD'], SPRING_FLYWAY_USER='sis_s404_migrator',
                        SPRING_FLYWAY_PASSWORD=passwords['SIS_MIGRATION_PASSWORD'],
@@ -247,7 +248,7 @@ def execute(root, profile, definition, out, env):
         if profile in ('http-persistence-it', 'runtime-persistence-it', 'grade-persistence-it', 'database-accounts-persistence-it'):
             env['SIS_AUTH_JWT_SECRET_BASE64'] = base64.b64encode(secrets.token_bytes(32)).decode()
             sensitive.append(env['SIS_AUTH_JWT_SECRET_BASE64'])
-        write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))
+        write('database-inventory.json', json.dumps({'databases': databases}, indent=2))
         java = subprocess.run(['java', '-version'], capture_output=True, text=True)
         write('java-version.log', java.stdout + java.stderr)
         if java.returncode or not re.search(r'version "21(?:[.\"])', java.stdout + java.stderr):
@@ -269,10 +270,14 @@ def execute(root, profile, definition, out, env):
             databases = suite_databases()
             if len(databases) != definition['expected']:
                 raise ValueError('Every suite case must create exactly one fresh database')
-            write('database-inventory.json', json.dumps({'databases': databases, 'automatic_deletion': False}, indent=2))
+        remaining = sql('select datname from pg_database').split()
+        kept = {database: root / 'backend/target/database-history' / (database + '.log') for database in databases}
+        removed = [database for database in databases if database not in remaining and kept[database].is_file()]
+        write('database-inventory.json', json.dumps({'databases': databases, 'removed_by_this_run': removed}, indent=2))
         for database in databases:
-            # The start guard accepts one SIS database per server, so a suite leaves its other databases closed for connections.
-            sql('ALTER DATABASE ' + database + ' ALLOW_CONNECTIONS true')
+            if database in removed:
+                write(database + '-migrations.log', kept[database].read_text(encoding='utf-8'))
+                continue
             env['PGDATABASE'] = database
             try:
                 write(database + '-migrations.log', sql('select version,script,checksum,success from flyway_schema_history order by installed_rank'))

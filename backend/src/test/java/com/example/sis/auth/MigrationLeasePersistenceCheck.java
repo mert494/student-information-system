@@ -31,17 +31,9 @@ class MigrationLeasePersistenceCheck {
 
     @BeforeEach void database(TestInfo test) throws Exception {
         assertTrue(declared!=null&&declared.matches("jdbc:postgresql://127\\.0\\.0\\.1:\\d+/sis_lease_[0-9a-f]+"),"only a new disposable loopback database is allowed");
-        url=declared;com.example.sis.persistence.PostgresTestAccounts.useOnly(url,user,password);
         // The declared CI database gets V1-V7 only; cases with a probe migration use their own new database.
-        if(!test.getTags().contains("declared-database")) {
-            String name="sis_leasecase_"+UUID.randomUUID().toString().replace("-","");
-            try(var admin=connect();var s=admin.createStatement()) {s.execute("create database "+name);s.execute("grant create on database "+name+" to sis_s404_schema_owner");
-                s.execute("revoke all on database "+name+" from public");s.execute("grant connect on database "+name+" to sis_app_runtime,sis_s404_migrator");}
-            url=declared.substring(0,declared.lastIndexOf('/')+1)+name;
-            // The runner created the roles and prepared the declared database; a new one needs the same schema owner.
-            try(var admin=connect();var s=admin.createStatement()) {s.execute("alter schema public owner to sis_s404_schema_owner");}
-            com.example.sis.persistence.PostgresTestAccounts.useOnly(url,user,password);
-        }
+        if(test.getTags().contains("declared-database")) {url=declared;com.example.sis.persistence.PostgresTestAccounts.useOnly(url,user,password);}
+        else url=com.example.sis.persistence.PostgresTestAccounts.newDatabase(declared,"sis_leasecase_",user,password);
         sql=connect();
     }
     @AfterEach void close() throws Exception {if(sql!=null)sql.close();}

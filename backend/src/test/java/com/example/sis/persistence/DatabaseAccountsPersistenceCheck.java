@@ -16,7 +16,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /** S4-04 two-account boundary (#101) on real PostgreSQL 18.7. The runner created both logins with scripts/sis_database_accounts.sql,
- * the file that Compose uses too. Two fresh databases: one runs the real application, the other must stay empty until the setup is right.
+ * the file that Compose uses too. The start guard accepts one SIS database per server, so the database of the running application and
+ * the databases of the cases tagged "own-database", which must stay empty until the setup is right, take turns.
  */
 class DatabaseAccountsPersistenceCheck {
     static final String APPLICATION="sis_app_runtime",MIGRATOR="sis_s404_migrator",OWNER="sis_s404_schema_owner",RUNTIME="sis_grade_runtime";
@@ -35,7 +36,6 @@ class DatabaseAccountsPersistenceCheck {
         arguments.addAll(List.of(changes)); // the last value of a repeated argument does not win, so every change uses another name
         return new SpringApplicationBuilder(SisFoundationApplication.class).web(type).run(arguments.toArray(String[]::new));
     }
-    static void useOnly(String database) {PostgresTestAccounts.useOnly(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"));}
     static List<String> rows(Connection connection,String query) throws SQLException {
         var values=new ArrayList<String>();
         try(var statement=connection.createStatement();var result=statement.executeQuery(query)) {while(result.next())values.add(result.getString(1));}
@@ -50,14 +50,24 @@ class DatabaseAccountsPersistenceCheck {
         assertEquals("yes",System.getenv("SIS_APPLICATION_PERSISTENCE_DISPOSABLE"));
         url=variable("SIS_ACCOUNTS_URL");denied=variable("SIS_ACCOUNTS_DENIED_URL");superuser=variable("SPRING_DATASOURCE_USERNAME");
         assertTrue(url.matches("jdbc:postgresql://127\\.0\\.0\\.1:\\d+/sis_accounts_[0-9a-f]{12}")&&denied.matches("jdbc:postgresql://127\\.0\\.0\\.1:\\d+/sis_accounts_denied_[0-9a-f]{12}"));
-        admin=connect(url,superuser,variable("SPRING_DATASOURCE_PASSWORD"));
+        connectAdmin("postgres");
         assertEquals("18.7",rows(admin,"show server_version").getFirst().split(" ")[0]);
         try(var statement=admin.createStatement()) { // they exist on a real target, so a refusal must not mean "unknown role"
             for(String role:List.of(COORDINATOR,OPERATOR))statement.execute("create role "+role+" nologin");
         }
-        useOnly(url);web=start(WebApplicationType.SERVLET,url);
     }
-    @BeforeEach void theApplicationDatabaseIsOpen() {useOnly(url);}
+    static void connectAdmin(String database) throws SQLException {
+        if(admin!=null)admin.close();
+        admin=connect(url.substring(0,url.lastIndexOf('/')+1)+database,superuser,variable("SPRING_DATASOURCE_PASSWORD"));
+    }
+    @BeforeEach void oneDatabaseAtATime(TestInfo test) throws Exception {
+        if(test.getTags().contains("own-database")) {
+            if(web!=null) {web.close();web=null;}
+            connectAdmin("postgres"); // the case replaces the database of the application
+        } else if(web==null) {
+            PostgresTestAccounts.useOnly(url);connectAdmin(name(url));web=start(WebApplicationType.SERVLET,url);
+        }
+    }
     @AfterAll static void stop() throws Exception {if(web!=null)web.close();if(admin!=null)admin.close();}
 
     static JsonNode call(HttpClient http,int status,String method,String path,String body,String token) throws Exception {
@@ -67,21 +77,7 @@ class DatabaseAccountsPersistenceCheck {
         assertEquals(status,response.statusCode(),response.body());
         return JSON.readTree(response.body());
     }
-    static String emptyGuardDatabase() throws SQLException {
-        String database="sis_accounts_guard_"+UUID.randomUUID().toString().replace("-","").substring(0,12);
-        try(var statement=admin.createStatement()) {
-            statement.execute("create database "+database+" template template0 encoding 'UTF8'");
-            statement.execute("revoke all on database "+database+" from public");
-            statement.execute("grant connect on database "+database+" to "+APPLICATION+","+MIGRATOR);
-            statement.execute("grant create on database "+database+" to "+OWNER);
-        }
-        String databaseUrl=url.substring(0,url.lastIndexOf('/')+1)+database;
-        try(var connection=connect(databaseUrl,superuser,variable("SPRING_DATASOURCE_PASSWORD"));var statement=connection.createStatement()) {
-            statement.execute("alter schema public owner to "+OWNER);statement.execute("revoke create on schema public from public");
-        }
-        useOnly(databaseUrl);
-        return databaseUrl;
-    }
+    static String emptyGuardDatabase() {return PostgresTestAccounts.newDatabase(url,"sis_accounts_guard_",superuser,variable("SPRING_DATASOURCE_PASSWORD"));}
     static void deniedBeforeMigration(String database,String expected,String... changes) throws Exception {
         // A successful start must close even when assertThrows subsequently fails on the unfixed source.
         var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,database,changes).close());
@@ -282,7 +278,7 @@ class DatabaseAccountsPersistenceCheck {
     static void execute(Connection connection,String commands) throws SQLException {try(var statement=connection.createStatement()) {statement.execute(commands);}}
 
     /** F120-2: I1, I2 and other indirect paths, with the real application start. The logins themselves stay exactly as approved. */
-    @Test void indirectRoleAndPublicPrivilegesStopTheStartBeforeMigration() throws Exception {
+    @Tag("own-database") @Test void indirectRoleAndPublicPrivilegesStopTheStartBeforeMigration() throws Exception {
         String database=emptyGuardDatabase();
         for(String[] drift:new String[][]{
                 {"grant pg_read_all_data to "+RUNTIME,"revoke pg_read_all_data from "+RUNTIME,"reach "+APPLICATION+" pg_read_all_data"}, // I1
@@ -295,13 +291,14 @@ class DatabaseAccountsPersistenceCheck {
         start(WebApplicationType.NONE,database).close();
         try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of("7"),rows(c,"select count(*) from public.flyway_schema_history where success"));}
     }
-    /** Arda's review of bf51ed6: a setting for every role and a second database, before the migration and after it. */
-    @Test void databaseWideSettingsAndOtherDatabasesStopTheStartUntilTheyAreRemoved() throws Exception {
+    /** Arda's reviews of bf51ed6 and cf3a0bb: a setting for every role, and a fifth database whether it accepts connections or not, before the migration and after it. */
+    @Tag("own-database") @Test void databaseWideSettingsAndOtherDatabasesStopTheStartUntilTheyAreRemoved() throws Exception {
         String database=emptyGuardDatabase(),name=name(database),other="sis_probe_database";
         String[][] drifts={
             {"alter database "+name+" set session_replication_role=replica","alter database "+name+" reset session_replication_role","setting every-role "+name+" session_replication_role"},
             {"alter role all set session_replication_role=replica","alter role all reset session_replication_role","setting every-role every-database session_replication_role"},
-            {"create database "+other+" template template0","drop database "+other,"other-database "+other}};
+            {"create database "+other+" template template0","drop database "+other,"other-database "+other},
+            {"create database "+other+" template template0 allow_connections false","drop database "+other,"other-database "+other}};
         for(String[] drift:drifts) {
             execute(admin,drift[0]);
             try {deniedBeforeMigration(database,drift[2]);} finally {execute(admin,drift[1]);}
@@ -311,12 +308,14 @@ class DatabaseAccountsPersistenceCheck {
             execute(admin,drift[0]);
             try {restartDenied(database,drift[2]);} finally {execute(admin,drift[1]);}
         }
-        // A database that accepts no connection is out of reach for both logins, and its settings do not apply here.
-        execute(admin,"create database "+other+" template template0");
+        // The test setup stops at a database that this run did not create; it removes neither that one nor its own.
+        execute(admin,"create database "+other+" template template0 allow_connections false");
         try {
-            execute(admin,"alter database "+other+" set session_replication_role=replica");execute(admin,"alter database "+other+" allow_connections false");
-            start(WebApplicationType.NONE,database).close();
+            var error=assertThrows(AssertionError.class,()->PostgresTestAccounts.useOnly(url));
+            assertTrue(error.getMessage().contains(other),error.getMessage());
+            assertEquals(List.of("2"),rows(admin,"select count(*) from pg_database where datname in ('"+other+"','"+name+"')"));
         } finally {execute(admin,"drop database "+other);}
+        start(WebApplicationType.NONE,database).close(); // exactly the target, postgres, template0 and template1
         try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of("7"),rows(c,"select count(*) from public.flyway_schema_history where success"));}
     }
     static void restartDenied(String database,String expected) {
@@ -324,7 +323,7 @@ class DatabaseAccountsPersistenceCheck {
         boolean found=false;for(Throwable cause=error;cause!=null;cause=cause.getCause())found|=String.valueOf(cause.getMessage()).contains(expected);
         assertTrue(found,()->expected+" expected, but: "+error);
     }
-    @Test void driftAfterMigrationStopsTheRestartUntilItIsRemoved() throws Exception {
+    @Tag("own-database") @Test void driftAfterMigrationStopsTheRestartUntilItIsRemoved() throws Exception {
         String database=emptyGuardDatabase();start(WebApplicationType.NONE,database).close();
         try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {
             for(String[] drift:new String[][]{
@@ -378,7 +377,10 @@ class DatabaseAccountsPersistenceCheck {
                 {"grant connect on database postgres to public","revoke connect on database postgres from public","database postgres PUBLIC CONNECT"},
                 {"grant connect on database template1 to "+APPLICATION,"revoke connect on database template1 from "+APPLICATION,"database template1 "+APPLICATION+" CONNECT"},
                 {"grant temporary on database template1 to public","revoke temporary on database template1 from public","effective "+MIGRATOR+" database template1 TEMPORARY"},
-                {"revoke connect on database template0 from public;alter database template0 allow_connections true","alter database template0 allow_connections false;grant connect on database template0 to public","other-database template0"},
+                {"revoke connect on database template0 from public;alter database template0 allow_connections true","alter database template0 allow_connections false;grant connect on database template0 to public","server-database template0 open"},
+                {"grant temporary on database template0 to "+MIGRATOR,"revoke temporary on database template0 from "+MIGRATOR,"database template0 "+MIGRATOR+" TEMPORARY"},
+                {"alter database template1 rename to sis_probe_template","alter database sis_probe_template rename to template1","missing: [server-database template1]"},
+                {"create database sis_probe_database template template0 allow_connections false","drop database sis_probe_database","other-database sis_probe_database"},
                 {"create database sis_probe_database template template0","drop database sis_probe_database","effective "+MIGRATOR+" database sis_probe_database TEMPORARY"},
                 {"create database sis_probe_database template template0 owner "+RUNTIME,"drop database sis_probe_database","effective "+APPLICATION+" database sis_probe_database CREATE"},
                 // settings that reach every login of the database or of the server
@@ -438,7 +440,7 @@ class DatabaseAccountsPersistenceCheck {
         execute(admin,"create role sis_probe nologin");
         try(var application=application();var migrator=migrator();var a=application.createStatement();var m=migrator.createStatement()) {
             DatabaseAuthority.require(a,true);DatabaseAuthority.require(m,true);
-            var drifts=drifts(name(url));assertTrue(drifts.size()>105,"system roles included");
+            var drifts=drifts(name(url));assertTrue(drifts.size()>108,"system roles included");
             for(String[] drift:drifts) {
                 execute(admin,drift[0]);
                 try {
@@ -463,7 +465,7 @@ class DatabaseAccountsPersistenceCheck {
             DatabaseAccounts.requireSchemaOwner(m,"SET ROLE "+OWNER,MIGRATOR);assertEquals(List.of(OWNER),rows(migrator,"select current_user"));
         } finally {execute(admin,"drop role sis_probe");}
     }
-    @Test void everyWrongIdentityOrRoleLeavesTheDatabaseEmptyAndTheApprovedSetupMigrates() throws Exception {
+    @Tag("own-database") @Test void everyWrongIdentityOrRoleLeavesTheDatabaseEmptyAndTheApprovedSetupMigrates() throws Exception {
         substituteApplicationLoginIsRejectedBeforeMigration();
         substituteMigrationLoginIsRejectedBeforeMigration();
         roleAttributesAndMembershipChangesAreRejectedBeforeMigration();
@@ -480,7 +482,7 @@ class DatabaseAccountsPersistenceCheck {
         // The configured names differ, but the pool or the URL connects as somebody else.
         wrong.put("approved application login",new String[]{"--spring.datasource.hikari.username="+MIGRATOR,"--spring.datasource.hikari.password="+variable("SPRING_FLYWAY_PASSWORD")});
         wrong.put("The approved migration login attributes and memberships are required",new String[]{"--spring.flyway.url="+denied+"?user="+superuser+"&password="+superuserPassword});
-        useOnly(denied);
+        PostgresTestAccounts.useOnly(denied);
         try(var c=connect(denied,superuser,superuserPassword)) {
             for(var attempt:wrong.entrySet()) {
                 var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,denied,attempt.getValue()).close(),attempt.getKey());

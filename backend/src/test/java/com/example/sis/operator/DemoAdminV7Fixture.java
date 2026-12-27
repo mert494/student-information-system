@@ -43,7 +43,7 @@ public final class DemoAdminV7Fixture {
         assertEquals("yes",System.getenv("SIS_DEMO_TEST_DISPOSABLE"));
         String server=System.getenv("SIS_DEMO_TEST_SERVER");assertNotNull(server);assertTrue(server.matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+"));
         String user=System.getenv().getOrDefault("SIS_DEMO_TEST_USER","postgres"),password=System.getenv().getOrDefault("SIS_DEMO_TEST_PASSWORD","isolated-test-only");
-        String name="sis_s404_security_"+UUID.randomUUID().toString().replace("-","");target=server+"/"+name;
+        String name="sis_s404_security_"+UUID.randomUUID().toString().replace("-","");target=server+"/"+name;com.example.sis.persistence.PostgresTestAccounts.created(name);
         try(var c=DriverManager.getConnection(server+"/postgres",user,password);var s=c.createStatement()){
             for(String role:List.of(OWNER,ROLE,"sis_grade_runtime",DemoAdminV7Locks.COORDINATOR))s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+role+"') THEN CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; END IF; END $$");
             s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+LOGIN+"') THEN CREATE ROLE "+LOGIN+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+OP_PASSWORD+"'; END IF; END $$");
@@ -60,7 +60,7 @@ public final class DemoAdminV7Fixture {
         var migration=new DriverManagerDataSource(target,user,password){@Override public Connection getConnection() throws SQLException {var c=super.getConnection();try(var s=c.createStatement()){s.execute("set role "+OWNER);}return c;}};
         if(applicationMigration) {
             addApplicationLogin();
-            com.example.sis.persistence.PostgresTestAccounts.useOnly(target,user,password); // the start guard refuses a second SIS database
+            com.example.sis.persistence.PostgresTestAccounts.useOnly(target,user,password); // the start guard refuses the databases of the earlier cases
             try(var app=new org.springframework.boot.builder.SpringApplicationBuilder(com.example.sis.SisFoundationApplication.class).web(org.springframework.boot.WebApplicationType.NONE).run(
                     "--spring.profiles.active=postgres","--sis.auth.enabled=false","--spring.datasource.url="+target,
                     "--spring.datasource.username="+APPLICATION,"--spring.datasource.password="+OP_PASSWORD,
