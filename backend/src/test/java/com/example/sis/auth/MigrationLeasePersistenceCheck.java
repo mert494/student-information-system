@@ -92,9 +92,11 @@ class MigrationLeasePersistenceCheck {
         assertEquals(expected?"1,t,t":"0,f,f",actual,"history and schema must agree, without a partial migration");
     }
     /** 42501 is also the code of ordinary privilege errors, so the message tells which control refused the statement. */
-    void refused(Connection connection,String statement,boolean byGuard) {
-        var error=assertThrows(SQLException.class,()->{try(var s=connection.createStatement()) {s.execute(statement);}},statement);
-        assertEquals("42501",error.getSQLState(),statement);assertEquals(byGuard,error.getMessage().contains(GUARD),statement);
+    void refused(Connection connection,String statement,boolean byGuard) throws SQLException {
+        try(var command=connection.createStatement()) {
+            var error=assertThrows(SQLException.class,()->command.execute(statement),statement);
+            assertEquals("42501",error.getSQLState(),statement);assertEquals(byGuard,error.getMessage().contains(GUARD),statement);
+        }
     }
     /** False where the server platform refuses the setting (F103-1). Linux, which CI and the deployment use, must support it. */
     boolean serverDetectsLostClients() throws SQLException {

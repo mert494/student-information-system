@@ -48,15 +48,18 @@ class MigrationLeaseTest {
         return statement;
     }
     @Test void onlyTheUnsupportedPlatformAnswerIsTolerated() throws Exception {
-        MigrationLease.watchClient(server(null,"1s"));
-        MigrationLease.watchClient(server("22023","0"));
+        var supported=server(null,"1s");var unsupported=server("22023","0");
+        assertDoesNotThrow(()->MigrationLease.watchClient(supported));
+        assertDoesNotThrow(()->MigrationLease.watchClient(unsupported));
     }
     @ParameterizedTest @ValueSource(strings={"57P01","08006","08003","25P02","42501","42704","55P03",""})
-    void everyOtherErrorStopsTheMigration(String state) {
-        assertEquals(state,assertThrows(SQLException.class,()->MigrationLease.watchClient(server(state,"0"))).getSQLState());
+    void everyOtherErrorStopsTheMigration(String state) throws Exception {
+        var refused=server(state,"0");
+        assertEquals(state,assertThrows(SQLException.class,()->MigrationLease.watchClient(refused)).getSQLState());
     }
-    @Test void anUnexpectedValueStopsTheMigration() {
-        assertThrows(SQLException.class,()->MigrationLease.watchClient(server(null,"0")));
-        assertThrows(SQLException.class,()->MigrationLease.watchClient(server("22023","1s")));
+    @Test void anUnexpectedValueStopsTheMigration() throws Exception {
+        var unexpectedSupported=server(null,"0");var unexpectedUnsupported=server("22023","1s");
+        assertEquals("55000",assertThrows(SQLException.class,()->MigrationLease.watchClient(unexpectedSupported)).getSQLState());
+        assertEquals("55000",assertThrows(SQLException.class,()->MigrationLease.watchClient(unexpectedUnsupported)).getSQLState());
     }
 }

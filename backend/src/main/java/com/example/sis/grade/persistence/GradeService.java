@@ -40,18 +40,24 @@ public class GradeService {
         return current;
     }
     private void registration(Long offering,Long registration,boolean lock) {
-        String sql="select course_offering_id from public.enrollment where id=:id";
         Long actual;
-        actual=jdbc.sql(sql+(lock?" for update":"")).param("id",registration).query(Long.class).optional().orElse(null);
+        var query=lock?jdbc.sql("select course_offering_id from public.enrollment where id=:id for update")
+                :jdbc.sql("select course_offering_id from public.enrollment where id=:id");
+        actual=query.param("id",registration).query(Long.class).optional().orElse(null);
         if(actual==null)throw failure(ApiFailure.Kind.NOT_FOUND);
         if(!actual.equals(offering))throw denied();
     }
     private InstructorGradeResponse grade(Long registration,boolean lock) {
-        return jdbc.sql("""
+        var query=lock?jdbc.sql("""
+                select g.*,s.id student_id,s.student_number,s.first_name,s.last_name
+                from public.grade g join public.enrollment e on e.id=g.registration_id
+                join public.student s on s.id=e.student_id where g.registration_id=:id for update of g
+                """):jdbc.sql("""
                 select g.*,s.id student_id,s.student_number,s.first_name,s.last_name
                 from public.grade g join public.enrollment e on e.id=g.registration_id
                 join public.student s on s.id=e.student_id where g.registration_id=:id
-                """+(lock?" for update of g":"")).param("id",registration).query((rs,n)->new InstructorGradeResponse(
+                """);
+        return query.param("id",registration).query((rs,n)->new InstructorGradeResponse(
                     rs.getLong("id"),rs.getLong("registration_id"),rs.getLong("student_id"),rs.getString("student_number"),rs.getString("first_name"),rs.getString("last_name"),
                     rs.getBigDecimal("draft_value"),rs.getBigDecimal("published_value"),rs.getString("status"),rs.getInt("version"),
                     rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("updated_at").toInstant(),rs.getTimestamp("published_at")==null?null:rs.getTimestamp("published_at").toInstant())).optional().orElse(null);

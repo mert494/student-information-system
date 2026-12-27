@@ -19,6 +19,10 @@
     <jacoco.version>0.8.16</jacoco.version>
     <coverage.minimum>0.50</coverage.minimum>
     <unit.coverage.data-file>${project.build.directory}/jacoco-unit.exec</unit.coverage.data-file>
+    <!-- Empty by default: integration instrumentation is opt-in and never changes the unit gate (#65/#91). -->
+    <integrationCoverageArgLine></integrationCoverageArgLine>
+    <integration.coverage.data-file>${project.build.directory}/jacoco-integration.exec</integration.coverage.data-file>
+    <coverage.review.exec-dir>${project.build.directory}/coverage-review-data</coverage.review.exec-dir>
   </properties>
   <dependencies>
     <dependency>
@@ -212,7 +216,7 @@
             <artifactId>maven-failsafe-plugin</artifactId>
             <configuration>
               <!-- Keep external DB execution out of the unit JaCoCo data. -->
-              <argLine>-ea</argLine>
+              <argLine>@{integrationCoverageArgLine} -ea</argLine>
               <failIfNoTests>true</failIfNoTests>
               <includes><include>**/PostgresPersistenceIT.java</include></includes>
             </configuration>
@@ -234,7 +238,7 @@
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-failsafe-plugin</artifactId>
             <configuration>
-              <argLine>-ea</argLine>
+              <argLine>@{integrationCoverageArgLine} -ea</argLine>
               <failIfNoTests>true</failIfNoTests>
               <includes><include>**/StudentPersistenceCheck.java</include></includes>
             </configuration>
@@ -256,7 +260,7 @@
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-failsafe-plugin</artifactId>
             <configuration>
-              <argLine>-ea</argLine>
+              <argLine>@{integrationCoverageArgLine} -ea</argLine>
               <failIfNoTests>true</failIfNoTests>
               <includes><include>**/CourseDepartmentPersistenceCheck.java</include></includes>
             </configuration>
@@ -278,7 +282,7 @@
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-failsafe-plugin</artifactId>
             <configuration>
-              <argLine>-ea</argLine>
+              <argLine>@{integrationCoverageArgLine} -ea</argLine>
               <failIfNoTests>true</failIfNoTests>
               <includes>
                 <include>**/StudentApplicationPersistenceCheck.java</include>
@@ -303,7 +307,7 @@
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-failsafe-plugin</artifactId>
             <configuration>
-              <argLine>-ea</argLine>
+              <argLine>@{integrationCoverageArgLine} -ea</argLine>
               <failIfNoTests>true</failIfNoTests>
               <includes><include>**/EnrollmentPersistenceCheck.java</include></includes>
             </configuration>
@@ -320,7 +324,7 @@
       <id>authentication-persistence-it</id>
       <build><plugins><plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
-        <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests>
+        <configuration><argLine>@{integrationCoverageArgLine} -ea</argLine><failIfNoTests>true</failIfNoTests>
           <includes><include>**/AuthenticationPersistenceCheck.java</include><include>**/RolesPersistenceCheck.java</include><include>**/RoleMigrationPersistenceCheck.java</include></includes></configuration>
         <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
       </plugin></plugins></build>
@@ -329,7 +333,7 @@
       <id>http-persistence-it</id>
       <build><plugins><plugin>
         <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
-        <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests>
+        <configuration><argLine>@{integrationCoverageArgLine} -ea</argLine><failIfNoTests>true</failIfNoTests>
           <includes><include>**/StudentCourseHttpPersistenceCheck.java</include><include>**/CourseOfferingHttpPersistenceCheck.java</include><include>**/EnrollmentHttpPersistenceCheck.java</include></includes></configuration>
         <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
       </plugin></plugins></build>
@@ -337,35 +341,56 @@
     <!-- AD-RUNTIME-03: two independent fresh databases, no production seeds. -->
     <profile><id>runtime-persistence-it</id><build><plugins><plugin>
       <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
-      <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests><includes>
+      <configuration><argLine>@{integrationCoverageArgLine} -ea</argLine><failIfNoTests>true</failIfNoTests><includes>
         <include>**/BootstrapPersistenceCheck.java</include><include>**/RuntimePersistenceCheck.java</include>
       </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
     </plugin></plugins></build></profile>
     <profile><id>grade-persistence-it</id><build><plugins><plugin>
       <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
-      <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests><includes>
+      <configuration><argLine>@{integrationCoverageArgLine} -ea</argLine><failIfNoTests>true</failIfNoTests><includes>
         <include>**/GradeHttpPersistenceCheck.java</include>
       </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
     </plugin></plugins></build></profile>
     <profile><id>migration-lease-persistence-it</id><build><plugins><plugin>
       <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
-      <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests><includes>
+      <configuration><argLine>@{integrationCoverageArgLine} -ea</argLine><failIfNoTests>true</failIfNoTests><includes>
         <include>**/MigrationLeasePersistenceCheck.java</include>
       </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
     </plugin></plugins></build></profile>
     <!-- S4-04 two-account boundary (#101): the runner creates both approved logins with the setup SQL that Compose uses. -->
     <profile><id>database-accounts-persistence-it</id><build><plugins><plugin>
       <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
-      <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests><includes>
+      <configuration><argLine>@{integrationCoverageArgLine} -ea</argLine><failIfNoTests>true</failIfNoTests><includes>
         <include>**/DatabaseAccountsPersistenceCheck.java</include>
       </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
     </plugin></plugins></build></profile>
     <!-- S4-04: each case creates its own fresh database on a disposable server; the operator CLI stays closed. -->
     <profile><id>demo-admin-persistence-it</id><build><plugins><plugin>
       <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
-      <configuration><argLine>-ea</argLine><failIfNoTests>true</failIfNoTests><includes>
+      <configuration><argLine>@{integrationCoverageArgLine} -ea</argLine><failIfNoTests>true</failIfNoTests><includes>
         <include>**/DemoAdminPersistenceCheck.java</include>
       </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
     </plugin></plugins></build></profile>
+    <!-- Local analysis instrumentation only; no database, hosted job, permission or threshold change. -->
+    <profile>
+      <id>integration-coverage</id>
+      <build><plugins><plugin>
+        <groupId>org.jacoco</groupId><artifactId>jacoco-maven-plugin</artifactId><version>${jacoco.version}</version>
+        <executions>
+          <execution><id>integration-review-agent</id><phase>initialize</phase><goals><goal>prepare-agent</goal></goals>
+            <configuration><propertyName>integrationCoverageArgLine</propertyName><destFile>${integration.coverage.data-file}</destFile><append>true</append></configuration>
+          </execution>
+          <!-- Explicit goals, after all inventory runs; never publish a unit/integration sum as coverage. -->
+          <execution><id>coverage-review-merge</id><goals><goal>merge</goal></goals><phase>none</phase>
+            <configuration><fileSets><fileSet><directory>${coverage.review.exec-dir}</directory><includes><include>*.exec</include></includes></fileSet></fileSets>
+              <destFile>${project.build.directory}/jacoco-combined.exec</destFile></configuration>
+          </execution>
+          <execution><id>coverage-review-report</id><goals><goal>report</goal></goals><phase>none</phase>
+            <configuration><dataFile>${project.build.directory}/jacoco-combined.exec</dataFile><outputDirectory>${project.reporting.outputDirectory}/jacoco-combined</outputDirectory>
+              <formats><format>HTML</format><format>XML</format><format>CSV</format></formats></configuration>
+          </execution>
+        </executions>
+      </plugin></plugins></build>
+    </profile>
   </profiles>
 </project>

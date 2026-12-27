@@ -62,15 +62,15 @@ public class InitialAdminBootstrap {
                     .param("namespace",0x534953).param("purpose",1).query((row,index)->true).single();
             if(v7Review)DemoAdminV7Locks.acquire(jdbc);
             else for(String table:DEMO_TABLES)
-                jdbc.sql("lock table public.\""+table+"\" in share row exclusive mode").update();
+                jdbc.sql(DemoAdminStatements.lock(table)).update();
             guard.validate(jdbc);
             if(jdbc.sql("select exists(select 1 from public.account where role='ADMIN')")
                     .query(Boolean.class).single())throw new AdminAlreadyExists();
             for(String table:DEMO_TABLES)
-                if(jdbc.sql("select exists(select 1 from public.\""+table+"\")")
+                if(jdbc.sql(DemoAdminStatements.freshness(table))
                         .query(Boolean.class).single())throw new DatabaseNotFresh();
             if(v7Review)for(String table:java.util.List.of("grade","grade_audit"))
-                if(jdbc.sql("select exists(select 1 from public.\""+table+"\")").query(Boolean.class).single())throw new DatabaseNotFresh();
+                if(jdbc.sql(DemoAdminStatements.freshness(table)).query(Boolean.class).single())throw new DatabaseNotFresh();
             return store.provision(UsernameNormalization.normalize(username),passwords.hash(password),null,AccountRole.ADMIN);
         });
     }

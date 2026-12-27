@@ -47,7 +47,9 @@ function buildUrl(baseUrl: string, template: string, params?: Record<string, str
       path = path.replace(`{${key}}`, encodeURIComponent(String(val)));
     }
   }
-  const normalizedBase = baseUrl.replace(/\/+$/, '');
+  let end = baseUrl.length;
+  while (end > 0 && baseUrl.charCodeAt(end - 1) === 47) end--;
+  const normalizedBase = baseUrl.slice(0, end);
   return normalizedBase ? `${normalizedBase}${path}` : path;
 }
 

@@ -110,7 +110,7 @@ export function Offerings({ api }: { api: SisApi }) {
     {catalog.kind === 'ready' && (catalog.data.length ? <ul aria-label="Ders açılışı listesi">{catalog.data.map(item => <li key={item.id}>#{item.id} — Ders #{item.course} — Dönem #{item.term} — {item.state}</li>)}</ul> : <p>Ders açılışı bulunamadı.</p>)}
     <Problem error={error} /><p role="status">{notice}</p>
     <form onSubmit={event => void act(event, false)} noValidate aria-label="Ders açılışı oku"><fieldset disabled={pending}>
-      <Input label="Ders açılışı kimliği" inputMode="numeric" value={lookup} onChange={setLookup} /><button>Getir</button>
+      <Input label="Ders açılışı kimliği" inputMode="numeric" value={lookup} onChange={setLookup} /><button type="submit">Getir</button>
     </fieldset></form>
     {row && <dl aria-label="Ders açılışı sonucu">{[['Kimlik', row.id], ['Ders', row.course], ['Dönem', row.term], ['Öğretim görevlisi', row.instructor], ['Kontenjan', row.seats], ['Başlangıç', row.opens], ['Bitiş', row.closes], ['Durum', row.state]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
     <ResourceMessage state={courses} retry={retry} />
@@ -122,7 +122,7 @@ export function Offerings({ api }: { api: SisApi }) {
       <Input label="Kayıt başlangıcı (saat dilimi içeren ISO-8601)" value={draft.opens} onChange={value => set('opens', value)} />
       <Input label="Kayıt bitişi (saat dilimi içeren ISO-8601)" value={draft.closes} onChange={value => set('closes', value)} />
       <p>Saat dilimini açıkça belirtin: Z veya +03:00. Tarih aralığını sunucu doğrular.</p>
-      <StatusInput value={draft.state} onChange={value => set('state', value)} /><button>{pending ? 'İşleniyor…' : 'Ders açılışını kaydet'}</button>
+      <StatusInput value={draft.state} onChange={value => set('state', value)} /><button type="submit">{pending ? 'İşleniyor…' : 'Ders açılışını kaydet'}</button>
     </fieldset></form>
   </section>;
 }
@@ -159,7 +159,7 @@ function EnrollmentForm({ api, students, saved }: { api: SisApi; students?: Stud
     <Problem error={error} /><p role="status">{notice}</p><fieldset disabled={pending}>
       {students && <div className="mvp-field"><label htmlFor="enrollment-student">Öğrenci</label><select id="enrollment-student" value={owner} onChange={event => setOwner(event.target.value)} required><option value="">Öğrenci seçin</option>{students.map(row => <option key={row.id} value={row.id}>{row.number} — {row.given} {row.family} — {row.state === 'ACTIVE' ? 'Aktif' : 'Pasif'}</option>)}</select></div>}
       <ReferenceSelect api={api} kind="offering" value={offering} onChange={setOffering} />
-      <button>{pending ? 'Kayıt işleniyor…' : 'Kayıt oluştur'}</button>
+      <button type="submit">{pending ? 'Kayıt işleniyor…' : 'Kayıt oluştur'}</button>
     </fieldset>
   </form>;
 }

@@ -36,12 +36,11 @@ public class RuntimeLookupService {
     public List<DepartmentLookup> departments(Authentication actor) {
         return tx.execute(status->{authorization.requireAdmin(actor);return departments.list().stream().map(d->new DepartmentLookup(d.getId(),d.getName())).toList();});
     }
-    public List<ReferenceLookup> terms(Authentication actor) {return references(actor,"academic_term");}
-    public List<ReferenceLookup> instructors(Authentication actor) {return instructorReferences.listIds(actor).stream().map(ReferenceLookup::new).toList();}
-    private List<ReferenceLookup> references(Authentication actor,String table) {
+    public List<ReferenceLookup> terms(Authentication actor) {
         return tx.execute(status->{authorization.requireAdmin(actor);
-            return jdbc.sql("select id from public."+table).query(Long.class).list().stream().map(ReferenceLookup::new).toList();});
+            return jdbc.sql("select id from public.academic_term").query(Long.class).list().stream().map(ReferenceLookup::new).toList();});
     }
+    public List<ReferenceLookup> instructors(Authentication actor) {return instructorReferences.listIds(actor).stream().map(ReferenceLookup::new).toList();}
     public List<CourseOfferingResponse> offerings(Authentication actor) {
         return tx.execute(status->{
             var current=authorization.requireCurrent(actor);
