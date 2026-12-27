@@ -125,6 +125,27 @@ Bu 12 bulgu içinde acil güvenlik düzeltmesi veya ciddi ürün hatası bulmad�
 | 3 | `typescript:S9011`, `Management.tsx:113,125,162` | Reliability, orta | Düşük | `type="submit"` yazmak yeterli | Mert, Azra |
 | 4 | `css:S4656`, `auth.css:70,71` | Reliability, orta | Düşük | Görünüm değişmeden silinebilir | Azra |
 
+### Hazırlanan düzeltmeler (27 Aralık)
+
+Mert/Codex altı yama grubu [paylaştı](https://github.com/mert494/student-information-system/pull/91#issuecomment-8107967354). Yamalar henüz hiçbir PR'da değil; Arda ve Ahmet'in incelemesi bekleniyor. **Sonar'da kapanan bulgu yok:** 21 bulgu OPEN, Quality Gate **FAIL**.
+
+| Grup | İçerik | Kapatması beklenen bulgu | İnceleyen |
+| --- | --- | --- | --- |
+| 01 | Test hazırlığının lambda dışına alınması | 5 yeni (8–12. sıra) | Ahmet |
+| 02 | Backend SQL metinlerinin sabitlenmesi | 5 yeni (1. ve 3–6. sıra), 3 eski | Arda, Ahmet |
+| 03 | `gradeClient.ts` regex'i yerine döngü | 1 yeni (7. sıra) | Ahmet |
+| 04 | Not ekranları için testler | Yok; coverage için | Ahmet |
+| 05 | `type="submit"` | 3 eski | Ahmet |
+| 06 | Çerez ve bearer sınırı testi | Yok; `java:S4502` açık kalır | Arda, Ahmet |
+
+**Barış'ın denetimi:** Altı yamanın SHA-256 değeri yorumdakiyle aynı. Hepsi #120'nin `405a49de31ef53df4eb2eca3df31e90a1ed39d96` HEAD'ine tek tek ve birlikte çakışmadan uygulanıyor. Bulgu kimlikleri dökümle eşleşiyor: 17 bulgu için yama var, 4 bulgu açık. Yamalı kaynakta test ve Sonar analizi **NOT RUN**; Mert'in test sonuçları kendi yorumunda.
+
+**Yaması olmayan 4 bulgu:**
+
+- `java:S2077`, `DemoAdminV7Locks.java:18` (`02d3a9fc…`): **yeni kod sayıldığı için, açık kaldıkça coverage %80'e çıksa da backend Quality Gate FAIL kalır.** Karar Arda'nın. Denenebilecek bir yol: rol adını SQL metnine eklemek yerine `set_config('role', ?, true)` ile parametre olarak vermek. PostgreSQL 18.7'de `psql` ile denendi; Java kodunda ve Sonar'da denenmedi.
+- `java:S4502`, `AuthenticationSecurity.java:32`: eski kod, Arda'nın kararı.
+- `css:S4656`, `auth.css:70,71`: eski kod. Düzeltmesi #84'te, o PR bu kapanışın dışında.
+
 ### Teknik borç: coverage
 
 Mert'in kararıyla teknik borç olarak kaydedildi. Güvenlik düzeltmelerinden sonra süre kalırsa anlamlı testler yazılır; yalnızca yüzdeyi yükseltmek için test yazılmaz.
@@ -142,7 +163,7 @@ Mert'in kararıyla teknik borç olarak kaydedildi. Güvenlik düzeltmelerinden s
 
 - Kod okunarak yapıldı; sızma testi yapılmadı. "Düşük" demek, bulgunun kapatıldığı anlamına gelmez.
 - Sonar'da hiçbir bulgu kapatılmadı veya "kabul edildi" olarak işaretlenmedi. Uygulama kodu değişmedi.
-- Sonuçlar yalnızca `84f42c6` için geçerlidir. Aday SHA değişirse SonarQube analizi ve etkilenen Docker kontrolleri yeni kaynakta tekrarlanır. [Mert'in bildirdiği](https://github.com/mert494/student-information-system/pull/91#issuecomment-8100740920) yerel aday `66c2965` henüz yayımlanmadı ve burada ölçülmedi: **NOT RUN**.
+- Sonuçlar yalnızca `84f42c6` için geçerlidir. Aday SHA değişirse SonarQube analizi ve etkilenen Docker kontrolleri yeni kaynakta tekrarlanır. Yeni nihai SHA henüz seçilmedi. [Daha önce bildirilen](https://github.com/mert494/student-information-system/pull/91#issuecomment-8100740920) yerel aday `66c2965` yayımlanmadı ve ölçülmedi; içerdiği #84, #85 ve #97 [bu kapanışın dışında](https://github.com/mert494/student-information-system/pull/117#issuecomment-8103566036).
 
 ## 6. Docker derlemesi
 
