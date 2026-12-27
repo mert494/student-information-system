@@ -29,9 +29,9 @@ class DemoAdminPersistenceCheck {
         assertEquals("yes",System.getenv("SIS_DEMO_TEST_DISPOSABLE"));
         String server=System.getenv("SIS_DEMO_TEST_SERVER");assertNotNull(server);
         assertTrue(server.startsWith("jdbc:postgresql://127.0.0.1:"));
-        String database="sis_demo_admin_"+java.util.UUID.randomUUID().toString().replace("-","");com.example.sis.persistence.PostgresTestAccounts.created(database);
+        String database="sis_demo_admin_"+java.util.UUID.randomUUID().toString().replace("-","");
         try(var connection=DriverManager.getConnection(server+"/postgres",databaseUser,databasePassword);
-            var statement=connection.createStatement()) {statement.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='sis_s404_coordinator') THEN CREATE ROLE sis_s404_coordinator NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; END IF; END $$");statement.execute("create database "+database);}
+            var statement=connection.createStatement()) {statement.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='sis_s404_coordinator') THEN CREATE ROLE sis_s404_coordinator NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; END IF; END $$");com.example.sis.persistence.PostgresTestAccounts.create(statement,database,"");}
         target=server+"/"+database;
         data=new DriverManagerDataSource(target,databaseUser,databasePassword);
         Flyway.configure().dataSource(data).locations("classpath:db/migration").load().migrate();

@@ -141,9 +141,31 @@ jobs:
         options: >-
           --health-cmd "pg_isready -h 127.0.0.1 -p 5432"
           --health-interval 5s --health-timeout 5s --health-retries 20
+      # The start guard accepts one SIS database per server (#120): a profile uses one of these clusters for each declared database, at most three.
+      postgres-2:
+        image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_USER: ${{ secrets.SIS_CI_POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.SIS_CI_POSTGRES_PASSWORD }}
+          POSTGRES_DB: postgres
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -p 5432"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      postgres-3:
+        image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_USER: ${{ secrets.SIS_CI_POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.SIS_CI_POSTGRES_PASSWORD }}
+          POSTGRES_DB: postgres
+        ports: ['5434:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -p 5432"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       PGHOST: 127.0.0.1
       PGPORT: '5432'
+      SIS_CI_POSTGRES_PORTS: '5432,5433,5434'
       PGDATABASE: postgres
       PGUSER: ${{ secrets.SIS_CI_POSTGRES_USER }}
       PGPASSWORD: ${{ secrets.SIS_CI_POSTGRES_PASSWORD }}

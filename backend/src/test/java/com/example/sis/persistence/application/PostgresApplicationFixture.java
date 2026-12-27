@@ -19,7 +19,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * #57/#58 integration support, real PostgreSQL only. Each suite owns a different
- * fresh database. No test-wide transaction, reset, deletion, mocks or H2.
+ * fresh database on a disposable cluster of its own. No test-wide transaction, reset, mocks or H2.
+ * This class deletes nothing. PostgresTestAccounts.useOnly may remove a database, but only one
+ * that this test run provably created on this cluster; it stops before any removal otherwise.
  */
 public final class PostgresApplicationFixture implements AutoCloseable {
     private static final AtomicLong TOKENS = new AtomicLong(System.nanoTime());
@@ -57,7 +59,7 @@ public final class PostgresApplicationFixture implements AutoCloseable {
                     where table_schema not in ('pg_catalog','information_schema')
                     """)) {
                 assertTrue(result.next());
-                assertEquals(0L, result.getLong(1), "Use a fresh empty database; no automatic reset is allowed");
+                assertEquals(0L, result.getLong(1), "Use a fresh empty database; an existing schema is never reset");
             }
         }
         // Per-suite URL explicitly overrides any caller's generic datasource URL.

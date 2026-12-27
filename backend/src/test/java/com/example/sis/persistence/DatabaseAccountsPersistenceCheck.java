@@ -16,8 +16,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /** S4-04 two-account boundary (#101) on real PostgreSQL 18.7. The runner created both logins with scripts/sis_database_accounts.sql,
- * the file that Compose uses too. The start guard accepts one SIS database per server, so the database of the running application and
- * the databases of the cases tagged "own-database", which must stay empty until the setup is right, take turns.
+ * the file that Compose uses too, on two servers: the first has the database of the running application, the second those of the cases tagged
+ * "own-database", which must stay empty until the setup is right. The start guard accepts one SIS database per server, so the latter take turns.
  */
 class DatabaseAccountsPersistenceCheck {
     static final String APPLICATION="sis_app_runtime",MIGRATOR="sis_s404_migrator",OWNER="sis_s404_schema_owner",RUNTIME="sis_grade_runtime";
@@ -50,23 +50,22 @@ class DatabaseAccountsPersistenceCheck {
         assertEquals("yes",System.getenv("SIS_APPLICATION_PERSISTENCE_DISPOSABLE"));
         url=variable("SIS_ACCOUNTS_URL");denied=variable("SIS_ACCOUNTS_DENIED_URL");superuser=variable("SPRING_DATASOURCE_USERNAME");
         assertTrue(url.matches("jdbc:postgresql://127\\.0\\.0\\.1:\\d+/sis_accounts_[0-9a-f]{12}")&&denied.matches("jdbc:postgresql://127\\.0\\.0\\.1:\\d+/sis_accounts_denied_[0-9a-f]{12}"));
-        connectAdmin("postgres");
-        assertEquals("18.7",rows(admin,"show server_version").getFirst().split(" ")[0]);
-        try(var statement=admin.createStatement()) { // they exist on a real target, so a refusal must not mean "unknown role"
-            for(String role:List.of(COORDINATOR,OPERATOR))statement.execute("create role "+role+" nologin");
+        assertNotEquals(server(url),server(denied),"each declared database needs its own server");
+        for(String database:List.of(url,denied)) {
+            connectAdmin(database,"postgres");
+            assertEquals("18.7",rows(admin,"show server_version").getFirst().split(" ")[0]);
+            for(String role:List.of(COORDINATOR,OPERATOR))execute(admin,"create role "+role+" nologin"); // they exist on a real target, so a refusal must not mean "unknown role"
         }
     }
-    static void connectAdmin(String database) throws SQLException {
+    static String server(String database) {return database.substring(0,database.lastIndexOf('/')+1);}
+    static void connectAdmin(String server,String database) throws SQLException {
         if(admin!=null)admin.close();
-        admin=connect(url.substring(0,url.lastIndexOf('/')+1)+database,superuser,variable("SPRING_DATASOURCE_PASSWORD"));
+        admin=connect(server(server)+database,superuser,variable("SPRING_DATASOURCE_PASSWORD"));
     }
-    @BeforeEach void oneDatabaseAtATime(TestInfo test) throws Exception {
-        if(test.getTags().contains("own-database")) {
-            if(web!=null) {web.close();web=null;}
-            connectAdmin("postgres"); // the case replaces the database of the application
-        } else if(web==null) {
-            PostgresTestAccounts.useOnly(url);connectAdmin(name(url));web=start(WebApplicationType.SERVLET,url);
-        }
+    @BeforeEach void adminOnTheServerOfTheCase(TestInfo test) throws Exception {
+        if(test.getTags().contains("own-database")) {connectAdmin(denied,"postgres");return;}
+        connectAdmin(url,name(url));
+        if(web==null)web=start(WebApplicationType.SERVLET,url);
     }
     @AfterAll static void stop() throws Exception {if(web!=null)web.close();if(admin!=null)admin.close();}
 
@@ -77,8 +76,8 @@ class DatabaseAccountsPersistenceCheck {
         assertEquals(status,response.statusCode(),response.body());
         return JSON.readTree(response.body());
     }
-    static String emptyGuardDatabase() {return PostgresTestAccounts.newDatabase(url,"sis_accounts_guard_",superuser,variable("SPRING_DATASOURCE_PASSWORD"));}
-    static void deniedBeforeMigration(String database,String expected,String... changes) throws Exception {
+    static String emptyGuardDatabase() {return PostgresTestAccounts.newDatabase(denied,"sis_accounts_guard_",superuser,variable("SPRING_DATASOURCE_PASSWORD"));}
+    static RuntimeException deniedBeforeMigration(String database,String expected,String... changes) throws Exception {
         // A successful start must close even when assertThrows subsequently fails on the unfixed source.
         var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,database,changes).close());
         boolean found=false;for(Throwable cause=error;cause!=null;cause=cause.getCause())found|=String.valueOf(cause.getMessage()).contains(expected);
@@ -86,6 +85,7 @@ class DatabaseAccountsPersistenceCheck {
         try(var connection=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {
             assertEquals(List.of(),rows(connection,"select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where "+USER_OBJECTS),"No Grade, audit, schema or Flyway history may be written");
         }
+        return error;
     }
     void substituteApplicationLoginIsRejectedBeforeMigration() throws Exception {
         // The configured superuser really authenticates; rejection cannot mean an unknown login or wrong password.
@@ -268,7 +268,7 @@ class DatabaseAccountsPersistenceCheck {
     }
     static void otherDatabasesAreClosed(String login,String password) throws SQLException {
         for(String database:List.of("postgres","template1")) {
-            String target=url.substring(0,url.lastIndexOf('/')+1)+database;
+            String target=server(url)+database;
             var opened=new Connection[1]; // only set, and then closed, when the server wrongly accepts the login
             try {assertEquals("42501",assertThrows(SQLException.class,()->opened[0]=connect(target,login,password)).getSQLState(),database);}
             finally {if(opened[0]!=null)opened[0].close();}
@@ -276,6 +276,8 @@ class DatabaseAccountsPersistenceCheck {
     }
     static String name(String database) {return database.substring(database.lastIndexOf('/')+1);}
     static void execute(Connection connection,String commands) throws SQLException {try(var statement=connection.createStatement()) {statement.execute(commands);}}
+    /** CREATE, DROP and ALTER DATABASE need a command of their own. */
+    static void each(Connection connection,String commands) throws SQLException {for(String command:commands.split(";"))execute(connection,command);}
 
     /** F120-2: I1, I2 and other indirect paths, with the real application start. The logins themselves stay exactly as approved. */
     @Tag("own-database") @Test void indirectRoleAndPublicPrivilegesStopTheStartBeforeMigration() throws Exception {
@@ -291,36 +293,86 @@ class DatabaseAccountsPersistenceCheck {
         start(WebApplicationType.NONE,database).close();
         try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of("7"),rows(c,"select count(*) from public.flyway_schema_history where success"));}
     }
-    /** Arda's reviews of bf51ed6 and cf3a0bb: a setting for every role, and a fifth database whether it accepts connections or not, before the migration and after it. */
+    /** Arda's reviews of bf51ed6 and cf3a0bb, with the real application start before the migration and after it: a setting for every role, a fifth
+     * database whether it accepts connections or not, an expected database that was renamed or removed, and CONNECT or TEMP on any of them. */
     @Tag("own-database") @Test void databaseWideSettingsAndOtherDatabasesStopTheStartUntilTheyAreRemoved() throws Exception {
-        String database=emptyGuardDatabase(),name=name(database),other="sis_probe_database";
+        String database=emptyGuardDatabase(),name=name(database),other="sis_probe_database",missing="missing: [server-database ";
+        connectAdmin(database,name); // "postgres" can only be renamed or removed while nobody uses it
+        // The two cases with DROP DATABASE remove what initdb created, so they need the proof that the whole cluster is a disposable one of this run.
+        try(var statement=admin.createStatement()) {PostgresTestAccounts.requireCluster(statement,database,variable("SIS_TEST_CLUSTERS"));}
+        for(String maintenance:List.of("postgres","template1"))
+            try(var c=connect(server(database)+maintenance,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of(),rows(c,"select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where "+USER_OBJECTS),maintenance);}
         String[][] drifts={
             {"alter database "+name+" set session_replication_role=replica","alter database "+name+" reset session_replication_role","setting every-role "+name+" session_replication_role"},
             {"alter role all set session_replication_role=replica","alter role all reset session_replication_role","setting every-role every-database session_replication_role"},
             {"create database "+other+" template template0","drop database "+other,"other-database "+other},
-            {"create database "+other+" template template0 allow_connections false","drop database "+other,"other-database "+other}};
+            {"create database "+other+" template template0 allow_connections false","drop database "+other,"other-database "+other},
+            {"alter database postgres rename to "+other,"alter database "+other+" rename to postgres",missing+"postgres]"},
+            {"alter database template0 rename to "+other,"alter database "+other+" rename to template0",missing+"template0 closed]"},
+            {"alter database template1 rename to "+other,"alter database "+other+" rename to template1",missing+"template1]"},
+            {"drop database postgres","create database postgres template template0;revoke all on database postgres from public",missing+"postgres]"},
+            {"alter database template1 is_template false;drop database template1","create database template1 template template0 is_template true;revoke all on database template1 from public",missing+"template1]"},
+            {"grant connect on database "+name+" to public","revoke connect on database "+name+" from public","database PUBLIC CONNECT"},
+            {"grant temporary on database "+name+" to "+APPLICATION,"revoke temporary on database "+name+" from "+APPLICATION,"database "+APPLICATION+" TEMPORARY"},
+            {"grant connect on database postgres to public","revoke connect on database postgres from public","database postgres PUBLIC CONNECT"},
+            {"grant temporary on database template1 to "+MIGRATOR,"revoke temporary on database template1 from "+MIGRATOR,"database template1 "+MIGRATOR+" TEMPORARY"}};
         for(String[] drift:drifts) {
-            execute(admin,drift[0]);
-            try {deniedBeforeMigration(database,drift[2]);} finally {execute(admin,drift[1]);}
+            each(admin,drift[0]);
+            try {refusedByTheAuthorityGuard(deniedBeforeMigration(database,drift[2]),drift[2]);} finally {each(admin,drift[1]);}
         }
-        start(WebApplicationType.NONE,database).close(); // after RESET and DROP the same database is accepted
+        start(WebApplicationType.NONE,database).close(); // the same database is accepted when every change is undone
         for(String[] drift:drifts) {
-            execute(admin,drift[0]);
-            try {restartDenied(database,drift[2]);} finally {execute(admin,drift[1]);}
+            each(admin,drift[0]);
+            try {restartDenied(database,drift[2]);} finally {each(admin,drift[1]);}
         }
-        // The test setup stops at a database that this run did not create; it removes neither that one nor its own.
-        execute(admin,"create database "+other+" template template0 allow_connections false");
-        try {
-            var error=assertThrows(AssertionError.class,()->PostgresTestAccounts.useOnly(url));
-            assertTrue(error.getMessage().contains(other),error.getMessage());
-            assertEquals(List.of("2"),rows(admin,"select count(*) from pg_database where datname in ('"+other+"','"+name+"')"));
-        } finally {execute(admin,"drop database "+other);}
         start(WebApplicationType.NONE,database).close(); // exactly the target, postgres, template0 and template1
-        try(var c=connect(database,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of("7"),rows(c,"select count(*) from public.flyway_schema_history where success"));}
+        assertEquals(List.of("7"),rows(admin,"select count(*) from public.flyway_schema_history where success"));
+    }
+    /** Mert's acceptance criterion: the test setup removes only what this run provably created. A name, even a declared one, is no proof. */
+    @Tag("own-database") @Test void aDatabaseThatThisRunDidNotCreateIsNeverRemoved() throws Exception {
+        String own=emptyGuardDatabase(),declared=name(denied),unknown="sis_probe_database",inventory="select oid||' '||datname from pg_database order by oid";
+        assertEquals(List.of(),rows(admin,"select datname from pg_database where datname='"+declared+"'"),"the declared database of this run was removed for the new one");
+        String mark=rows(admin,"select shobj_description(oid,'pg_database') from pg_database where datname='"+name(own)+"'").getFirst();
+        String cluster=rows(admin,"select system_identifier from pg_control_system()").getFirst();
+        assertEquals("sis-test-run "+variable("SIS_TEST_RUN_ID")+" "+cluster+" "+rows(admin,"select oid from pg_database where datname='"+name(own)+"'").getFirst(),mark);
+        for(String foreign:List.of(declared,unknown)) {
+            execute(admin,"create database "+foreign+" template template0");
+            try {
+                try(var c=connect(server(denied)+foreign,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {execute(c,"create table public.foreign_data as select 42 as id");}
+                var before=rows(admin,inventory);
+                String oid=rows(admin,"select oid from pg_database where datname='"+foreign+"'").getFirst();
+                // no mark, the mark of another run, of our run on another cluster, and that of our own database, as a restored dump would bring it along
+                for(String comment:List.of("null","'sis-test-run "+"0".repeat(32)+" "+cluster+" "+oid+"'","'sis-test-run "+variable("SIS_TEST_RUN_ID")+" 1"+cluster+" "+oid+"'","'"+mark+"'")) {
+                    execute(admin,"comment on database "+foreign+" is "+comment);
+                    for(org.junit.jupiter.api.function.Executable attempt:List.<org.junit.jupiter.api.function.Executable>of(()->PostgresTestAccounts.useOnly(own),DatabaseAccountsPersistenceCheck::emptyGuardDatabase)) {
+                        var error=assertThrows(AssertionError.class,attempt,comment);
+                        assertTrue(error.getMessage().contains("Nothing was removed")&&error.getMessage().contains(foreign),error.getMessage());
+                    }
+                    assertEquals(before,rows(admin,inventory),"neither the foreign database nor our own may be touched");
+                }
+                try(var c=connect(server(denied)+foreign,superuser,variable("SPRING_DATASOURCE_PASSWORD"))) {assertEquals(List.of("42"),rows(c,"select id from public.foreign_data"));}
+            } finally {execute(admin,"drop database "+foreign);}
+        }
+        // The mark is right, but the server is not the cluster that the runner found new and empty behind this port.
+        var before=rows(admin,inventory);String port=denied.replaceAll(".*:(\\d+)/.*","$1"),password=variable("SPRING_DATASOURCE_PASSWORD");
+        for(String clusters:List.of("",port+"=1"+cluster,"1"+port+"="+cluster)) {
+            var error=assertThrows(AssertionError.class,()->PostgresTestAccounts.useOnly(denied,true,superuser,password,clusters),clusters);
+            assertTrue(error.getMessage().contains("Nothing was removed")&&error.getMessage().contains(cluster),error.getMessage());
+            assertEquals(before,rows(admin,inventory));
+        }
+        PostgresTestAccounts.useOnly(denied); // with only databases of this run the change works again
+        assertEquals(List.of(declared),rows(admin,"select datname from pg_database where datname not in ('postgres','template0','template1')"));
     }
     static void restartDenied(String database,String expected) {
-        var error=assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,database).close(),expected);
-        boolean found=false;for(Throwable cause=error;cause!=null;cause=cause.getCause())found|=String.valueOf(cause.getMessage()).contains(expected);
+        refusedByTheAuthorityGuard(assertThrows(RuntimeException.class,()->start(WebApplicationType.NONE,database).close(),expected),expected);
+    }
+    /** The fact must be in the message of the guard itself, and PostgreSQL must not have failed: a lost connection or a broken fixture is no refusal. */
+    static void refusedByTheAuthorityGuard(Throwable error,String expected) {
+        boolean found=false;
+        for(Throwable cause=error;cause!=null;cause=cause.getCause()) {
+            assertFalse(cause instanceof SQLException,()->expected+" expected, but: "+error);
+            String message=String.valueOf(cause.getMessage());found|=message.contains("The approved database authority is required. ")&&message.contains(expected);
+        }
         assertTrue(found,()->expected+" expected, but: "+error);
     }
     @Tag("own-database") @Test void driftAfterMigrationStopsTheRestartUntilItIsRemoved() throws Exception {

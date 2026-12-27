@@ -43,14 +43,14 @@ public final class DemoAdminV7Fixture {
         assertEquals("yes",System.getenv("SIS_DEMO_TEST_DISPOSABLE"));
         String server=System.getenv("SIS_DEMO_TEST_SERVER");assertNotNull(server);assertTrue(server.matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+"));
         String user=System.getenv().getOrDefault("SIS_DEMO_TEST_USER","postgres"),password=System.getenv().getOrDefault("SIS_DEMO_TEST_PASSWORD","isolated-test-only");
-        String name="sis_s404_security_"+UUID.randomUUID().toString().replace("-","");target=server+"/"+name;com.example.sis.persistence.PostgresTestAccounts.created(name);
+        String name="sis_s404_security_"+UUID.randomUUID().toString().replace("-","");target=server+"/"+name;
         try(var c=DriverManager.getConnection(server+"/postgres",user,password);var s=c.createStatement()){
             for(String role:List.of(OWNER,ROLE,"sis_grade_runtime",DemoAdminV7Locks.COORDINATOR))s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+role+"') THEN CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; END IF; END $$");
             s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+LOGIN+"') THEN CREATE ROLE "+LOGIN+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+OP_PASSWORD+"'; END IF; END $$");
             s.execute("DO $$ BEGIN IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='"+MIGRATOR+"') THEN CREATE ROLE "+MIGRATOR+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+OP_PASSWORD+"'; END IF; END $$");
             s.execute("GRANT "+OWNER+" TO "+MIGRATOR+" WITH INHERIT FALSE, SET TRUE");
             s.execute("REVOKE ALL ON DATABASE postgres,template1 FROM PUBLIC"); // as in scripts/sis_database_accounts.sql
-            s.execute("GRANT "+ROLE+","+DemoAdminV7Locks.COORDINATOR+" TO "+LOGIN+" WITH INHERIT FALSE, SET TRUE");s.execute("CREATE DATABASE "+name+" ENCODING 'UTF8' TEMPLATE template0");
+            s.execute("GRANT "+ROLE+","+DemoAdminV7Locks.COORDINATOR+" TO "+LOGIN+" WITH INHERIT FALSE, SET TRUE");com.example.sis.persistence.PostgresTestAccounts.create(s,name,"ENCODING 'UTF8' TEMPLATE template0");
         }
         admin=new DriverManagerDataSource(target,user,password);jdbc=JdbcClient.create(admin);
         jdbc.sql("revoke all on database \""+name+"\" from public").update();

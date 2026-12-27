@@ -443,7 +443,7 @@
           }
         }
       },
-      "expected": 204,
+      "expected": 205,
       "testcases": {
         "com.example.sis.persistence.PostgresPersistenceIT": [
           "hibernateRejectsAMappingWithAMissingColumnWithoutCreatingIt",
@@ -675,6 +675,7 @@
           "verificationPreservesAllBusinessRowsAndRejectsInactiveOrLinkedAdmin"
         ],
         "com.example.sis.persistence.DatabaseAccountsPersistenceCheck": [
+          "aDatabaseThatThisRunDidNotCreateIsNeverRemoved",
           "applicationLoginHasOnlyTheGradeRuntimePrivileges",
           "applicationWorksWithItsOwnLoginOnASchemaMigratedByTheOwner",
           "bothLoginsHaveExactlyTheApprovedAttributesMembershipsAndDatabaseAuthority",
@@ -876,9 +877,9 @@
       ]
     },
     "database-accounts-persistence-it": {
-      "expected": 9,
+      "expected": 10,
       "classes": {
-        "com.example.sis.persistence.DatabaseAccountsPersistenceCheck": 9
+        "com.example.sis.persistence.DatabaseAccountsPersistenceCheck": 10
       },
       "databases": [
         "sis_accounts_",

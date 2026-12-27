@@ -3,7 +3,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.sql.DriverManager;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-/** Dedicated empty sis_role_migration_* database. No reset, mocks or cross-test state. */
+/** Dedicated empty sis_role_migration_* database. No reset, deletion, mocks or cross-test state. */
 class RoleMigrationPersistenceCheck {
     @Test void existingV5AccountsRequireExplicitReviewedRolesBeforeV6AndPreserveThoseValues() throws Exception {
         assertEquals("yes",System.getenv("SIS_APPLICATION_PERSISTENCE_DISPOSABLE"));
