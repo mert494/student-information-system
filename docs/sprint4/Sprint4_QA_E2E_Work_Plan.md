@@ -1,6 +1,6 @@
 # Sprint 4 QA Work Plan: Automated Integration and End-to-End Test Report
 
-**Version:** Draft 0.4, 2026-12-27 (Draft 0.3 and 0.2: 2026-12-27; Draft 0.1: 2026-12-15)
+**Version:** Draft 0.5, 2026-12-27 (Drafts 0.2–0.4: 2026-12-27; Draft 0.1: 2026-12-15)
 **Author:** Ahmet (`ahmetserdar41`), independent QA
 **Status:** Two parts with different status. §1.1 records the product scope the PO has already approved; this plan does not change it. Everything else (QA activities, estimates, entry and exit criteria) is a proposal for team review and is not approved. Tool choice and CI changes need Arda's (architecture) and Barış's (DevOps) decisions.
 **Related Issue:** [TODO] (no Sprint 4 issue exists yet)
@@ -176,7 +176,7 @@ Estimates are QA person-hours and do not include waiting for decisions.
 | W3 | E2E harness: local stack script, data setup, first green test | 10 h | W2; operator CLI usable in CI |
 | W4 | CI job proposal and review with Barış | 4 h (QA side) | W3; Barış implements |
 | W5 | E2E scenarios E2E-01…E2E-14 | 16 h | W3 |
-| W6 | MINOR findings and NOT RUN checks | 10 h | W3 (F-08 and F-11 are tracked findings; no new decision needed) |
+| W6 | MINOR findings and NOT RUN checks | 10 h | W3 (F-08 and F-11 are already recorded as tracked findings, §7) |
 | W7 | Accessibility: axe in E2E, manual NVDA run | 6 h | W5 |
 | W8 | F-04 hosted negative runs | 5 h | Mert's authorization |
 | W9 | Final matrix and E2E test report | 8 h | All above |
@@ -195,7 +195,6 @@ Estimates are QA person-hours and do not include waiting for decisions.
 | Non-interactive operator CLI mode for CI (passwords from environment, not echoed) | Mert or backend owner, approved by Arda | W3 data setup |
 | Whether `vite preview` carries the `/api/v1` proxy, or a reverse proxy is needed | Arda, Barış | W3 |
 | Throwaway PRs for F-04 | Mert | W8 |
-| F-08 and F-11 tracked-finding status, already recorded ([#52 comment 8046483225](https://github.com/mert494/student-information-system/issues/52#issuecomment-8046483225)); no new decision needed | Nurefşan | W6 |
 | Windows machine with NVDA | Ahmet | W7 |
 | Sprint 4 issue(s) for this work | Mert | Traceability |
 

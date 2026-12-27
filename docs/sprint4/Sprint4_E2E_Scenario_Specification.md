@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Document | Browser end-to-end scenarios: test IDs, preconditions, steps and acceptance criteria |
-| Version | Draft 0.11, 2026-12-27 |
+| Version | Draft 0.12, 2026-12-27 |
 | Author | Ahmet Serdar Erünsal (QA, `ahmetserdar41`) |
 | Related issue | #64 (S3-13 continues in Sprint 4 as S4-05). A dedicated Sprint 4 E2E issue: [TODO] |
 | Source baseline | `develop` `f50d76f5a98f377ad9b59b017d9c3d3f20a5ca69` (tree `1fabfd8`); UI texts, routes and API codes below were read from this commit |
@@ -114,7 +114,7 @@ The QA copy for #117 changed only: Docker → local PostgreSQL 18.7 (Windows), t
 
 ### 5.2 Grade acceptance matrix (FR-06 / FR-07)
 
-Sources: technical contract [#60 comment 8005720596](https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596) (Arda), PO decisions [#60 comment 7964232674](https://github.com/mert494/student-information-system/issues/60#issuecomment-7964232674) and [#60 comment 8046418822](https://github.com/mert494/student-information-system/issues/60#issuecomment-8046418822) (Nurefşan). All results are for #117 `84f42c6` unless stated.
+Sources: technical contract [#60 comment 8005720596](https://github.com/mert494/student-information-system/issues/60#issuecomment-8005720596) (Arda), PO decisions [#60 comment 7964232674](https://github.com/mert494/student-information-system/issues/60#issuecomment-7964232674) and [#60 comment 8046418822](https://github.com/mert494/student-information-system/issues/60#issuecomment-8046418822) (PO). All results are for #117 `84f42c6` unless stated.
 
 Column meaning (each kind of result is kept in its own column):
 - **API/DB (local)**: QA ran the API and database tests from the unmodified source on native Windows PostgreSQL 18.7 (`grade-persistence-it` 31/31, backend unit 655/655), plus the QA live probes named in the row.
@@ -198,7 +198,7 @@ UI texts are quoted exactly as on `f50d76f`. "API" means a request with the give
 | --- | --- | --- |
 | E2E-02-a | Log in with ADMIN's username and a wrong password. | Alert "Geçersiz kullanıcı adı/e-posta veya şifre." (`LoginView` `GENERIC_LOGIN_ERROR`; `MvpApp` stores "Giriş başarısız." but `LoginView` uses it only as a flag and never shows it) and no other notice. `POST /api/v1/auth/login` returns 401. |
 | E2E-02-b | Log in with an unknown username. Exact criteria in §6.1. | See §6.1. When DATA-01 exists, E2E-02-a also asserts that its 401 body equals the E2E-02-b body apart from `requestId` (no account enumeration). |
-| E2E-02-c | Log in as the INACTIVE account (DATA-05). | **Deferred (withdrawn, out of scope).** PO Nurefşan decided on 2026-12-19 (recorded in [#52 comment 8046483225](https://github.com/mert494/student-information-system/issues/52#issuecomment-8046483225)) that the current product has no account deactivation feature, so this case is not tested. Authentication and RBAC checks stay in scope. |
+| E2E-02-c | Log in as the INACTIVE account (DATA-05). | **Deferred (withdrawn, out of scope).** The PO decided on 2026-12-19 (recorded in [#52 comment 8046483225](https://github.com/mert494/student-information-system/issues/52#issuecomment-8046483225)) that the current product has no account deactivation feature, so this case is not tested. Authentication and RBAC checks stay in scope. |
 | E2E-02-d | Double submit while the login request is pending. Exact criteria in §6.2. | See §6.2. |
 
 #### 6.1 E2E-02-b: unknown username (exact acceptance)
@@ -369,3 +369,4 @@ PASS for E2E-15: all six cases in one run with `retries: 0`, no skips, the `--su
 | Draft 0.9 | 2026-12-26 | Requested by Mert: §5.2 keeps API/DB (local), API/DB (hosted CI), Browser (QA copy), Browser (hosted) and PO acceptance in separate columns; hosted CI is labelled as the job result only; PO acceptance is "Not given" for every row; acceptance rule stated per row. |
 | Draft 0.10 | 2026-12-27 | Requested by the PO ([#119 comment 8105909585](https://github.com/mert494/student-information-system/pull/119#issuecomment-8105909585)): §1 and §2 now give 15 scenarios and the E2E-15 ID; §7 names E2E-15 in the P1 exit criterion. No result changed: hosted browser stays NOT RUN, PO acceptance stays Not given. |
 | Draft 0.11 | 2026-12-27 | Requested by the PO ([#119 comment 8121405434](https://github.com/mert494/student-information-system/pull/119#issuecomment-8121405434)): G-03 now says that retries are allowed only in diagnostic runs and are never acceptance evidence; the work plan §13 says the same. No result changed: hosted browser stays NOT RUN and final PO acceptance stays Not given. |
+| Draft 0.12 | 2026-12-27 | Requested by the PO ([#119 review 6522534612](https://github.com/mert494/student-information-system/pull/119#pullrequestreview-6522534612)): the PO is named by role, not by personal name (§5.2 sources, E2E-02-c). In the work plan, the §11 row that listed the PO as owner of the F-08/F-11 tracking status is removed; that status stays recorded in §7. No result changed: hosted browser stays NOT RUN and final PO acceptance stays Not given. |
