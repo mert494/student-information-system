@@ -371,6 +371,13 @@
         <include>**/DemoAdminPersistenceCheck.java</include>
       </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
     </plugin></plugins></build></profile>
+    <!-- #65 F121-1: isolated V7 fixture databases; existing profiles retain their scope. -->
+    <profile><id>role-restore-persistence-it</id><build><plugins><plugin>
+      <groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId>
+      <configuration><argLine>@{integrationCoverageArgLine} -ea</argLine><failIfNoTests>true</failIfNoTests><includes>
+        <include>**/DemoAdminV7RoleRestoreCheck.java</include>
+      </includes></configuration><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+    </plugin></plugins></build></profile>
     <!-- Local analysis instrumentation only; no database, hosted job, permission or threshold change. -->
     <profile>
       <id>integration-coverage</id>

@@ -84,7 +84,7 @@ def inventory(root, contract_path=CONTRACT):
         suite_prefix = definition.get('suite_database_prefix')
         if suite_prefix is not None:
             # The suite creates one fresh database per case itself; execute() checks exactly that afterwards.
-            if not re.fullmatch(r'sis_[a-z_]+_', suite_prefix) or definition['databases'] or definition['url_variables']:
+            if not re.fullmatch(r'sis_[a-z0-9_]+_', suite_prefix) or definition['databases'] or definition['url_variables']:
                 raise ValueError('Suite-owned databases need one safe prefix and no runner databases: ' + name)
         elif len(definition['databases']) != len(definition['url_variables']) or not definition['databases']:
             raise ValueError('Every database needs an explicit URL mapping: ' + name)
