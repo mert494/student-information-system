@@ -68,6 +68,8 @@ class DemoAdminV7RoleRestoreCheck {
         );
     }
 
+    // The two special-role commit cases detect set_config(..., false) session leakage;
+    // the ordinary operator cases already use the session role and cannot distinguish it.
     @ParameterizedTest @MethodSource("specialRoles")
     void restoresExactSpecialRoleWithoutSqlExecutionAndRemainsTransactionLocal(
             String expected, String create, String grant, String drop, boolean commit) throws Exception {

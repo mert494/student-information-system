@@ -191,12 +191,19 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(26,value['definitions'][DEMO]['expected']);self.assertEqual(9,value['definitions']['runtime-persistence-it']['expected'])
             self.assertEqual(126,CONTRACT['snapshots']['combined-runtime-v1-v6']['expected'])
             self.assertEqual(24,CONTRACT['profiles'][DEMO]['expected']);self.assertEqual(8,CONTRACT['profiles']['runtime-persistence-it']['expected'])
-    def test_account_boundary_adds_one_profile_with_five_cases(self):
+    def test_account_and_role_restore_profiles_preserve_exact_case_counts(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);fixture(root,'combined-s404-accounts-v1-v7');value=ci.inventory(root)
-            self.assertEqual(12,len(value['profiles']));self.assertEqual(200,value['expected'])
+            self.assertEqual(13,len(value['profiles']));self.assertEqual(208,value['expected'])
             self.assertEqual(5,value['definitions']['database-accounts-persistence-it']['expected'])
             self.assertEqual(2,len(value['definitions']['database-accounts-persistence-it']['databases']))
+            role=value['definitions']['role-restore-persistence-it']
+            name='com.example.sis.operator.DemoAdminV7RoleRestoreCheck'
+            self.assertEqual({name:8},role['classes'])
+            self.assertEqual(8,len(set(role['testcases'][name])))
+            self.assertEqual('sis_s404_security_',role['suite_database_prefix'])
+            self.assertEqual(1,sum(name in item['classes'] for item in value['definitions'].values()))
+            self.assertEqual(26,value['definitions'][DEMO]['expected'])
     def test_original_historical_inventory_bytes_remain_bound_to_source_shas(self):
         for entry in CONTRACT['historical_sources'].values():
             raw=(SCRIPTS/entry['inventory_file']).read_bytes()

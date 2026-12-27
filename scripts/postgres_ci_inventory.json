@@ -411,7 +411,8 @@
         "grade-persistence-it",
         "migration-lease-persistence-it",
         "demo-admin-persistence-it",
-        "database-accounts-persistence-it"
+        "database-accounts-persistence-it",
+        "role-restore-persistence-it"
       ],
       "migrations": [
         "V1__technical_baseline.sql",
@@ -443,7 +444,7 @@
           }
         }
       },
-      "expected": 200,
+      "expected": 208,
       "testcases": {
         "com.example.sis.persistence.PostgresPersistenceIT": [
           "hibernateRejectsAMappingWithAMissingColumnWithoutCreatingIt",
@@ -680,6 +681,16 @@
           "bothLoginsHaveExactlyTheApprovedAttributesMembershipsAndDatabaseAuthority",
           "everyWrongIdentityOrRoleLeavesTheDatabaseEmptyAndTheApprovedSetupMigrates",
           "migrationLoginCanWorkOnlyAsTheSchemaOwner"
+        ],
+        "com.example.sis.operator.DemoAdminV7RoleRestoreCheck": [
+          "coordinatorWithoutSetAuthorityIsStillDeniedBeforeLocks",
+          "restoresExactSpecialRoleWithoutSqlExecutionAndRemainsTransactionLocal(String, String, String, String, boolean)[1]",
+          "restoresExactSpecialRoleWithoutSqlExecutionAndRemainsTransactionLocal(String, String, String, String, boolean)[2]",
+          "restoresExactSpecialRoleWithoutSqlExecutionAndRemainsTransactionLocal(String, String, String, String, boolean)[3]",
+          "restoresExactSpecialRoleWithoutSqlExecutionAndRemainsTransactionLocal(String, String, String, String, boolean)[4]",
+          "restoresOperatorAndReleasesAllLocksAfterCommitOrRollback(boolean)[1]",
+          "restoresOperatorAndReleasesAllLocksAfterCommitOrRollback(boolean)[2]",
+          "revokedRestorationAuthorityFailsAndRollsBackWithoutWrites"
         ]
       }
     }
@@ -886,6 +897,18 @@
       ],
       "includes": [
         "**/DatabaseAccountsPersistenceCheck.java"
+      ]
+    },
+    "role-restore-persistence-it": {
+      "expected": 8,
+      "classes": {
+        "com.example.sis.operator.DemoAdminV7RoleRestoreCheck": 8
+      },
+      "databases": [],
+      "url_variables": [],
+      "suite_database_prefix": "sis_s404_security_",
+      "includes": [
+        "**/DemoAdminV7RoleRestoreCheck.java"
       ]
     }
   },
